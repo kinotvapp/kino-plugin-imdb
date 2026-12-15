@@ -9,7 +9,8 @@ const T = (await import("../src/screen/title.js")).routes;
 
 const walk = (n, f) => { if (n && typeof n === "object") { f(n); for (const v of Object.values(n)) (Array.isArray(v) ? v : [v]).forEach((x) => walk(x, f)); } };
 const ctxs = [["phone", []], ["phone", ["immersive"]], ["tv", ["immersive", "focusDetails"]]].map(([device, caps]) => ({ device, size: { widthClass: "compact" }, lang: "es", caps, state: {}, route: { name: "main", params: {} } }));
-const fake = (callAll) => { globalThis.kino = { ...real, plugins: callAll ? { callAll } : undefined }; };
+const never = () => new Promise(() => {});
+const fake = (callAll, sleep = never) => { globalThis.kino = { ...real, sleep, plugins: callAll ? { callAll } : undefined }; };
 const hit = (title, extra) => ({ id: "x1", ref: "movie/x1", title, kind: "movie", year: 1999, poster: "https://p/x.jpg", ...extra });
 const providers = async () => [
   { repo: "xuper-plugin/kino-plugin-latino", id: "latino", name: "Latino", ok: true, value: [hit("Matrix")] },
@@ -92,4 +93,18 @@ test("title page without kino.plugins or with callAll rejecting: no section, sti
       assert.match(s, /8\.7/);
     }
   }
+});
+
+test("callAll that never resolves: loadTitle returns at the cap with no mine", async () => {
+  fake(never, async () => {});
+  const vm = await T.title.load({ id: "tt0133093" }, {});
+  assert.equal(vm.mine, undefined);
+  assert.ok(vm.title);
+});
+
+test("kind: tv/anime hits become series cards; a wrong-kind hit is not matched", async () => {
+  const row = (repo, kind) => ({ repo, id: repo, name: repo, ok: true, value: [{ id: "s", ref: "s", title: "Dark", kind, year: 2017 }] });
+  fake(async () => [row("a/tv", "tv"), row("a/anime", "anime"), row("a/movie", "movie")]);
+  const r = await findInMyPlugins({ title: "Dark", originalTitle: "Dark", year: 2017, kind: "series" });
+  assert.deepEqual(r.map((x) => [x.repo, x.item.kind]), [["a/tv", "series"], ["a/anime", "series"]]);
 });

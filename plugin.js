@@ -1285,14 +1285,15 @@ __export(title_exports, {
 });
 
 // src/sources.js
-var WAIT_MS = 5e3;
+var WAIT_MS = 2500;
 var ARTICLES = /* @__PURE__ */ new Set(["the", "el", "la", "los", "las"]);
 var norm = (s3) => String(s3 ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w && !ARTICLES.has(w)).join(" ");
 var yearOf = (v) => {
   const n = parseInt(v, 10);
   return n > 1800 ? n : 0;
 };
-var kindOk = (want, got) => !want || !got || want === "series" === (got === "series" || got === "tv" || got === "anime");
+var isSeries = (k) => k === "series" || k === "tv" || k === "anime";
+var kindOk = (want, got) => !want || !got || want === "series" === isSeries(got);
 function matches(it, { title, originalTitle, year, kind }) {
   if (!it || typeof it !== "object") return false;
   const t2 = norm(it.title);
@@ -1311,20 +1312,20 @@ var pick = (rows, want) => rows.map((r) => {
     id: String(it.id ?? it.ref),
     ref: String(it.ref),
     title: String(it.title).slice(0, 120),
-    kind: it.kind === "series" ? "series" : "movie",
+    kind: isSeries(it.kind) ? "series" : "movie",
     ...it.year ? { year: it.year } : {}
   } } : null;
 }).filter(Boolean);
-async function run2(want) {
+async function run2(want, t0) {
   const q = want.originalTitle || want.title;
   let rows = await search(q, want.kind);
-  if (!rows.some((r) => r.value.length) && want.originalTitle && want.title && norm(want.title) !== norm(want.originalTitle)) rows = await search(want.title, want.kind);
+  if (Date.now() - t0 < WAIT_MS && !rows.some((r) => r.value.length) && want.originalTitle && want.title && norm(want.title) !== norm(want.originalTitle)) rows = await search(want.title, want.kind);
   return pick(rows, want);
 }
 async function findInMyPlugins(want) {
   try {
     if (typeof kino === "undefined" || typeof kino.plugins !== "object" || typeof kino.plugins?.callAll !== "function" || !(want.originalTitle || want.title)) return [];
-    const out = await Promise.race([run2(want), kino.sleep(WAIT_MS).then(() => [])]);
+    const out = await Promise.race([run2(want, Date.now()), kino.sleep(WAIT_MS).then(() => [])]);
     return out.slice(0, 32);
   } catch {
     return [];

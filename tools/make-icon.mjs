@@ -1,15 +1,16 @@
-// Generates icon.png (256x256): dark bg, rounded yellow badge, black bitmap "IMDb". No deps (zlib only).
+// Generates icon.png (256x256): dark bg, rounded yellow badge, black bitmap "KIMDb". No deps (zlib only).
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
-const N = 256, R = 24, CELL = 9;
+const N = 256, R = 24, CELL = 7;
 const G = {
+  K: ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
   I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
   M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
   D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
   b: ["10000", "10000", "11110", "10001", "10001", "10001", "11110"],
 };
-const text = "IMDb";
+const text = "KIMDb";
 const tw = (text.length * 5 + (text.length - 1)) * CELL, th = 7 * CELL;
 const tx = (N - tw) >> 1, ty = (N - th) >> 1;
 const bx0 = 10, bx1 = N - 10, by0 = 70, by1 = N - 70;
