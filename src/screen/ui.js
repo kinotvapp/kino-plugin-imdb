@@ -90,28 +90,44 @@ const EDGE = "hero-edge";
 const edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
 const bar = (h, o) => ({ type: "Column", height: h, opacity: o, background: "surface", positioned: { left: 0, right: 0, bottom: 0 }, children: [] });
 
+const VIDEO = (ref) => ({ type: "video", key: "hero-video", source: { ref }, aspect: "16:9" });
+const info = ({ title, subtitle, text: body, chips, buttons }) => [
+  { type: "Text", text: str(title), style: "h1" },
+  ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : []),
+  ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
+  ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
+  ...(buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []),
+];
+const playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tráiler", "Watch trailer"), onPressed: play });
+const stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
+
 // Full-bleed phone hero (heroCard has no edge-to-edge option): picture + stepped dark scrims (no gradient node) + content at the bottom.
-function edgeHero({ image, title, subtitle, text: body, chips, buttons }) {
+// Playing: a Column (key EDGE) with a bar for Back/close, the inline video and the info below it; scaffold() adds the top spacer and Back.
+function edgeHero({ image, play, stop, video, ...o }) {
+  if (video) {
+    return { type: "Column", key: EDGE, gap: 8, children: [
+      { type: "Row", key: "hero-bar", gap: 8, children: [stopBtn(stop)] }, VIDEO(video), { type: "Column", gap: 8, padding: 16, children: info(o) },
+    ] };
+  }
   return {
     type: "Stack", key: EDGE, children: [
-      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(title) },
+      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(o.title) },
       { ...bar(240, 0.4) }, { ...bar(120, 0.4) },
-      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: [
-        { type: "Text", text: str(title), style: "h1" },
-        ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : []),
-        ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
-        ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
-        ...(buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []),
-      ] },
+      ...(play ? [{ type: "Column", crossAxisAlignment: "center", mainAxisAlignment: "center", positioned: { left: 0, right: 0, top: 0, bottom: 0 }, children: [playBtn(play)] }] : []),
+      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: info(o) },
     ],
   };
 }
 
-export function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
+// play: action that starts the inline trailer; video: the trailer's ref while playing (swaps the picture); stop: action to go back.
+export function hero(ctx, { image, title, subtitle, text: body, chips, buttons, play, stop, video } = {}) {
   const btns = (buttons || []).slice(0, 2);
-  if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns });
+  if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
+  const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["▶ Ver tráiler", "▶ Watch trailer"], play, { primary: true }) : null;
+  const all = [...(tog ? [tog] : []), ...btns].slice(0, 3);
   if (!isTv(ctx)) {
-    return { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(btns.length ? { buttons: btns } : {}) };
+    const card = { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(all.length ? { buttons: all } : {}) };
+    return video ? { type: "Column", gap: 8, children: [card, VIDEO(video)] } : card;
   }
   // TV: header driven by focus when Kino supports it (caps), else fixed. The first button carries the initial focusData.
   const slots = ctx.caps?.includes("focusDetails");
@@ -119,12 +135,12 @@ export function hero(ctx, { image, title, subtitle, text: body, chips, buttons }
   const fd = { title: str(title), ...(subtitle ? { subtitle: str(subtitle) } : {}), ...(str(image).startsWith("https://") ? { backdrop: image } : {}) };
   return {
     type: "Column", gap: 12, children: [
-      ...(image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s("backdrop") }] : []),
+      ...(video ? [VIDEO(video)] : image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s("backdrop") }] : []),
       { type: "Text", text: str(title), style: "h1", ...s("title") },
       ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s("subtitle") }] : []),
       ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
       ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
-      ...(btns.length ? [{ type: "Row", gap: 8, children: slots ? btns.map((b, i) => (i === 0 ? { ...b, focusData: fd } : b)) : btns }] : []),
+      ...(all.length ? [{ type: "Row", gap: 8, children: slots ? all.map((b, i) => (i === 0 ? { ...b, focusData: fd } : b)) : all }] : []),
     ],
   };
 }
@@ -212,9 +228,16 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId } 
   const first = body.type === "Column" && body.children?.[0];
   if (edgeOk(ctx) && first?.key === EDGE) {
     // Phone edge to edge: the hero has no side padding, the rest keeps 16. Back floats top-start over the picture, below the status bar.
-    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back", positioned: { top: ctx.insets?.top || 0, left: 8 } };
-    const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
-    const hero = back ? { ...first, children: [first.children[0], topBar, ...first.children.slice(1), backBtn] } : { ...first, children: [first.children[0], topBar, ...first.children.slice(1)] };
+    const inset = ctx.insets?.top || 0;
+    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" };
+    let hero;
+    if (first.type === "Column") { // playing: spacer under the status bar, Back before the close-video control
+      const [bar, ...rest] = first.children;
+      hero = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar, children: [...(back ? [backBtn] : []), ...bar.children] }, ...rest] };
+    } else {
+      const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
+      hero = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...(back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : [])] };
+    }
     const nav = back ? [] : ts.slice(0, 5);
     return {
       type: "Scaffold", immersive: true,

@@ -38,7 +38,7 @@ test("title Matrix: header, cast, trailer and watch buttons", async () => {
     const s = texts(t) + JSON.stringify(t);
     assert.match(s, /8\.7/);
     assert.match(s, /Keanu Reeves/);
-    assert.ok(routesTo(t).includes("trailer"));
+    assert.ok(JSON.stringify(t).includes("titlePlay"), "play control");
     let watch = false; walk(t, (n) => { if (n.onPressed?.go?.titleByIds?.imdb === "tt0133093") watch = true; });
     assert.ok(watch, "watch button");
   }
@@ -54,7 +54,7 @@ test("title without videos: no trailer button", async () => {
     const vm = await T.title.load({ id: it.id }, {});
     if (vm.trailer) continue;
     found = true;
-    for (const c of ctxs) assert.ok(!routesTo(show("title", {}, vm, c)).includes("trailer"));
+    for (const c of ctxs) assert.ok(!JSON.stringify(show("title", {}, vm, c)).includes("titlePlay"));
     break;
   }
   assert.ok(found, "need a coming-soon title without videos");

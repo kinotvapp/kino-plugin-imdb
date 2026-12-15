@@ -11,7 +11,8 @@ globalThis.Date = class extends RealDate {
 };
 await setupKino({ fixture: "screen-title" });
 const ui = await import("../src/screen/ui.js");
-const T = (await import("../src/screen/title.js")).routes;
+const TM = await import("../src/screen/title.js");
+const T = TM.routes;
 const home = (await import("../src/screen/home.js")).tabs[0];
 
 const insets = { top: 37, bottom: 24, left: 0, right: 0 };
@@ -86,4 +87,32 @@ test("title section links: 2-column grid of pill buttons with nav", () => {
     assert.equal(new Set(g.n.children.map((c) => c.key)).size, g.n.children.length);
     for (const c of g.n.children) assert.equal(c.span.compact, 6);
   }
+});
+
+test("inline trailer: play control, then one video and no hero Image, stop restores", async () => {
+  assert.ok(vm.trailer);
+  const route = { name: "title", params: { id: "tt0133093" } };
+  const { vmKey, saveVm } = await import("../src/screen/state.js");
+  const key = vmKey(route.name, route.params);
+  let state = { vm: { [key]: vm }, order: [key] };
+  const run = async (name) => { const a = await TM.events[name]({ name, state, route }); state = { ...state, vm: { ...state.vm, ...a.state.vm } }; return state.vm[key]; };
+  const heroImgs = (t) => find(t, (n) => n.type === "Image" && (n.fit === "cover" || n.type === "heroCard"));
+  for (const ctx of [plain, imm, tv]) {
+    const idle = ok(ui.scaffold(ctx, { body: T.title.view({ ...vm, playing: false }, ctx), back: true }));
+    assert.ok(JSON.stringify(idle).includes("titlePlay"));
+    assert.equal(find(idle, (n) => n.type === "video").length, 0);
+    const playing = ok(ui.scaffold(ctx, { body: T.title.view({ ...vm, playing: true }, ctx), back: true }));
+    const vids = find(playing, (n) => n.type === "video");
+    assert.equal(vids.length, 1);
+    assert.match(vids[0].n.source.ref, /^video:vi/);
+    assert.equal(vids[0].n.aspect, "16:9");
+    assert.ok(JSON.stringify(playing).includes("titleStop"));
+    if (ctx === imm || ctx === tv) assert.equal(heroImgs(playing).length, 0, "no hero image while playing");
+  }
+  assert.equal((await run("titlePlay")).playing, true);
+  assert.equal((await run("titleStop")).playing, false);
+});
+
+test("title without trailer: no play control", () => {
+  for (const ctx of [plain, imm, tv]) assert.ok(!JSON.stringify(ok(ui.scaffold(ctx, { body: T.title.view({ ...vm, trailer: undefined }, ctx), back: true }))).includes("titlePlay"));
 });

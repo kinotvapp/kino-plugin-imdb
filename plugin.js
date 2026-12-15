@@ -599,29 +599,44 @@ var SIZES = [16, 24, 32, 40, 48];
 var EDGE = "hero-edge";
 var edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
 var bar = (h, o) => ({ type: "Column", height: h, opacity: o, background: "surface", positioned: { left: 0, right: 0, bottom: 0 }, children: [] });
-function edgeHero({ image, title, subtitle, text: body, chips, buttons }) {
+var VIDEO = (ref) => ({ type: "video", key: "hero-video", source: { ref }, aspect: "16:9" });
+var info = ({ title, subtitle, text: body, chips, buttons }) => [
+  { type: "Text", text: str(title), style: "h1" },
+  ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : [],
+  ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
+  ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
+  ...buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []
+];
+var playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tr\xE1iler", "Watch trailer"), onPressed: play });
+var stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
+function edgeHero({ image, play, stop, video, ...o }) {
+  if (video) {
+    return { type: "Column", key: EDGE, gap: 8, children: [
+      { type: "Row", key: "hero-bar", gap: 8, children: [stopBtn(stop)] },
+      VIDEO(video),
+      { type: "Column", gap: 8, padding: 16, children: info(o) }
+    ] };
+  }
   return {
     type: "Stack",
     key: EDGE,
     children: [
-      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(title) },
+      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(o.title) },
       { ...bar(240, 0.4) },
       { ...bar(120, 0.4) },
-      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: [
-        { type: "Text", text: str(title), style: "h1" },
-        ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : [],
-        ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
-        ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
-        ...buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []
-      ] }
+      ...play ? [{ type: "Column", crossAxisAlignment: "center", mainAxisAlignment: "center", positioned: { left: 0, right: 0, top: 0, bottom: 0 }, children: [playBtn(play)] }] : [],
+      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: info(o) }
     ]
   };
 }
-function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
+function hero(ctx, { image, title, subtitle, text: body, chips, buttons, play, stop, video } = {}) {
   const btns = (buttons || []).slice(0, 2);
-  if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns });
+  if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
+  const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["\u25B6 Ver tr\xE1iler", "\u25B6 Watch trailer"], play, { primary: true }) : null;
+  const all = [...tog ? [tog] : [], ...btns].slice(0, 3);
   if (!isTv(ctx)) {
-    return { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...btns.length ? { buttons: btns } : {} };
+    const card2 = { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...all.length ? { buttons: all } : {} };
+    return video ? { type: "Column", gap: 8, children: [card2, VIDEO(video)] } : card2;
   }
   const slots = ctx.caps?.includes("focusDetails");
   const s3 = (name) => slots ? { focusSlot: name } : {};
@@ -630,12 +645,12 @@ function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) 
     type: "Column",
     gap: 12,
     children: [
-      ...image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s3("backdrop") }] : [],
+      ...video ? [VIDEO(video)] : image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s3("backdrop") }] : [],
       { type: "Text", text: str(title), style: "h1", ...s3("title") },
       ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s3("subtitle") }] : [],
       ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
       ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
-      ...btns.length ? [{ type: "Row", gap: 8, children: slots ? btns.map((b, i) => i === 0 ? { ...b, focusData: fd } : b) : btns }] : []
+      ...all.length ? [{ type: "Row", gap: 8, children: slots ? all.map((b, i) => i === 0 ? { ...b, focusData: fd } : b) : all }] : []
     ]
   };
 }
@@ -733,9 +748,16 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId }
   }
   const first = body.type === "Column" && body.children?.[0];
   if (edgeOk(ctx) && first?.key === EDGE) {
-    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back", positioned: { top: ctx.insets?.top || 0, left: 8 } };
-    const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
-    const hero2 = back ? { ...first, children: [first.children[0], topBar, ...first.children.slice(1), backBtn] } : { ...first, children: [first.children[0], topBar, ...first.children.slice(1)] };
+    const inset = ctx.insets?.top || 0;
+    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" };
+    let hero2;
+    if (first.type === "Column") {
+      const [bar2, ...rest] = first.children;
+      hero2 = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar2, children: [...back ? [backBtn] : [], ...bar2.children] }, ...rest] };
+    } else {
+      const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
+      hero2 = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : []] };
+    }
     const nav = back ? [] : ts.slice(0, 5);
     return {
       type: "Scaffold",
@@ -1328,7 +1350,6 @@ function viewTitle(vm, ctx) {
   const id = vm.id;
   const sub2 = [vm.orig, vm.year && (vm.endYear ? `${vm.year}\u2013${vm.endYear}` : vm.year), vm.cert, vm.runtime, (vm.genres || []).join(", ")].filter(Boolean).join(" \xB7 ");
   const buttons = [
-    ...vm.trailer ? [button(["Ver tr\xE1iler", "Watch trailer"], navTap("trailer", { videoId: vm.trailer }))] : [],
     watchButton(id, vm.kind)
   ];
   const rate = vm.rating != null && `\u2605 ${vm.rating}${vm.votes ? ` (${vm.votes})` : ""}`;
@@ -1362,7 +1383,13 @@ function viewTitle(vm, ctx) {
     type: "Column",
     gap: 16,
     children: [
-      hero(ctx, { image: vm.image, title: vm.title, subtitle: sub2, buttons }),
+      hero(ctx, {
+        image: vm.image,
+        title: vm.title,
+        subtitle: sub2,
+        buttons,
+        ...vm.trailer ? vm.playing ? { video: trailerRef(vm.trailer), stop: tap("titleStop", { id }) } : { play: tap("titlePlay", { id }) } : {}
+      }),
       hscroll2(chips),
       hscroll2(actions),
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
@@ -1552,7 +1579,15 @@ var routes6 = {
   titleLists: lists,
   list
 };
+var setPlaying = (ev, playing) => {
+  const key = vmKey(ev.route.name, ev.route.params);
+  const vm = ev.state?.vm?.[key];
+  return vm ? { state: saveVm(ev.state, key, { ...vm, playing }, [key]) } : null;
+};
 var events6 = {
+  // Inline trailer: flag the current route's vm; view() swaps the picture for the video (or back).
+  titlePlay: (ev) => setPlaying(ev, true),
+  titleStop: (ev) => setPlaying(ev, false),
   // Season chip: reload the chosen season into the current route's own vm.
   titleSeason: async (ev) => {
     const r = ev.route;

@@ -3,6 +3,7 @@ import { gql } from "../net.js";
 import { titleItem, personItem, imageUrl, fmtRuntime, fmtVotes, fmtMoney, fmtDate, edges } from "../parse.js";
 import { seasonsOf, seasonEpisodes } from "../catalog.js";
 import { saveVm, vmKey, appendUnique } from "./state.js";
+import { trailerRef } from "../video.js";
 import { slim, fat } from "./home.js";
 import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, entryList, linkGrid, textBlock, empty } from "./ui.js";
 
@@ -64,7 +65,6 @@ function viewTitle(vm, ctx) {
   const id = vm.id;
   const sub = [vm.orig, vm.year && (vm.endYear ? `${vm.year}–${vm.endYear}` : vm.year), vm.cert, vm.runtime, (vm.genres || []).join(", ")].filter(Boolean).join(" · ");
   const buttons = [
-    ...(vm.trailer ? [button(["Ver tráiler", "Watch trailer"], navTap("trailer", { videoId: vm.trailer }))] : []),
     watchButton(id, vm.kind),
   ];
   const rate = vm.rating != null && `★ ${vm.rating}${vm.votes ? ` (${vm.votes})` : ""}`;
@@ -94,7 +94,10 @@ function viewTitle(vm, ctx) {
   ];
   return {
     type: "Column", gap: 16, children: [
-      hero(ctx, { image: vm.image, title: vm.title, subtitle: sub, buttons }),
+      hero(ctx, {
+        image: vm.image, title: vm.title, subtitle: sub, buttons,
+        ...(vm.trailer ? (vm.playing ? { video: trailerRef(vm.trailer), stop: tap("titleStop", { id }) } : { play: tap("titlePlay", { id }) }) : {}),
+      }),
       hscroll(chips),
       hscroll(actions),
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
@@ -284,7 +287,16 @@ export const routes = {
   titleEpisodes: episodes, titleNews: news, titleLists: lists, list,
 };
 
+const setPlaying = (ev, playing) => {
+  const key = vmKey(ev.route.name, ev.route.params);
+  const vm = ev.state?.vm?.[key];
+  return vm ? { state: saveVm(ev.state, key, { ...vm, playing }, [key]) } : null;
+};
+
 export const events = {
+  // Inline trailer: flag the current route's vm; view() swaps the picture for the video (or back).
+  titlePlay: (ev) => setPlaying(ev, true),
+  titleStop: (ev) => setPlaying(ev, false),
   // Season chip: reload the chosen season into the current route's own vm.
   titleSeason: async (ev) => {
     const r = ev.route;
