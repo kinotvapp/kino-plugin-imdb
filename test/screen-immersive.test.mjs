@@ -27,20 +27,61 @@ const find = (t, p) => { const o = []; walk(t, (n, path) => p(n) && o.push({ n, 
 const vm = await T.title.load({ id: "tt0133093" }, {});
 const titleTree = (ctx) => ok(ui.scaffold(ctx, { body: T.title.view(vm, ctx), back: true }));
 
-test("title on phone with immersive cap: edge-to-edge hero, Back top-start, top-end free", () => {
+test("title on phone with immersive cap: solid top band, 16:9 picture, info below, Back at the start, top-end free", () => {
   const t = titleTree(imm);
   assert.equal(t.type, "Scaffold");
   assert.equal(t.immersive, true);
   assert.equal(t.appBar, undefined);
   const [img] = find(t, (n) => n.type === "Image" && n.fit === "cover");
   assert.ok(img, "hero image");
+  assert.equal(img.n.aspect, "16:9");
   for (const a of img.path) assert.ok(!a.padding, "no padding above the hero image: " + a.type);
-  const [back] = find(t, (n) => n.type === "IconButton" && n.onPressed === "back");
-  assert.ok(back.n.positioned.top >= insets.top);
-  assert.ok(back.n.positioned.left != null && back.n.positioned.right == null);
+  // No scrims: nothing translucent, nothing positioned but the centred play control.
+  assert.equal(find(t, (n) => n.opacity != null).length, 0, "no opacity scrims");
+  assert.deepEqual(find(t, (n) => n.positioned).map((x) => x.n.positioned), [{ left: 0, right: 0, top: 0, bottom: 0 }]);
+  const [band] = find(t, (n) => n.key === "hero-top");
+  assert.equal(band.n.background, "surface");
+  assert.equal(band.n.opacity, undefined);
+  assert.ok(band.n.children[0].type === "SizedBox" && band.n.children[0].height >= insets.top, "band height uses insets.top");
+  const row = band.n.children[1];
+  assert.equal(row.height, 48);
+  assert.equal(row.children[0].onPressed, "back", "Back first, at the start");
+  assert.equal(row.children[1].icon, "search");
+  assert.ok(row.children.every((c) => c.type === "IconButton"));
   assert.equal(find(t, (n) => n.type === "IconButton" && n.positioned?.right != null).length, 0);
   assert.equal(find(t, (n) => n.onPressed?.close).length, 0);
+  // The picture comes right after the band; title and meta live below it, clipped by lines, never by characters.
+  const [hero] = find(t, (n) => n.key === "hero-edge");
+  assert.equal(hero.n.children[0].key, "hero-top");
+  const kids = hero.n.children;
+  assert.ok(find(kids[1], (n) => n.type === "Image").length === 1);
+  const info = kids[2];
+  assert.equal(info.padding, 16);
+  const title = info.children[0];
+  assert.equal(title.style, "h2");
+  assert.equal(title.maxLines, 2);
+  assert.equal(info.children[1].color, "muted");
   assert.ok(find(t, (n) => n.padding === 16).length, "body sections keep 16 dp");
+});
+
+test("immersive hero: playing swaps the picture for a 16:9 video in the same slot; close control at the start", () => {
+  const ctx = imm;
+  const playing = ok(ui.scaffold(ctx, { body: T.title.view({ ...vm, playing: true }, ctx), back: true }));
+  assert.equal(find(playing, (n) => n.type === "video" && n.aspect === "16:9").length, 1);
+  assert.equal(find(playing, (n) => n.type === "Image" && n.fit === "cover").length, 0);
+  const [band] = find(playing, (n) => n.key === "hero-top");
+  const icons = band.n.children[1].children.map((c) => c.icon);
+  assert.deepEqual(icons, ["arrow_back", "search", "close"]);
+});
+
+test("home trending hero on immersive phone uses the same structure", () => {
+  const hv = { hero: { id: "tt1", title: "H", year: 2025, text: "x".repeat(300), vid: "vi1", image: "https://x.test/h.jpg" }, rows: [], born: [], news: [] };
+  const t = ok(ui.scaffold(imm, { body: home.view(hv, imm), tabs: [{ id: "a", label: ["A", "A"] }, { id: "b", label: ["B", "B"] }], currentTab: "a" }));
+  const [img] = find(t, (n) => n.type === "Image" && n.fit === "cover");
+  assert.equal(img.n.aspect, "16:9");
+  assert.equal(find(t, (n) => n.opacity != null).length, 0);
+  const [tx] = find(t, (n) => n.type === "Text" && n.text === "x".repeat(300));
+  assert.equal(tx.n.maxLines, 3, "synopsis clipped by lines, not characters");
 });
 
 test("title without the cap keeps heroCard under an AppBar", () => {

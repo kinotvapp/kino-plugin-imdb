@@ -6,9 +6,8 @@ import { saveVm, vmKey, appendUnique } from "./state.js";
 import { trailerRef } from "../video.js";
 import { slim, fat } from "./home.js";
 import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, linkGrid, textBlock, empty } from "./ui.js";
-import { factCard, quoteCard, awardGroups, reviewCard, newsCard, severityRow, ratingBars, kvRows, sectionTitle, shortImg, fullImg } from "./blocks.js";
+import { cut, moreNote, factCard, quoteCard, awardGroups, reviewCard, newsCard, severityRow, ratingBars, kvRows, sectionTitle, shortImg, fullImg } from "./blocks.js";
 
-const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 const txt = (text, style, extra) => ({ type: "Text", text: String(text), ...(style ? { style } : {}), ...extra });
 const hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 8, children }] });
 const badge = (es, en) => ({ type: "Badge", text: es, textEn: en });
@@ -124,9 +123,9 @@ const wrapRow = (children, span = { compact: 12, expanded: 4 }) => ({ type: "Row
 const trivia = {
   async load({ id }) {
     const { title: n } = await gql(head(`trivia(first:40, after:""){total edges{node{isSpoiler text{plainText}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.trivia).filter((t) => !t.isSpoiler).map((t) => cut(t.text?.plainText, 400)).slice(0, 18) };
+    return { name: nameOf(n), total: n.trivia?.total || 0, items: edges(n.trivia).filter((t) => !t.isSpoiler).map((t) => cut(t.text?.plainText, 400)).slice(0, 18) };
   },
-  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? vm.items.map((t, i) => factCard(t, "tt" + i)) : [empty(["Sin curiosidades", "No trivia"])]),
+  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? [...vm.items.map((t, i) => factCard(t, "tt" + i)), moreNote(vm.items.length, vm.total)] : [empty(["Sin curiosidades", "No trivia"])]),
 };
 
 const awards = {
@@ -134,9 +133,9 @@ const awards = {
     const { title: n } = await gql(head(`awardNominations(first:60){total edges{node{isWinner award{text event{text} category{text} year}}}}`), { id });
     const items = edges(n.awardNominations).map((a) => ({ ev: cut(a.award?.event?.text || a.award?.text, 60), y: a.award?.year || 0, cat: cut(a.award?.category?.text, 100), win: !!a.isWinner }))
       .sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
-    return { name: nameOf(n), items };
+    return { name: nameOf(n), total: n.awardNominations?.total || items.length, items };
   },
-  view: (vm, ctx) => titled("Premios", "Awards", vm, vm.items.length ? [awardGroups(vm.items, { lang: langOf(ctx), key: "ta" })] : [empty(["Sin premios", "No awards"])]),
+  view: (vm) => titled("Premios", "Awards", vm, vm.items.length ? [awardGroups(vm.items, { key: "ta" }), moreNote(vm.items.length, vm.total)] : [empty(["Sin premios", "No awards"])]),
 };
 
 const REVIEWS = `ratingsSummary{aggregateRating voteCount} aggregateRatingsBreakdown{histogram{histogramValues{rating voteCount}}}
@@ -167,8 +166,9 @@ const reviews = {
       { type: "Row", gap: 8, children: [...(c.score != null ? [{ type: "Badge", text: String(c.score), color: "secondary" }] : []), txt(c.site || "", "h5", { flex: 1 })] },
       txt(c.quote),
     ] })),
-    vm.users.length ? sectionTitle([`Reseñas de usuarios (${vm.total})`, `User reviews (${vm.total})`]) : null,
+    vm.users.length ? sectionTitle(["Reseñas de usuarios", "User reviews"]) : null,
     ...vm.users.map((u, i) => reviewCard(u, langOf(ctx), "ur" + i)),
+    moreNote(vm.users.length, vm.total),
   ]),
 };
 
@@ -268,19 +268,19 @@ const lists = {
 const quotes = {
   async load({ id }) {
     const { title: n } = await gql(head(`quotes(first:16){total edges{node{isSpoiler lines{characters{character} text}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.quotes).filter((q) => !q.isSpoiler).slice(0, 8).map((q) => (q.lines || []).slice(0, 4).map((l) => ({ c: cut(l.characters?.[0]?.character, 40), t: cut(l.text, 280) })).filter((l) => l.t)).filter((q) => q.length) };
+    return { name: nameOf(n), total: n.quotes?.total || 0, items: edges(n.quotes).filter((q) => !q.isSpoiler).slice(0, 8).map((q) => (q.lines || []).slice(0, 4).map((l) => ({ c: cut(l.characters?.[0]?.character, 40), t: cut(l.text, 280) })).filter((l) => l.t)).filter((q) => q.length) };
   },
-  view: (vm) => titled("Frases", "Quotes", vm, vm.items.length ? vm.items.map((q, i) => quoteCard(q, "tq" + i)) : [empty(["Sin frases", "No quotes"])]),
+  view: (vm) => titled("Frases", "Quotes", vm, vm.items.length ? [...vm.items.map((q, i) => quoteCard(q, "tq" + i)), moreNote(vm.items.length, vm.total)] : [empty(["Sin frases", "No quotes"])]),
 };
 
 const goofs = {
   async load({ id }) {
     const { title: n } = await gql(head(`goofs(first:20){total edges{node{isSpoiler category{text} text{plainText}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.goofs).filter((g) => !g.isSpoiler && g.text?.plainText).slice(0, 12).map((g) => ({ cat: cut(g.category?.text, 60), t: cut(g.text.plainText, 320) })) };
+    return { name: nameOf(n), total: n.goofs?.total || 0, items: edges(n.goofs).filter((g) => !g.isSpoiler && g.text?.plainText).slice(0, 12).map((g) => ({ cat: cut(g.category?.text, 60), t: cut(g.text.plainText, 320) })) };
   },
   view: (vm) => titled("Errores", "Goofs", vm, vm.items.length ? vm.items.map((g, i) => ({
     type: "Card", variant: "outlined", key: "tg" + i, gap: 8, children: [...(g.cat ? [{ type: "Badge", text: g.cat }] : []), { type: "Text", text: g.t }],
-  })) : [empty(["Sin errores", "No goofs"])]),
+  })).concat(moreNote(vm.items.length, vm.total) || []) : [empty(["Sin errores", "No goofs"])]),
 };
 
 const soundtracks = {

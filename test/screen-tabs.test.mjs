@@ -129,3 +129,34 @@ test("una consulta de menos de 2 caracteres no busca; el campo conserva la últi
   const s2 = merge(state, a.state);
   assert.ok(JSON.stringify(await screen({ ...ctxs[0], state: s2 })).includes('"value":"matrix"'));
 });
+
+test("phone: every root tab uses the same bottom NavigationBar, never a TabBar in the AppBar", async () => {
+  const ids = ["home", "rankings", "news", "cinemas", "search"];
+  for (const caps of [[], ["immersive"]]) {
+    const ctx = { ...base, device: "phone", caps, insets: { top: 24, bottom: 16 } };
+    let items;
+    for (const id of ids) {
+      // News/Cines have no tape here: the tab is set by hand, the bar does not depend on the body.
+      const state = { ...(await open(id, ctx).catch(() => ({}))), tab: id };
+      const tree = await screen({ ...ctx, state });
+      ok(tree);
+      const nav = tree.bottomNavigationBar;
+      assert.equal(nav?.type, "NavigationBar", `${id} caps=${caps}`);
+      assert.equal(nav.value, id);
+      assert.equal(nav.onChanged, "tab");
+      assert.equal(nav.items.length, 5);
+      items ||= JSON.stringify(nav.items);
+      assert.equal(JSON.stringify(nav.items), items, "same items on every tab");
+      assert.ok(!JSON.stringify(tree.appBar || {}).includes("TabBar"), "no TabBar in the AppBar");
+    }
+  }
+});
+
+test("pushed routes keep no tab bar; TV keeps its TabBar when not immersive", async () => {
+  const state = await open("home", ctxs[0]);
+  const nav = await screenEvent({ name: "nav", arg: JSON.stringify({ route: "grid", params: { rowId: "popularmovies" } }), ...ctxs[0], state });
+  const t = await screen({ ...ctxs[0], caps: [], state: merge(state, nav.state), route: { name: "grid", params: { rowId: "popularmovies" } } });
+  assert.equal(t.bottomNavigationBar, undefined);
+  const tv = await screen({ ...base, device: "tv", caps: [], state });
+  assert.ok(JSON.stringify(tv.appBar).includes("TabBar"));
+});

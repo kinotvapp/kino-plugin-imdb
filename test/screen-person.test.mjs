@@ -12,7 +12,7 @@ globalThis.Date = class extends RealDate {
 };
 
 await setupKino({ fixture: "screen-person" });
-const { routes, events } = await import("../src/screen/person.js");
+const { routes, events, creditItems } = await import("../src/screen/person.js");
 const { vmKey } = await import("../src/screen/state.js");
 
 const ID = "nm0000206";
@@ -54,6 +54,7 @@ test("person: born 1964 Beirut, known for with onTap to title", async () => {
     walk(tree, (n) => n.type === "titleCard" && cards.push(n));
     assert.ok(cards.length >= 4);
     assert.ok(cards.every((c) => JSON.parse(c.onTap.arg).route === "title"));
+    assert.ok(s.includes('\\"kind\\":\\"name'), "gallery/videos buttons carry kind:name");
   }
 });
 
@@ -74,6 +75,7 @@ test("personBio with spouses (Tom Hanks)", async () => {
   check("personBio", vm);
   assert.ok(vm.spouses.length >= 2);
   assert.match(JSON.stringify(routes.personBio.view(vm, devices[0])), /Rita Wilson/);
+  assert.ok(vm.spouses.every((x) => !/undefined/.test(x)));
 });
 
 test("personFilmography: role chips switch the credits, upcoming marked", async () => {
@@ -84,6 +86,13 @@ test("personFilmography: role chips switch the credits, upcoming marked", async 
   assert.ok(vm.items.length >= 30);
   assert.ok(vm.items.some((i) => i.c), "character names");
   assert.ok(vm.items.some((i) => i.up), "upcoming credits");
+  const yrs = vm.items.map((i) => i.year || 0);
+  // Sorted by release date; IMDb's releaseYear can differ by one from the date's year (festival vs wide release).
+  let lo = Infinity;
+  yrs.forEach((y) => { assert.ok(y <= lo + 1, "newest first"); lo = Math.min(lo, y || Infinity) === Infinity ? lo : Math.min(lo, y); });
+  const last = yrs.lastIndexOf(0); if (last >= 0) assert.ok(yrs.slice(last).every((y) => y === 0), "undated last");
+  assert.ok(vm.items.every((i) => !("w" in i)));
+  assert.match(JSON.stringify(routes.personFilmography.view(vm, devices[0])), / de \d+/);
   for (const ctx of devices) {
     const tree = routes.personFilmography.view(vm, ctx);
     const chips = []; const cards = [];
@@ -110,6 +119,8 @@ test("personAwards: grouped by event with Ganó / Nominada", async () => {
   if (vm.items.some((i) => i.win)) assert.match(s, /Ganó/);
   const tapped = []; walk(routes.personAwards.view(vm, devices[0]), (n) => n.type === "Card" && n.onTap && tapped.push(n));
   assert.ok(tapped.every((c) => JSON.parse(c.onTap.arg).route === "title"));
+  assert.ok(vm.total >= vm.items.length);
+  if (vm.total > vm.items.length) assert.match(JSON.stringify(routes.personAwards.view(vm, devices[0])), /de \d+/);
 });
 
 test("personTrivia: one card per fact", async () => {
@@ -128,4 +139,17 @@ test("personNews: cards with image, title, source and tap to the article", async
   assert.ok(cards.length >= 3);
   assert.ok(cards.every((c) => JSON.parse(c.onTap.arg).route === "article"));
   assert.match(JSON.stringify(tree), /"type":"Image"/);
+});
+
+test("creditItems: year-only credits are upcoming only after the current year; order by real date", () => {
+  const t = (id, releaseDate, y) => ({ title: { id, ignoreUseGetUserPreferredTitleTxt: { text: id }, releaseYear: { startYear: y }, releaseDate, titleType: { id: "movie" } } });
+  const nodes = [
+    t("tt1", null, 2026), t("tt2", null, 2027), t("tt3", { year: 2026, month: 12, day: 14 }, 2026), t("tt4", { year: 2026, month: 12, day: 16 }, 2026),
+    t("tt5", { year: 2025, month: 1, day: 1 }, 2025), t("tt6", null, 0), t("tt7", { year: 2026, month: 12 }, 2026),
+  ];
+  const items = creditItems(nodes, 20261215);
+  const by = Object.fromEntries(items.map((i) => [i.id, !!i.up]));
+  assert.deepEqual(by, { tt1: false, tt2: true, tt3: false, tt4: true, tt5: false, tt6: false, tt7: false });
+  assert.deepEqual(items.map((i) => i.id), ["tt2", "tt1", "tt7", "tt4", "tt3", "tt5", "tt6"]);
+  assert.ok(items.every((i) => !("w" in i)));
 });

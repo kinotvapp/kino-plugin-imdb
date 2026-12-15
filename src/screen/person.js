@@ -3,15 +3,13 @@ import { op, gql } from "../net.js";
 import { saveVm, vmKey } from "./state.js";
 import { slim, fat } from "./home.js";
 import { chipsBar, titleCardNode } from "./ui.js";
-import { kvRows, factCard, quoteCard, awardGroups, newsCard, paragraphs, sectionTitle, shortImg, fullImg } from "./blocks.js";
+import { str, cut, moreNote, kvRows, factCard, quoteCard, awardGroups, newsCard, paragraphs, sectionTitle, shortImg, fullImg } from "./blocks.js";
 import { titleItem, imageUrl, fmtDate, edges } from "../parse.js";
 import { navTap, button, titleRow, linkGrid, hero, empty } from "./ui.js";
 
 export const tabs = [];
 export const events = {};
 
-const str = (v) => (v == null ? "" : String(v));
-const cut = (s, n) => (str(s).length > n ? str(s).slice(0, n - 1) + "…" : str(s));
 const lang = (ctx) => (ctx?.lang === "en" ? "en" : "es");
 const col = (children) => ({ type: "Column", gap: 16, children });
 
@@ -64,22 +62,32 @@ const CREDITS_BY = `query($id:ID!,$g:ID!,$n:Int!){name(id:$id){creditsV2(first:$
   creditedRoles(first:1){edges{node{characters(first:1){edges{node{name}}}}}} }}}}}`;
 const PER_ROLE = 45; // 3 nodes per credit: 45 stays far from the 600-node cap, and the vm near 6 KB
 
-async function roleCredits(id, g) {
-  const d = await gql(CREDITS_BY, { id, g, n: PER_ROLE });
-  const c = d?.name?.creditsV2;
-  const now = new Date();
-  const today = now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
+// today = YYYYMMDD. Pure, so the sort and the "upcoming" flag are testable.
+export function creditItems(nodes, today) {
+  const y = Math.floor(today / 10000);
   const seen = new Set();
   const items = [];
-  for (const e of edges(c)) {
+  for (const e of nodes) {
     const it = titleItem(e.title);
     if (!it || seen.has(it.id)) continue;
     seen.add(it.id);
     const r = e.title.releaseDate;
-    const when = r?.year ? r.year * 10000 + (r.month || 12) * 100 + (r.day || 31) : 0;
+    const yr = r?.year || it.year || 0;
+    // `when` only sorts (year-only dates count as the year's end); "upcoming" needs a real date, or a year after this one.
+    const when = r?.year ? r.year * 10000 + (r.month || 12) * 100 + (r.day || 31) : yr ? yr * 10000 + 1231 : 0;
+    const up = r?.year && r.month && r.day ? when > today : r?.year && r.month ? r.year * 100 + r.month > Math.floor(today / 100) : yr > y;
     const ch = edges(edges(e.creditedRoles)[0]?.characters)[0]?.name;
-    items.push({ ...slim(it), ...(ch ? { c: cut(ch, 40) } : {}), ...(when > today ? { up: 1 } : {}) });
+    items.push({ w: when, ...slim(it), ...(ch ? { c: cut(ch, 40) } : {}), ...(up ? { up: 1 } : {}) });
   }
+  // Newest first, undated last (IMDb's own order is not strictly by date).
+  return items.sort((a, b) => b.w - a.w).map(({ w, ...i }) => i);
+}
+
+async function roleCredits(id, g) {
+  const d = await gql(CREDITS_BY, { id, g, n: PER_ROLE });
+  const c = d?.name?.creditsV2;
+  const now = new Date();
+  const items = creditItems(edges(c), now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate());
   return { total: c?.total || items.length, items };
 }
 
@@ -122,7 +130,7 @@ async function loadBio({ id }) {
     akas: (n.nickNames || []).map((a) => a?.text).filter(Boolean).slice(0, 5),
     born: n.birthDate?.date ? { d: n.birthDate.date, p: n.birthLocation?.text || "" } : undefined,
     died: n.deathDate?.date ? { d: n.deathDate.date, p: n.deathLocation?.text || "" } : undefined,
-    spouses: (n.spouses || []).map((s) => { const y = s.timeRange?.displayableProperty?.value?.plainText; const nm = s.spouse?.asMarkdown?.plainText; return y ? `${nm} (${y})` : nm; }).filter(Boolean).slice(0, 5),
+    spouses: (n.spouses || []).filter((s) => s.spouse?.asMarkdown?.plainText).map((s) => { const y = s.timeRange?.displayableProperty?.value?.plainText; const nm = s.spouse?.asMarkdown?.plainText; return y ? `${nm} (${y})` : nm; }).filter(Boolean).slice(0, 5),
     kids: edges(n.children).map((e) => e.relationName?.name?.nameText?.text).filter(Boolean).slice(0, 8),
     marks: edges(n.trademarks).map((t) => cut(t.text?.plainText, 200)).filter(Boolean),
     quotes: edges(n.quotes).map((t) => cut(t.text?.plainText, 450)).filter(Boolean),
@@ -165,15 +173,15 @@ async function loadAwards({ id }) {
       cat: cut(n.category?.text, 100), win: !!n.isWinner, tid: t?.id, t: cut(t?.ignoreUseGetUserPreferredTitleTxt?.text, 80),
     };
   }).sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
-  return { id, items };
+  return { id, total: d?.name?.awardNominations?.total || items.length, items };
 }
-const viewAwards = (vm, ctx) => (!vm.items.length ? empty(["Sin premios", "No awards"]) : awardGroups(vm.items, { lang: lang(ctx), key: "pa" }));
+const viewAwards = (vm, ctx) => (!vm.items.length ? empty(["Sin premios", "No awards"]) : col([awardGroups(vm.items, { key: "pa" }), moreNote(vm.items.length, vm.total)].filter(Boolean)));
 
 async function loadTrivia({ id }) {
   const d = await op("NameTriviaQuery", { id, limit: 30, after: "" });
-  return { id, items: edges(d?.name?.trivia).map((n) => cut(n.text?.plainText, 450)).filter(Boolean).slice(0, 20) };
+  return { id, total: d?.name?.trivia?.total || 0, items: edges(d?.name?.trivia).map((n) => cut(n.text?.plainText, 450)).filter(Boolean).slice(0, 20) };
 }
-const viewTrivia = (vm) => (vm.items.length ? col(vm.items.map((t, i) => factCard(t, "pt" + i))) : empty(["Sin curiosidades", "No trivia"]));
+const viewTrivia = (vm) => (vm.items.length ? col([...vm.items.map((t, i) => factCard(t, "pt" + i)), moreNote(vm.items.length, vm.total)].filter(Boolean)) : empty(["Sin curiosidades", "No trivia"]));
 
 const NEWS = `query($id:ID!){name(id:$id){news(first:12){edges{node{id articleTitle{plainText} date byline source{homepage{label}} image{url}}}}}}`;
 async function loadNews({ id }) {
