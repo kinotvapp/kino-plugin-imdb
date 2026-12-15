@@ -90,8 +90,10 @@ Boceto aprobado (estructura): https://claude.ai/artifact/Uca74ezL99w223FdWyRnpp
 ### 5.2 Manifest (`kino-plugin.json`)
 - `id: "imdb"`, `name: "IMDb"`, `apiVersion: 39`, `entry: "plugin.js"`, icono propio (PNG ≤128 KB).
 - `hosts`: `caching.graphql.imdb.com`, `v3.sg.media-imdb.com`, `imdb-video.media-imdb.com` (tráileres).
-- `capabilities`: `home`, `browse`, `resolve`, `meta`, `categories`, `screen`, `homeWidget`. **Sin** `search`, **sin**
-  `catalogOnly`.
+- `capabilities`: `home`, `browse`, `episodes`, `resolve`, `meta`, `screen`, `homeWidget`, `storageLarge`
+  (`categories()` es un export, no una capacidad). **Sin** `search`, **sin** `catalogOnly`. `episodes` es obligatorio
+  porque las tarjetas de título (`titleCard`, filas del Inicio) solo aceptan series si el plugin lo declara
+  (`screen-components.en.md:1619`); además da temporadas/episodios desde IMDb.
 - `screen`: `{label:"IMDb", menuOpens:"screen", opensFrom:["menu","settings"]}`.
 - `theme`: acento amarillo IMDb `#F5C518` sobre oscuro.
 - `settings`: código postal y país (para Cines), idioma de los datos (auto / es / en).
@@ -125,6 +127,8 @@ Boceto aprobado (estructura): https://claude.ai/artifact/Uca74ezL99w223FdWyRnpp
   con `expiresInSeconds` (las URLs vienen firmadas con `Expires`) y subtítulos si IMDb da captions. Cualquier otro ref →
   `kino.error("not_found", …, {userMessage:"IMDb no tiene la película, solo información y tráileres"})`.
 - `widget()`: 6 títulos más populares.
+- `episodes(ref)`: para series, temporadas y episodios (con nota por episodio) desde IMDb; los episodios no se
+  reproducen (`resolve` de un episodio → `not_found` con el mismo mensaje).
 
 ### 5.5 Pantalla propia
 Rutas (cada una una vista pura de `screen(ctx)` según `state`/`route`; datos cargados en `screenEvent` y cacheados):
@@ -147,8 +151,13 @@ Rutas (cada una una vista pura de `screen(ctx)` según `state`/`route`; datos ca
 - **Teléfono vs TV** (`ctx.device`): teléfono con pestañas y scroll vertical; TV con barra lateral, `Scaffold.immersive`,
   cabecera tipo ficha que cambia con el foco (`focusData`/`focusSlot`), tarjetas grandes.
 - Navegación interna con `route {push}` / `{pop}`; el estado guarda solo ids y ruta (≤64 KB).
-- Las tarjetas de título dentro de la pantalla (`titleCard`/`titleRail`/`titleGrid`) llevan en cada ítem
-  `open: { screen }` para abrir la ficha del plugin en vez de la nativa (verificado: `screen-components.en.md:1595`).
+- Dentro de la pantalla, las filas y grillas de títulos se arman con `titleCard` sueltos (aspecto nativo, foco de TV)
+  con `onTap` = evento de navegación a la ficha del plugin: `titleRail`/`titleGrid` no aceptan toque por ítem (abren la
+  ficha nativa o, con `open:{screen}`, reinician la pantalla y pierden el contexto). Verificado en
+  `screen-components.en.md:1591-1692`.
+- `screen()` es una vista pura sin red (`screens.en.md:129`): los datos se cargan en `screenEvent` (evento reservado
+  `open` y eventos de navegación) y viajan en el estado como modelos de vista compactos; el estado (≤64 KB) descarta los
+  más viejos cuando crece; el detalle completo se cachea en `kino.storage`.
 
 Consultas por bloque (nombres en `imdb_operations.json`; variables de ejemplo en `imdb_examples.json`):
 TopMeterTitles/Names, TitleChartRankings, TopGrossingReleases, FanFavorites, ComingSoon, BornToday,
