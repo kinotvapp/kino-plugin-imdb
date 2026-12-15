@@ -5,6 +5,7 @@ import { seasonsOf, seasonEpisodes } from "../catalog.js";
 import { saveVm, vmKey, appendUnique } from "./state.js";
 import { trailerRef } from "../video.js";
 import { findInMyPlugins } from "../sources.js";
+import { watchOptions } from "../watch.js";
 import { slim, fat } from "./home.js";
 import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, linkGrid, textBlock, empty } from "./ui.js";
 import { cut, moreNote, factCard, quoteCard, awardGroups, reviewCard, newsCard, severityRow, ratingBars, kvRows, sectionTitle, shortImg, fullImg } from "./blocks.js";
@@ -33,12 +34,13 @@ const slimTitle = (it) => ({ ...slim(it), ...(it.rating != null ? { rating: it.r
 
 async function loadTitle({ id }) {
   const peopleP = gql(PEOPLE, { id }).catch(() => ({})); // cast and similar are optional
+  const watchP = watchOptions(id, { timeoutMs: 9000 }).catch(() => null); // never blocks or fails the page
   const core = await gql(CORE, { id });
   const n = core.title;
   if (!n) throw kino.error("not_found", "title not found", { userMessage: "No encontramos ese título en IMDb." });
   const base = titleItem(n) || { id, title: id, kind: "movie" };
   // Other plugins of the person that have this title; needs the title text, so it runs alongside the people query.
-  const [people, mine] = await Promise.all([peopleP, findInMyPlugins({ title: base.title, originalTitle: n.originalTitleText?.text, year: base.year, kind: base.kind })]);
+  const [people, mine, watch] = await Promise.all([peopleP, findInMyPlugins({ title: base.title, originalTitle: n.originalTitleText?.text, year: base.year, kind: base.kind }), watchP]);
   const p = people.title || {};
   const cast = (p.cast?.[0]?.credits || []).map((c) => personItem(c.name)).filter(Boolean).map(({ id: i, name, image }) => ({ id: i, name, image }));
   const castIds = new Set(cast.map((c) => c.id));
@@ -59,8 +61,40 @@ async function loadTitle({ id }) {
     cast,
     similar: edges(p.moreLikeThisTitles).map(titleItem).filter(Boolean).map(slimTitle),
     ...(mine.length ? { mine } : {}),
+    ...(watchGroups(watch).length ? { watch: watchGroups(watch) } : {}),
   };
 }
+
+// IMDb names the categories in English whatever the language; known ones get both labels, others show as they come.
+const WATCH_CATS = { STREAMING: ["Streaming", "Streaming"], "RENT/BUY": ["Alquilar o comprar", "Rent or buy"], RENT: ["Alquilar", "Rent"], BUY: ["Comprar", "Buy"], FREE: ["Gratis", "Free"], "IN THEATERS": ["En cines", "In theaters"] };
+const WATCH_MAX = 18; // options kept in the vm
+function watchGroups(list) {
+  const groups = [];
+  for (const o of (list || []).slice(0, WATCH_MAX)) {
+    let g = groups.find((x) => x.cat === o.category);
+    if (!g) groups.push(g = { cat: o.category, opts: [] });
+    g.opts.push({ p: o.provider, ...(o.url ? { u: o.url } : {}), ...(o.logo ? { l: shortImg(o.logo) } : {}), ...(o.price ? { $: o.price } : {}) });
+  }
+  return groups;
+}
+const watchSection = (groups) => ({
+  type: "Column", gap: 8, children: [
+    { type: "Text", text: "Dónde verlo", textEn: "Where to watch", style: "h3" },
+    ...groups.flatMap((g, gi) => {
+      const label = WATCH_CATS[g.cat] || [g.cat, g.cat];
+      return [
+        { type: "Text", text: label[0], textEn: label[1], style: "label", color: "muted", key: "wl" + gi },
+        { type: "Row", wrap: true, gap: 8, key: "wg" + gi, children: g.opts.map((o, i) => ({
+          type: "Card", variant: "outlined", key: `wo${gi}-${i}`, gap: 4, ...(o.u ? { onTap: { go: { url: { href: o.u, title: o.p } } } } : {}), children: [
+            ...(o.l ? [{ type: "CircleAvatar", radius: 16, image: fullImg(o.l), text: o.p.slice(0, 2).toUpperCase(), labelText: o.p }] : []),
+            { type: "Text", text: o.p, style: "h5", maxLines: 1 },
+            ...(o.$ ? [{ type: "Text", text: o.$, style: "caption", color: "muted", maxLines: 1 }] : []),
+          ],
+        })) },
+      ];
+    }),
+  ],
+});
 
 const iconUrl = (repo) => `https://raw.githubusercontent.com/${repo}/HEAD/icon.png`;
 // Only titleCard supports `origin` (protocol.en.md "All of an author's plugins"; go.play has none): one card per plugin, its icon as the poster.
@@ -104,6 +138,16 @@ function viewTitle(vm, ctx) {
     { title: ["Frases", "Quotes"], onTap: to("titleQuotes") },
     { title: ["Errores", "Goofs"], onTap: to("titleGoofs") },
     { title: ["Banda sonora", "Soundtrack"], onTap: to("titleSoundtracks") },
+    { title: ["Reparto y equipo", "Full cast and crew"], onTap: to("titleCast") },
+    { title: ["Estrenos por país", "Release dates"], onTap: to("titleReleases") },
+    { title: ["Títulos en otros países", "Also known as"], onTap: to("titleAkas") },
+    { title: ["Locaciones", "Filming locations"], onTap: to("titleLocations") },
+    { title: ["Lemas", "Taglines"], onTap: to("titleTaglines") },
+    { title: ["Sinopsis completa", "Full synopsis"], onTap: to("titleSynopsis") },
+    { title: ["Conexiones", "Connections"], onTap: to("titleConnections") },
+    { title: ["Versiones alternativas", "Alternate versions"], onTap: to("titleVersions") },
+    { title: ["Créditos curiosos", "Crazy credits"], onTap: to("titleCrazyCredits") },
+    { title: ["Preguntas frecuentes", "FAQ"], onTap: to("titleFaq") },
   ].filter(Boolean);
   const actions = [
     { ...button(["Ver en mis plugins", "Find in my plugins"], { go: { titleByIds: { imdb: id, kind: vm.kind === "series" ? "series" : "movie", title: vm.title, ...(vm.year ? { year: vm.year } : {}) } } }), icon: "search" },
@@ -118,6 +162,7 @@ function viewTitle(vm, ctx) {
         ...(vm.trailer ? (vm.playing ? { video: trailerRef(vm.trailer), stop: tap("titleStop", { id }) } : { play: tap("titlePlay", { id }) }) : {}),
       }),
       vm.mine?.length ? mineSection(vm.mine) : null,
+      vm.watch?.length ? watchSection(vm.watch) : null,
       hscroll(chips),
       hscroll(actions),
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
