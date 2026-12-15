@@ -1,0 +1,199 @@
+{
+ "BornTodayQuery": {
+  "today": "--12-15",
+  "limit": 5
+ },
+ "DiscussionCommunityStatusQuery": {
+  "communityId": "in0000297"
+ },
+ "DiscussionFeedQuery": {
+  "communityId": "in0000297",
+  "first": 3,
+  "entityMentions": 2
+ },
+ "DiscussionModerationPermissionsQuery": {
+  "communityId": "in0000297"
+ },
+ "DiscussionThreadQuery": {
+  "discussionId": "amzn1.imdb.concept.discussion_original_post.01a183cf-7d02-747b-b1e1-cabd5baf47c9",
+  "comments": 3,
+  "subReplies": 2,
+  "entityMentions": 2
+ },
+ "DiscussionThreadsByIdsQuery": {
+  "ids": [
+   "amzn1.imdb.concept.discussion_original_post.01a183cf-7d02-747b-b1e1-cabd5baf47c9"
+  ],
+  "entityMentions": 2
+ },
+ "DiscussionThreadCommentsQuery": {
+  "discussionId": "amzn1.imdb.concept.discussion_original_post.01a183cf-7d02-747b-b1e1-cabd5baf47c9",
+  "comments": 3,
+  "subReplies": 2,
+  "entityMentions": 2
+ },
+ "DiscussionCommentQuery": {
+  "commentId": "amzn1.imdb.concept.discussion_reply_post.01a18767-6e88-7a35-9cf6-5d95abe39038",
+  "subReplies": 2,
+  "entityMentions": 2
+ },
+ "DiscussionRepliesQuery": {
+  "replyId": "amzn1.imdb.concept.discussion_reply_post.01a18767-6e88-7a35-9cf6-5d95abe39038",
+  "first": 3,
+  "entityMentions": 2
+ },
+ "DiscussionRepliesByIdsQuery": {
+  "ids": [
+   "amzn1.imdb.concept.discussion_reply_post.01a18767-6e88-7a35-9cf6-5d95abe39038"
+  ],
+  "entityMentions": 2
+ },
+ "EntityReactionsQuery": {
+  "entityIds": [
+   "amzn1.imdb.concept.discussion_original_post.01a183cf-7d02-747b-b1e1-cabd5baf47c9"
+  ]
+ },
+ "InterestSpotlightByVideoIdsQuery": {
+  "videoIds": [
+   "vi2555431705"
+  ],
+  "includeUserRating": false
+ },
+ "NameChartRankingsQuery": {
+  "limit": 5,
+  "input": {
+   "rankingsChartType": "INDIA_STAR_METER"
+  }
+ },
+ "NearbyTheatersQuery": {
+  "filter": {
+   "location": {
+    "postalCode": {
+     "postalCode": "10001",
+     "country": "US"
+    },
+    "radiusInMeters": 10000
+   }
+  },
+  "location": {
+   "postalCode": {
+    "postalCode": "10001",
+    "country": "US"
+   },
+   "radiusInMeters": 10000
+  },
+  "limit": 3
+ },
+ "OtherProfileAllLinksTotalCountsQuery": {
+  "urConst": "ur168759032"
+ },
+ "OtherProfileCheckinsQuery": {
+  "urConst": "ur136929923",
+  "first": 3
+ },
+ "OtherProfileFavoritePeopleQuery": {
+  "urConst": "ur65459716",
+  "limit": 3
+ },
+ "OtherProfileFavoritePeopleSearchQuery": {
+  "urConst": "ur65459716",
+  "first": 3,
+  "sortBy": "BIRTH_DATE",
+  "sortOrder": "ASC"
+ },
+ "OtherProfileUserIdQuery": {
+  "pConst": "p.gaiuy3yakwcinlyeks5n5pipmi"
+ },
+ "OtherProfileUserNameListQuery": {
+  "listId": "ls000024319",
+  "first": 3,
+  "sortBy": "BIRTH_DATE",
+  "sortOrder": "ASC"
+ },
+ "OtherProfileWatchedTitlesQuery": {
+  "urConst": "ur168759032",
+  "first": 3
+ },
+ "OtherProfileWatchlistSearchQuery": {
+  "urConst": "ur168759032",
+  "first": 3,
+  "sortBy": "BOX_OFFICE_GROSS_DOMESTIC",
+  "sortOrder": "ASC"
+ },
+ "OtherProfileRatedTitlesQuery": {
+  "urConst": "ur168759032",
+  "first": 3
+ },
+ "RatingsInsightsQuery": {
+  "inputs": [
+   {
+    "first": 5,
+    "type": "INTERESTS"
+   }
+  ],
+  "profileId": "p.gaiuy3yakwcinlyeks5n5pipmi"
+ },
+ "ShowtimesByTheaterQuery": {
+  "cinemaId": "ci0011588",
+  "startTime": "2026-12-15T00:00:00Z",
+  "endTime": "2026-12-16T00:00:00Z",
+  "location": {
+   "postalCode": {
+    "postalCode": "10001",
+    "country": "US"
+   },
+   "radiusInMeters": 10000
+  },
+  "first": 3,
+  "fetchCinema": true,
+  "isLoggedIn": false
+ },
+ "ShowtimesByTitleQuery": {
+  "titleId": "tt21357150",
+  "startTime": "2026-12-15T00:00:00Z",
+  "endTime": "2026-12-22T00:00:00Z",
+  "location": {
+   "postalCode": {
+    "postalCode": "10001",
+    "country": "US"
+   },
+   "radiusInMeters": 10000
+  },
+  "first": 3,
+  "fetchTitle": true,
+  "isLoggedIn": false
+ },
+ "SimilarInterestsQuery": {
+  "id": "in0000015",
+  "first": 5
+ },
+ "TitleUserReviewsQuery": {
+  "tConst": "tt0133093",
+  "sort": {
+   "by": "HELPFULNESS_SCORE",
+   "order": "DESC"
+  },
+  "after": ""
+ },
+ "UserListQuery": {
+  "id": "ls000024319",
+  "first": 3
+ },
+ "UserProfileBasicInfoQuery": {
+  "pConst": "p.gaiuy3yakwcinlyeks5n5pipmi"
+ },
+ "UserRatedTitlesQuery": {
+  "first": 3,
+  "userId": "ur168759032",
+  "includeUserRating": false
+ },
+ "UserReviewsQuery": {
+  "first": 3,
+  "input": {
+   "userId": "ur35965350"
+  }
+ },
+ "VideoTitleInformationWidgetQuery": {
+  "id": "tt0133093"
+ }
+}
