@@ -26,16 +26,18 @@ const kinoItem = (it) => {
 };
 
 // One native card whose tap goes to the plugin's own title screen. focusData feeds a TV hero's slots.
-const card = (it, size) => {
+const slug = (title) => str(Array.isArray(title) ? title[1] ?? title[0] : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "row";
+
+const card = (it, size, prefix) => {
   const item = kinoItem(it);
   const fd = { title: str(item.title), ref: item.ref, kind: item.kind, id: str(item.id) };
   const bg = str(item.backdrop || item.poster);
   if (bg.startsWith("https://")) fd.backdrop = bg;
   if (item.year != null) fd.subtitle = str(item.year);
-  return { type: "titleCard", key: "c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
+  return { type: "titleCard", key: prefix + "-" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
 };
 
-const cards = (items, max, size) => (items || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size));
+const cards = (items, max, size, prefix) => (items || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size, prefix));
 
 export function button(label, onPressed, { primary = false } = {}) {
   return primary
@@ -56,22 +58,24 @@ const header = (title, more) => ({
 const hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 12, children }] });
 
 // title: [es, en]; more: an action (e.g. {event:"more", arg}) shown as a "Ver más" button.
-export function titleRow(title, items, { more } = {}) {
-  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items, MAX_ROW, "small"))] };
+// Keys must be unique in a tree: `key` prefixes the card keys (default: slug of the title); pass distinct ones if titles repeat.
+export function titleRow(title, items, { more, key } = {}) {
+  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items, MAX_ROW, "small", key ?? slug(title)))] };
 }
 
 // ListView with columns: lazy, so it may hold more than 60 cards and supports onEndReached.
-export function titleGridView(items, { onEndReached, done, loadingMore } = {}) {
+export function titleGridView(items, { onEndReached, done, loadingMore, key = "grid" } = {}) {
   return {
-    type: "ListView", key: "grid", columns: { compact: 3, medium: 4, expanded: 6 }, items: cards(items, MAX_LIST, "small"),
+    type: "ListView", key, columns: { compact: 3, medium: 4, expanded: 6 }, items: cards(items, MAX_LIST, "small", key),
     ...(onEndReached ? { onEndReached } : {}), ...(done ? { done: true } : {}), ...(loadingMore ? { loadingMore: true } : {}),
     empty: empty(["Sin resultados", "No results"]),
   };
 }
 
-export function personRow(title, people) {
+export function personRow(title, people, { key } = {}) {
+  const prefix = key ?? slug(title);
   const tiles = (people || []).filter((p) => p && p.id != null).slice(0, MAX_ROW).map((p) => ({
-    type: "Column", key: "p" + str(p.id), gap: 8, width: 96, crossAxisAlignment: "center", onTap: navTap("person", { id: str(p.id) }),
+    type: "Column", key: prefix + "-" + str(p.id), gap: 8, width: 96, crossAxisAlignment: "center", onTap: navTap("person", { id: str(p.id) }),
     children: [
       { type: "CircleAvatar", radius: 40, ...(p.image ? { image: p.image } : {}), text: str(p.name).slice(0, 2).toUpperCase(), labelText: str(p.name) },
       { type: "Text", text: str(p.name), style: "caption", maxLines: 2 },
@@ -102,17 +106,18 @@ export function hero(ctx, { image, title, subtitle, text: body, chips, buttons }
   };
 }
 
-export function chipsBar(options, value, event) {
+export function chipsBar(options, value, event, { key } = {}) {
   return {
-    type: "Chips", key: "chips-" + event, value, onChanged: event,
+    type: "Chips", key: key ?? "chips-" + event, value, onChanged: event,
     options: (options || []).map((o) => ({ value: str(o.id), ...loc("label", o.label) })),
   };
 }
 
-export function entryList(entries) {
+// Callers with more than one entryList in a tree pass distinct `key`s.
+export function entryList(entries, { key } = {}) {
   return {
     type: "Column", children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
-      type: "ListTile", key: "e" + i, ...loc("title", e.title), ...(e.subtitle ? loc("subtitle", e.subtitle) : {}), onTap: e.onTap,
+      type: "ListTile", key: `${key ?? "list"}-${i}`, ...loc("title", e.title), ...(e.subtitle ? loc("subtitle", e.subtitle) : {}), onTap: e.onTap,
     })),
   };
 }

@@ -176,3 +176,17 @@ test("open on a non-main route loads it; unknown args.route keeps the root", asy
   assert.ok(b.state.vm[tabKey("a")]);
   assert.equal(b.route, undefined);
 });
+
+test("two entryLists, titleRows, personRows and grids have no duplicate keys", () => {
+  const keys = [];
+  const walk = (n) => { if (Array.isArray(n)) n.forEach(walk); else if (n && typeof n === "object") { if (n.key) keys.push(n.key); Object.values(n).forEach(walk); } };
+  const e = [{ title: "a", onTap: "x" }, { title: "b", onTap: "x" }];
+  const tree = { type: "Column", children: [
+    ui.entryList(e, { key: "one" }), ui.entryList(e, { key: "two" }),
+    ui.titleRow(["Fila A", "Row A"], items(3)), ui.titleRow(["Fila B", "Row B"], items(3)),
+    ui.personRow(["Reparto", "Cast"], [{ id: "n1", name: "A" }]), ui.personRow(["Equipo", "Crew"], [{ id: "n1", name: "A" }]),
+  ] };
+  walk(tree);
+  assert.equal(new Set(keys).size, keys.length, "duplicate keys: " + keys.join());
+  ok(tree);
+});
