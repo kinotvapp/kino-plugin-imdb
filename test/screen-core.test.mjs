@@ -185,6 +185,7 @@ test("two entryLists, titleRows, personRows and grids have no duplicate keys", (
     ui.entryList(e, { key: "one" }), ui.entryList(e, { key: "two" }),
     ui.titleRow(["Fila A", "Row A"], items(3)), ui.titleRow(["Fila B", "Row B"], items(3)),
     ui.personRow(["Reparto", "Cast"], [{ id: "n1", name: "A" }]), ui.personRow(["Equipo", "Crew"], [{ id: "n1", name: "A" }]),
+    ui.titleGridView(items(3)),
   ] };
   walk(tree);
   assert.equal(new Set(keys).size, keys.length, "duplicate keys: " + keys.join());

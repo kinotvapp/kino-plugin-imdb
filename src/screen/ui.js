@@ -34,7 +34,7 @@ const card = (it, size, prefix) => {
   const bg = str(item.backdrop || item.poster);
   if (bg.startsWith("https://")) fd.backdrop = bg;
   if (item.year != null) fd.subtitle = str(item.year);
-  return { type: "titleCard", key: prefix + "-" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
+  return { type: "titleCard", key: prefix + "-c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
 };
 
 const cards = (items, max, size, prefix) => (items || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size, prefix));
