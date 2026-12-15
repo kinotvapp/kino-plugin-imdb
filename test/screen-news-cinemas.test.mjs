@@ -67,6 +67,35 @@ test("Cines con codigo: salas, funciones del cine y de la pelicula", async () =>
   both(cinemas.routes.showtimes.view, st);
 });
 
+test("showtimes y theater sin codigo postal: sin red", async () => {
+  noPostal = true;
+  fetches = 0;
+  const st = await cinemas.routes.showtimes.load({ titleId: "tt0133093" });
+  const th = await cinemas.routes.theater.load({ id: "ci0011588" });
+  noPostal = false;
+  assert.equal(fetches, 0);
+  assert.ok(st.need && th.need);
+  both(cinemas.routes.showtimes.view, st);
+  both(cinemas.routes.theater.view, th);
+});
+
+test("cinemasSaved refresca la pestana y la ruta actual", async () => {
+  const tab = await cinemas.tabs[0].load(ctxOf("phone"));
+  const t = await cinemas.routes.theater.load({ id: tab.theaters[0].id });
+  const titleId = t.movies[0].id;
+  const { vmKey, tabKey } = await import("../src/screen/index.js");
+  const stale = { tab: "cinemas", vm: { [tabKey("cinemas")]: { need: true, theaters: [] }, [vmKey("showtimes", { titleId })]: { need: true, title: "", cinemas: [] } } };
+  const ans = await screenEvent({ name: "cinemasSaved", state: stale, device: "phone", lang: "es", route: { name: "showtimes", params: { titleId } } });
+  assert.ok(ans.state.vm[tabKey("cinemas")].theaters.length >= 1);
+  const rv = ans.state.vm[vmKey("showtimes", { titleId })];
+  assert.ok(!rv.need && rv.cinemas.length >= 1);
+});
+
+test("newsCategory con arg invalido cae a TOP", async () => {
+  const ans = await screenEvent({ name: "newsCategory", arg: "NOPE", state: { tab: "news" }, device: "phone", lang: "es" });
+  assert.ok(Object.values(ans.state.vm).some((v) => v && v.cat === "TOP"));
+});
+
 test("tab de Noticias en el router valida", async () => {
   const ctx = ctxOf("phone");
   const ans = await screenEvent({ name: "tab", arg: "news", state: {}, device: "phone", route: ctx.route });

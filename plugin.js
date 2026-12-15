@@ -688,6 +688,12 @@ var range = (days) => {
   const t2 = Date.now();
   return { startTime: iso(t2), endTime: iso(t2 + days * DAY) };
 };
+var clock = (iso2) => {
+  const m = /T(\d{2}):(\d{2})/.exec(s2(iso2));
+  if (!m) return "";
+  const h = Number(m[1]);
+  return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM");
+};
 var km = (m) => m ? (m / 1e3).toFixed(1) + " km" : "";
 async function loadTheaters() {
   const p = place();
@@ -706,7 +712,7 @@ async function loadTheaters() {
 }
 function shows(byType) {
   return (byType || []).map((g) => {
-    const times = (g?.showtimes || []).map((t2) => s2(t2?.screeningStart?.text || t2?.screeningStart?.dateTime?.slice(11, 16))).filter(Boolean);
+    const times = (g?.showtimes || []).map((t2) => s2(t2?.screeningStart?.text) || clock(t2?.screeningStart?.dateTime)).filter(Boolean);
     if (!times.length) return "";
     const label = s2(g.screeningType?.text);
     return (label ? label + ": " : "") + times.join(", ");
@@ -735,6 +741,7 @@ var routes5 = {
   theater: {
     load: async (params) => {
       const p = place();
+      if (!p.postalCode) return { need: true, movies: [] };
       const d = await op("ShowtimesByTheaterQuery", {
         cinemaId: s2(params.id),
         ...range(1),
@@ -752,7 +759,7 @@ var routes5 = {
       }).filter(Boolean);
       return { name: s2(c.name?.text), addr: s2(c.location?.text), phone: s2(c.contactDetails?.phoneNumber), movies };
     },
-    view: (vm) => ({
+    view: (vm) => vm.need ? view2(vm) : {
       type: "Column",
       gap: 12,
       children: [
@@ -760,7 +767,7 @@ var routes5 = {
         ...vm.addr || vm.phone ? [{ type: "Text", text: [vm.addr, vm.phone].filter(Boolean).join(" \xB7 "), style: "caption" }] : [],
         vm.movies.length ? entryList(vm.movies.map((m) => ({ title: m.title + (m.year ? ` (${m.year})` : ""), subtitle: m.times, onTap: navTap("title", { id: m.id }) }))) : empty(["Sin funciones hoy", "No showtimes today"])
       ]
-    })
+    }
   },
   showtimes: {
     load: async (params) => {
@@ -779,7 +786,7 @@ var routes5 = {
         const times = shows(n.showtimesByScreeningType);
         return n.cinema?.id && times ? { id: n.cinema.id, name: s2(n.cinema.name?.text).slice(0, 100), dist: km(n.cinema.distanceToCinema?.distanceInMeters), times } : null;
       }).filter(Boolean);
-      return { need: !p.postalCode, title: s2((t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text), cinemas };
+      return { title: s2((t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text), cinemas };
     },
     view: (vm) => vm.need ? view2({ need: true }) : {
       type: "Column",
@@ -792,7 +799,16 @@ var routes5 = {
   }
 };
 var events5 = {
-  cinemasSaved: async (ev) => ({ state: saveVm(ev.state, tabKey("cinemas"), await loadTheaters()) })
+  // Settings may be saved from the tab or from a theater/showtimes route showing the form: refresh both.
+  cinemasSaved: async (ev) => {
+    let patch = saveVm(ev.state, tabKey("cinemas"), await loadTheaters());
+    const r = ev.route;
+    if (r && routes5[r.name]) {
+      const key = vmKey(r.name, r.params);
+      patch = saveVm({ ...ev.state, ...patch }, key, await routes5[r.name].load(r.params || {}, ev), [key]);
+    }
+    return { state: patch };
+  }
 };
 
 // src/screen/title.js
