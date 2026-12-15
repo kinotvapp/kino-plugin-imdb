@@ -31,7 +31,8 @@ test("gallery tt0133093: PageView with >=10 resized images, validates, more appe
   const imgs = all(pv, "Image");
   assert.ok(imgs.length >= 10);
   assert.ok(imgs.every((i) => /UX\d+_/.test(i.url)), "resized");
-  assert.ok(all(trees[0], "Text").some((t) => t.text));
+  assert.ok(all(trees[0], "Text").some((x) => x.style === "h3" && x.text), "heading with owner name");
+  assert.ok(all(pv, "Text").some((x) => x.style === "caption" && x.text.length > 3), "real captions");
   const key = vmKey("gallery", { kind: "title", id: "tt0133093" });
   assert.ok(state.vm[key].after, "has next page cursor");
   const m = await screenEvent({ name: "more", arg: { route: "gallery", params: { kind: "title", id: "tt0133093" } }, state, route: { name: "gallery", params: {} } });
@@ -51,7 +52,7 @@ test("videos tt0133093: >=5 entries tapping to trailer", async () => {
   const taps = all(trees[0], "ListTile").filter((t) => JSON.parse(t.onTap.arg).route === "trailer");
   assert.ok(taps.length >= 5);
   assert.match(JSON.parse(taps[0].onTap.arg).params.videoId, /^vi\d+$/);
-  globalThis.__vid = JSON.parse(taps[0].onTap.arg).params.videoId;
+  assert.ok(all(trees[0], "Text").some((x) => x.style === "h3" && x.text), "heading with owner name");
 });
 
 test("videos of a person", async () => {
@@ -60,7 +61,8 @@ test("videos of a person", async () => {
 });
 
 test("trailer: exactly one video node with video: ref, title button", async () => {
-  const videoId = globalThis.__vid;
+  const v0 = await open("videos", { kind: "title", id: "tt0133093" });
+  const videoId = JSON.parse(all(v0.trees[0], "ListTile")[0].onTap.arg).params.videoId;
   const { trees } = await open("trailer", { videoId });
   trees.forEach(ok);
   for (const t of trees) {
@@ -71,5 +73,11 @@ test("trailer: exactly one video node with video: ref, title button", async () =
     assert.equal(v[0].key, "trailer");
   }
   assert.ok(all(trees[0], "Text").some((x) => x.text));
-  assert.ok(JSON.stringify(trees[0]).includes('"route\\":\\"title\\"'));
+  const btn = all(trees[0], "Button").find((b) => b.onPressed?.arg && JSON.parse(b.onPressed.arg).route === "title");
+  assert.ok(btn, "button to the title");
+  assert.match(JSON.parse(btn.onPressed.arg).params.id, /^tt\d+$/);
+});
+
+test("trailer rejects an invalid videoId", async () => {
+  await assert.rejects(() => screenEvent({ name: "nav", arg: { route: "trailer", params: { videoId: "x" } }, state: {}, route: { name: "main" } }).then((r) => { if (r.toast) throw new Error(r.toast); }));
 });

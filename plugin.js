@@ -582,16 +582,22 @@ var tabs8 = [];
 var PAGE2 = 24;
 var isName = (p) => p.kind === "name";
 var SORT = { by: "DATE", order: "DESC" };
-var pageImages = async (p, after) => {
+var TTL2 = 30 * 60 * 1e3;
+var ownerName = (p) => cached("imdb:media:name:" + p.id, TTL2, async () => {
+  const d = isName(p) ? (await gql("query($id: ID!) { name(id: $id) { nameText { text } } }", { id: p.id })).name?.nameText : (await gql("query($id: ID!) { title(id: $id) { titleText { text } } }", { id: p.id })).title?.titleText;
+  return d?.text || "";
+}).catch(() => "");
+var heading = (n) => n ? [{ type: "Text", text: n, style: "h3" }] : [];
+var pageImages = (p, after) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL2, async () => {
   const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE2, ...after ? { after } : {} })).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE2, ...after ? { after } : {} })).title;
   const c = d?.images;
   return {
     images: edges(c).filter((n) => n.url).map((n) => ({ u: imageUrl(n.url, 800), c: n.caption?.plainText || "" })),
     after: c?.pageInfo?.hasNextPage ? c.pageInfo.endCursor : null
   };
-};
+});
 var galleryRoute = {
-  load: (p) => pageImages(p),
+  load: async (p) => ({ ...await pageImages(p), name: await ownerName(p) }),
   // Next batch replaces the current one (PageView is capped at 24 pages).
   more: async (vm, p) => vm.after ? { ...vm, ...await pageImages(p, vm.after), n: (vm.n || 0) + 1 } : vm,
   view: (vm, ctx) => {
@@ -610,6 +616,7 @@ var galleryRoute = {
       type: "Column",
       gap: 12,
       children: [
+        ...heading(vm.name),
         { type: "PageView", key: "gallery", ...vm.n ? {} : { initialPage }, children: pages },
         ...vm.after ? [button(["M\xE1s im\xE1genes", "More images"], tap("more", { route: "gallery", params: ctx.route?.params }))] : []
       ]
@@ -623,36 +630,42 @@ var mapVideo = (n) => ({
   th: n.thumbnail?.url ? imageUrl(n.thumbnail.url, 240) : ""
 });
 var videosRoute = {
-  load: async (p) => {
-    const d = isName(p) ? (await op("NameVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).name?.videos : (await op("TitleVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).title?.videoStrip;
-    return { items: edges(d).map(mapVideo).filter((v) => v.id) };
-  },
+  load: async (p) => ({
+    name: await ownerName(p),
+    items: await cached(`imdb:media:vid:${p.kind}:${p.id}`, TTL2, async () => {
+      const d = isName(p) ? (await op("NameVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).name?.videos : (await op("TitleVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).title?.videoStrip;
+      return edges(d).map(mapVideo).filter((v) => v.id);
+    })
+  }),
   view: (vm) => {
     if (!vm.items.length) return empty(["Sin videos", "No videos"]);
     return {
       type: "Column",
-      children: vm.items.map((v) => ({
+      children: [...heading(vm.name), ...vm.items.map((v) => ({
         type: "ListTile",
         key: v.id,
         title: v.t,
         ...v.s ? { subtitle: v.s } : {},
         ...v.th ? { leading: { type: "Image", url: v.th, w: 96, h: 64, fit: "cover" } } : {},
         onTap: navTap("trailer", { videoId: v.id })
-      }))
+      }))]
     };
   }
 };
 var trailerRoute = {
-  load: async ({ videoId }) => {
-    const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: videoId, includeCaptions: false });
-    const t2 = video?.primaryTitle;
-    return {
-      videoId,
-      t: video?.name?.value || "",
-      d: fmtRuntime(video?.runtime?.value),
-      titleId: t2?.id || "",
-      titleName: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
-    };
+  load: ({ videoId }) => {
+    if (!/^vi\d+$/.test(String(videoId))) throw kino.error("not_found", "invalid video id", { userMessage: "Video no disponible." });
+    return cached("imdb:media:trailer:" + videoId, TTL2, async () => {
+      const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: videoId, includeCaptions: false });
+      const t2 = video?.primaryTitle;
+      return {
+        videoId,
+        t: video?.name?.value || "",
+        d: fmtRuntime(video?.runtime?.value),
+        titleId: t2?.id || "",
+        titleName: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
+      };
+    });
   },
   view: (vm) => ({
     type: "Column",
