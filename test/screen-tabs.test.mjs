@@ -170,6 +170,8 @@ test("phone root tabs: Inicio has Close, the others show their name with Back th
     ok(home);
     assert.equal(home.immersive, undefined);
     assert.equal(home.appBar.mergeWithKinoBar, true);
+    assert.equal(home.appBar.divider, false);
+    assert.equal(home.body.background, "surface");
     assert.equal(home.appBar.title, "IMDb");
     assert.deepEqual(home.appBar.leading.onPressed, { close: true });
     assert.equal(home.onBack, undefined);

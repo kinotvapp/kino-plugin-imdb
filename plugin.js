@@ -748,21 +748,24 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, 
   const cur = away ? ts.find((x) => x.id === currentTab) : null;
   const toHome = { event: "tab", arg: String(home2) };
   const first = body.type === "Column" && body.children?.[0];
-  const edge = !tv && edgeOk(ctx) && first?.key === EDGE;
+  const edge = edgeOk(ctx) && first?.key === EDGE;
   const main = edge ? { type: "SingleChildScrollView", flex: 1, ...scrollId ? { key: scrollKey(scrollId) } : {}, children: [{ type: "Column", gap: 16, children: [first, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }] }] } : scroll(body, 16, scrollId);
   return {
     type: "Scaffold",
     appBar: {
+      // No hairline, and the page below painted in the bar's own colour (surface, like the bottom bar): one seamless screen.
       type: "AppBar",
       mergeWithKinoBar: true,
       dense: true,
+      divider: false,
       ...loc("title", cur ? cur.label : name),
       leading: back ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" } : cur ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: toHome } : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...search ? { actions: [searchBtn] } : {},
       // The TV keeps the TabBar here; phones navigate with the bottom NavigationBar.
       ...ts.length >= 2 && !back && tv ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
     },
-    body: main,
+    // A ListView draws no box of its own: its fill goes on a Column round it.
+    body: main.type === "ListView" ? { type: "Column", flex: 1, background: "surface", children: [main] } : { ...main, background: "surface" },
     // System Back on a tab other than Inicio goes to Inicio; on Inicio it closes as usual.
     ...cur ? { onBack: toHome } : {},
     ...!back && !tv && ts.slice(0, 5).length >= 2 ? { bottomNavigationBar: navBar(ts.slice(0, 5), currentTab) } : {}
