@@ -1,0 +1,90 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { setupKino } from "./helpers.mjs";
+import { checkScreenTree } from "../sdk/screen.mjs";
+
+await setupKino({ fixture: "screen-tabs" });
+const { screen, screenEvent, tabKey, vmKey } = await import("../src/screen/index.js");
+const { splitSuggest } = await import("../src/screen/search.js");
+
+const ok = (node) => {
+  const r = checkScreenTree(node, "es", undefined, { apiVersion: 39 });
+  assert.deepEqual(r.dropped, [], JSON.stringify(r.dropped));
+  assert.ok(r.tree, "tree dropped");
+};
+const base = { size: { widthClass: "compact" }, lang: "es", caps: ["immersive", "focusDetails"], route: { name: "main", params: {} } };
+const ctxs = ["phone", "tv"].map((device) => ({ ...base, device }));
+const merge = (state, patch) => {
+  const out = { ...state };
+  for (const [k, v] of Object.entries(patch)) if (v === null) delete out[k]; else out[k] = v;
+  return out;
+};
+const open = async (tab, ctx) => {
+  const ans = await screenEvent({ name: "open", ...ctx, state: { tab } });
+  return merge({}, ans.state);
+};
+
+test("cada pestaña: load + view validan en teléfono y TV, vm <= 12 KB", async () => {
+  for (const tab of ["home", "rankings", "search"]) {
+    for (const ctx of ctxs) {
+      const state = await open(tab, ctx);
+      const vm = state.vm[tabKey(tab)];
+      assert.ok(vm, tab + " vm");
+      assert.ok(JSON.stringify(vm).length <= 12 * 1024, `${tab} vm ${JSON.stringify(vm).length}`);
+      ok(await screen({ ...ctx, state }));
+    }
+  }
+});
+
+test("Inicio tiene >= 6 secciones", async () => {
+  const state = await open("home", ctxs[0]);
+  const vm = state.vm[tabKey("home")];
+  const n = vm.rows.length + (vm.hero ? 1 : 0) + (vm.born?.length ? 1 : 0) + (vm.news?.length ? 1 : 0);
+  assert.ok(n >= 6, "secciones " + n);
+});
+
+test("grid: Ver más carga y pagina por cursor", async () => {
+  const state = await open("home", ctxs[0]);
+  const nav = await screenEvent({ name: "nav", arg: JSON.stringify({ route: "grid", params: { rowId: "popularmovies" } }), ...ctxs[0], state });
+  const key = vmKey("grid", { rowId: "popularmovies" });
+  const vm = nav.state.vm[key];
+  assert.ok(vm.items.length >= 20);
+  for (const ctx of ctxs) ok(await screen({ ...ctx, state: merge(state, nav.state), route: { name: "grid", params: { rowId: "popularmovies" } } }));
+  const more = await screenEvent({ name: "more", arg: JSON.stringify({ route: "grid", params: { rowId: "popularmovies" } }), ...ctxs[0], state: merge(state, nav.state) });
+  assert.ok(more.state.vm[key].items.length > vm.items.length);
+});
+
+test("Rankings: chip top250tv trae series", async () => {
+  const state = await open("rankings", ctxs[0]);
+  const ans = await screenEvent({ name: "rankingsPick", value: "top250tv", ...ctxs[0], state });
+  const vm = merge(state, ans.state).vm[tabKey("rankings")];
+  assert.equal(vm.sel, "top250tv");
+  assert.ok(vm.items.length >= 20 && vm.items.every((i) => i.kind === "series"));
+  const people = await screenEvent({ name: "rankingsPick", value: "people", ...ctxs[0], state });
+  const pvm = merge(state, people.state).vm[tabKey("rankings")];
+  assert.ok(pvm.people.length >= 10);
+  for (const ctx of ctxs) ok(await screen({ ...ctx, state: merge(state, people.state) }));
+});
+
+test("Buscar keanu: persona nm0000206; matrix: título Matrix", async () => {
+  const state = await open("search", ctxs[0]);
+  const a = await screenEvent({ name: "searchSubmit", ...ctxs[0], value: "keanu", state: { ...state, inputs: { q: "keanu" } } });
+  const vm = merge(state, a.state).vm[tabKey("search")];
+  assert.ok(vm.people.some((p) => p.id === "nm0000206"));
+  const b = await screenEvent({ name: "searchSubmit", ...ctxs[0], state: { ...state, inputs: { q: "matrix" } } });
+  const mvm = merge(state, b.state).vm[tabKey("search")];
+  assert.ok(mvm.titles.some((t) => /matrix/i.test(t.title)));
+  for (const ctx of ctxs) ok(await screen({ ...ctx, state: merge(state, b.state) }));
+});
+
+test("sugerencias que no son título ni persona se descartan", () => {
+  const r = splitSuggest([
+    { id: "tt0133093", title: "The Matrix", year: 1999, kind: "movie" },
+    { id: "nm0000206", title: "Keanu Reeves" },
+    { id: "co0000001", title: "Warner" },
+    { id: "ls000001", title: "Lista" },
+    { id: "kw0000001", title: "kw" },
+  ]);
+  assert.deepEqual(r.titles.map((t) => t.id), ["tt0133093"]);
+  assert.deepEqual(r.people.map((p) => p.id), ["nm0000206"]);
+});
