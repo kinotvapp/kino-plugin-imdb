@@ -97,7 +97,10 @@ const info = ({ title, subtitle, text: body, chips, buttons }) => [
   ...(body ? [{ type: "Text", text: str(body), maxLines: 3 }] : []),
   ...(buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []),
 ];
-const playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tráiler", "Watch trailer"), onPressed: play });
+// A bare icon is lost on a busy picture: a solid primary circle round it (the icon reads in the role's on-colour).
+const playBtn = (play) => ({ type: "Column", key: "hero-play", background: "primary", borderRadius: "full", padding: 12, children: [
+  { type: "IconButton", icon: "play", ...lbl("Ver tráiler", "Watch trailer"), onPressed: play },
+] });
 const stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
 
 // Full-bleed phone hero (heroCard has no edge-to-edge option), no overlays: 16:9 picture (or the inline video in the same

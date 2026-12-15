@@ -38,6 +38,11 @@ test("title on phone with immersive cap: merged AppBar (Back start, Search end),
   assert.ok(img, "hero image");
   assert.equal(img.n.aspect, "16:9");
   for (const a of img.path) assert.ok(!a.padding, "no padding above the hero image: " + a.type);
+  const [play] = find(t, (n) => n.key === "hero-play");
+  assert.ok(play, "play control over the picture");
+  assert.equal(play.n.background, "primary");
+  assert.equal(play.n.borderRadius, "full");
+  assert.equal(play.n.children[0].icon, "play");
   // No scrims or bands: nothing translucent, nothing positioned but the centred play control; controls live in the AppBar.
   assert.equal(find(t, (n) => n.opacity != null).length, 0, "no opacity scrims");
   assert.equal(find(t, (n) => n.key === "hero-top").length, 0);

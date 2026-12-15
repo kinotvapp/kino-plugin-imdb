@@ -607,7 +607,9 @@ var info = ({ title, subtitle, text: body, chips, buttons }) => [
   ...body ? [{ type: "Text", text: str(body), maxLines: 3 }] : [],
   ...buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []
 ];
-var playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tr\xE1iler", "Watch trailer"), onPressed: play });
+var playBtn = (play) => ({ type: "Column", key: "hero-play", background: "primary", borderRadius: "full", padding: 12, children: [
+  { type: "IconButton", icon: "play", ...lbl("Ver tr\xE1iler", "Watch trailer"), onPressed: play }
+] });
 var stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
 function edgeHero({ image, play, stop, video, ...o }) {
   const media = video ? VIDEO(video) : {
