@@ -85,8 +85,31 @@ export function personRow(title, people, { key } = {}) {
   return { type: "Column", gap: 8, children: [header(title), hscroll(tiles)] };
 }
 
+const SIZES = [16, 24, 32, 40, 48]; // height scale, to clear insets.bottom
+const EDGE = "hero-edge";
+const edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
+const bar = (h, o) => ({ type: "Column", height: h, opacity: o, background: "surface", positioned: { left: 0, right: 0, bottom: 0 }, children: [] });
+
+// Full-bleed phone hero (heroCard has no edge-to-edge option): picture + stepped dark scrims (no gradient node) + content at the bottom.
+function edgeHero({ image, title, subtitle, text: body, chips, buttons }) {
+  return {
+    type: "Stack", key: EDGE, children: [
+      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(title) },
+      { ...bar(240, 0.4) }, { ...bar(120, 0.4) },
+      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: [
+        { type: "Text", text: str(title), style: "h1" },
+        ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : []),
+        ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
+        ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
+        ...(buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []),
+      ] },
+    ],
+  };
+}
+
 export function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
   const btns = (buttons || []).slice(0, 2);
+  if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns });
   if (!isTv(ctx)) {
     return { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(btns.length ? { buttons: btns } : {}) };
   }
@@ -149,6 +172,11 @@ const scroll = (body, pad) => (body.type === "ListView" || body.type === "Single
   ? { ...body, flex: 1 }
   : { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] });
 
+const navBar = (nav, currentTab) => ({
+  type: "NavigationBar", value: currentTab || nav[0].id, onChanged: "tab",
+  items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) })),
+});
+
 // tabs: [{id, label:[es,en], icon?}]. back: true on pushed routes (leading pops), else leading closes the screen.
 export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
   const ts = tabs || [];
@@ -159,11 +187,21 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
       type: "Scaffold", immersive: true,
       body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0)] },
       ...(nav.length >= 2 ? {
-        bottomNavigationBar: {
-          type: "NavigationBar", value: currentTab || nav[0].id, onChanged: "tab",
-          items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) })),
-        },
+        bottomNavigationBar: navBar(nav, currentTab),
       } : {}),
+    };
+  }
+  const first = body.type === "Column" && body.children?.[0];
+  if (edgeOk(ctx) && first?.key === EDGE) {
+    // Phone edge to edge: the hero has no side padding, the rest keeps 16. Back floats top-start over the picture, below the status bar.
+    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back", positioned: { top: ctx.insets?.top || 0, left: 8 } };
+    const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
+    const hero = back ? { ...first, children: [first.children[0], topBar, ...first.children.slice(1), backBtn] } : { ...first, children: [first.children[0], topBar, ...first.children.slice(1)] };
+    const nav = back ? [] : ts.slice(0, 5);
+    return {
+      type: "Scaffold", immersive: true,
+      body: { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", gap: 16, children: [hero, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
+      ...(nav.length >= 2 ? { bottomNavigationBar: navBar(nav, currentTab) } : {}),
     };
   }
   return {

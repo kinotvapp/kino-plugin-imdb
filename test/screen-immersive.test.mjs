@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkScreenTree } from "../sdk/screen.mjs";
+import { setupKino } from "./helpers.mjs";
+
+const RealDate = Date;
+const FIXED = RealDate.parse("2026-12-15T12:00:00Z");
+globalThis.Date = class extends RealDate {
+  constructor(...a) { a.length ? super(...a) : super(FIXED); }
+  static now() { return FIXED; }
+};
+await setupKino({ fixture: "screen-title" });
+const ui = await import("../src/screen/ui.js");
+const T = (await import("../src/screen/title.js")).routes;
+const home = (await import("../src/screen/home.js")).tabs[0];
+
+const insets = { top: 37, bottom: 24, left: 0, right: 0 };
+const base = { size: { widthClass: "compact" }, lang: "es", state: {} };
+const imm = { ...base, device: "phone", caps: ["immersive"], insets };
+const plain = { ...base, device: "phone", caps: [] };
+const tv = { ...base, device: "tv", caps: ["immersive", "focusDetails"], insets: { top: 0, bottom: 0, left: 0, right: 0 } };
+const ok = (t) => { const r = checkScreenTree(t, "es", undefined, { apiVersion: 39 }); assert.deepEqual(r.dropped, [], JSON.stringify(r.dropped)); assert.ok(r.tree); return t; };
+const walk = (n, f, path = []) => { if (n && typeof n === "object") { f(n, path); for (const v of Object.values(n)) (Array.isArray(v) ? v : [v]).forEach((x) => walk(x, f, [...path, n])); } };
+const find = (t, p) => { const o = []; walk(t, (n, path) => p(n) && o.push({ n, path })); return o; };
+
+const vm = await T.title.load({ id: "tt0133093" }, {});
+const titleTree = (ctx) => ok(ui.scaffold(ctx, { body: T.title.view(vm, ctx), back: true }));
+
+test("title on phone with immersive cap: edge-to-edge hero, Back top-start, top-end free", () => {
+  const t = titleTree(imm);
+  assert.equal(t.type, "Scaffold");
+  assert.equal(t.immersive, true);
+  assert.equal(t.appBar, undefined);
+  const [img] = find(t, (n) => n.type === "Image" && n.fit === "cover");
+  assert.ok(img, "hero image");
+  for (const a of img.path) assert.ok(!a.padding, "no padding above the hero image: " + a.type);
+  const [back] = find(t, (n) => n.type === "IconButton" && n.onPressed === "back");
+  assert.ok(back.n.positioned.top >= insets.top);
+  assert.ok(back.n.positioned.left != null && back.n.positioned.right == null);
+  assert.equal(find(t, (n) => n.type === "IconButton" && n.positioned?.right != null).length, 0);
+  assert.equal(find(t, (n) => n.onPressed?.close).length, 0);
+  assert.ok(find(t, (n) => n.padding === 16).length, "body sections keep 16 dp");
+});
+
+test("title without the cap keeps heroCard under an AppBar", () => {
+  const t = titleTree(plain);
+  assert.equal(t.immersive, undefined);
+  assert.equal(t.appBar.type, "AppBar");
+  assert.equal(find(t, (n) => n.type === "heroCard").length, 1);
+});
+
+test("TV path unchanged", () => {
+  const t = titleTree(tv);
+  assert.equal(t.immersive, true);
+  assert.equal(find(t, (n) => n.type === "heroCard" || n.key === "hero-edge").length, 0);
+});
+
+test("home root in immersive phone keeps all 5 tabs", () => {
+  const hv = { hero: { id: "tt1", title: "H", year: 2025, text: "x", vid: "vi1", image: "https://x.test/h.jpg" }, rows: [], born: [], news: [] };
+  const tabs = [1, 2, 3, 4, 5].map((i) => ({ id: "t" + i, label: ["T" + i, "T" + i], icon: "home" }));
+  const t = ok(ui.scaffold(imm, { body: home.view(hv, imm), tabs, currentTab: "t1" }));
+  assert.equal(t.immersive, true);
+  assert.equal(t.bottomNavigationBar.items.length, 5);
+  assert.equal(find(t, (n) => n.type === "IconButton").length, 0, "root has no Back");
+});
