@@ -66,18 +66,6 @@ async function op(name, variables = {}) {
   }
   return gql(operations_default[name], variables);
 }
-async function suggest(q) {
-  const url = `https://v3.sg.media-imdb.com/suggestion/a/${encodeURIComponent(String(q).trim())}.json?showOriginalTitles=0`;
-  const json = await getJson(url, { headers: headers() });
-  return (json && json.d || []).map((d) => ({
-    id: d.id,
-    title: d.l,
-    year: d.y,
-    kind: d.qid,
-    image: d.i && d.i.imageUrl,
-    stars: d.s
-  }));
-}
 async function cached(key, ttlMs, fn) {
   const hit = kino.storage.get(key);
   if (hit != null) {
@@ -98,6 +86,7 @@ function imageUrl(url, width) {
   if (typeof url !== "string" || !/^https?:\/\/m\.media-amazon\.com\/images\/M\//.test(url)) return url;
   return url.replace(/\._V1_.*?(\.\w+)$/, `._V1_QL75_UX${width}_$1`);
 }
+var trim1 = (n) => String(Math.round(n * 10) / 10);
 function fmtRuntime(seconds) {
   const m = Math.round(seconds / 60);
   if (!(m > 0)) return "";
@@ -105,14 +94,26 @@ function fmtRuntime(seconds) {
   if (!h) return `${m}m`;
   return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
 }
+function fmtVotes(n) {
+  if (typeof n !== "number" || !Number.isFinite(n)) return "";
+  if (n >= 1e6 || n >= 1e3 && trim1(n / 1e3) === "1000") return `${trim1(n / 1e6)}M`;
+  if (n >= 1e3) return `${trim1(n / 1e3)}K`;
+  return String(n);
+}
+var SYMBOLS = { USD: "$", EUR: "\u20AC", GBP: "\xA3" };
+function fmtMoney({ amount, currency } = {}) {
+  const v = fmtVotes(amount);
+  if (!v) return "";
+  return `${SYMBOLS[currency] ?? `${currency || ""} `}${v}`;
+}
 var MONTHS = {
   es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 };
-function fmtDate(iso2, lang2) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso2 || "");
-  if (!m) return String(iso2 || "");
-  const es = lang2 !== "en";
+function fmtDate(iso, lang) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  if (!m) return String(iso || "");
+  const es = lang !== "en";
   const mon = MONTHS[es ? "es" : "en"][Number(m[2]) - 1];
   return es ? `${Number(m[3])} ${mon} ${m[1]}` : `${mon} ${Number(m[3])}, ${m[1]}`;
 }
@@ -153,14 +154,14 @@ var TTL = 30 * 60 * 1e3;
 var PAGE = 50;
 var withOpen = (it) => ({ ...it, open: { screen: { args: { route: "title", params: { id: it.id } } } } });
 var items = (nodes) => nodes.map(titleItem).filter(Boolean);
-var hash = (s3) => {
+var hash = (s) => {
   let h = 5381;
-  for (let i = 0; i < s3.length; i++) h = (h * 33 ^ s3.charCodeAt(i)) >>> 0;
-  return h.toString(36) + s3.length;
+  for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36) + s.length;
 };
 var dayIso = (plus = 0) => new Date(Date.now() + plus * 864e5).toISOString().slice(0, 10);
-var paged = (key, load5) => async (cursor) => {
-  const all = await cached(`imdb.list.${key}`, TTL, load5);
+var paged = (key, load) => async (cursor) => {
+  const all = await cached(`imdb.list.${key}`, TTL, load);
   const from = Number(cursor) || 0;
   const next = from + PAGE < all.length ? String(from + PAGE) : void 0;
   return { items: all.slice(from, from + PAGE), next };
@@ -250,7 +251,7 @@ function dynamicRow(rowId) {
           genre: { allGenreIds: [arg] },
           titleType: { anyTitleTypeIds: ["movie", "tvSeries"] }
         })).advancedTitleSearch;
-        return { items: await hydrate(edges(conn).map((n) => n.title?.id).filter(Boolean)), ...nextOf(conn) };
+        return { items: items(edges(conn).map((n) => n.title)), ...nextOf(conn) };
       }
     };
   }
@@ -350,18 +351,18 @@ async function episodes(ref) {
   const seasons = await seasonsOf(tt);
   if (!seasons.length) throw notFound();
   const current = m[2] && seasons.includes(m[2]) ? m[2] : seasons[0];
-  const list = await seasonEpisodes(tt, current);
-  if (!list.length) throw notFound();
+  const list2 = await seasonEpisodes(tt, current);
+  if (!list2.length) throw notFound();
   return {
     series: { ids: { imdb: tt } },
-    seasons: seasons.map((s3) => ({
-      id: `${tt}-s${s3}`,
-      ref: `title:${tt}:s${s3}`,
-      title: t(`Temporada ${s3}`, `Season ${s3}`),
-      ...Number(s3) >= 1 ? { number: Number(s3) } : {},
-      ...s3 === current ? { current: true } : {}
+    seasons: seasons.map((s) => ({
+      id: `${tt}-s${s}`,
+      ref: `title:${tt}:s${s}`,
+      title: t(`Temporada ${s}`, `Season ${s}`),
+      ...Number(s) >= 1 ? { number: Number(s) } : {},
+      ...s === current ? { current: true } : {}
     })),
-    episodes: list
+    episodes: list2
   };
 }
 
@@ -420,7 +421,6 @@ var HLS = "application/x-mpegURL";
 var isHls = (p) => /m3u8|mpegurl/i.test(p.videoMimeType || p.mimeType || p.url || "");
 var isMp4 = (p) => /mp4/i.test(p.videoMimeType || p.mimeType || "");
 var height = (p) => Number((/(\d+)p/.exec(p.videoDefinition || "") || [])[1]) || 0;
-var trailerRef = (videoId) => "video:" + videoId;
 function pickStream(playbackUrls) {
   const mp4s = (playbackUrls || []).filter((p) => isMp4(p) && height(p) <= 1080).sort((a, b) => height(b) - height(a));
   if (mp4s[0]) return { url: mp4s[0].url, mime: "video/mp4" };
@@ -442,7 +442,7 @@ async function resolve(ref) {
   const exp = expiresIn(picked.url);
   if (exp > 0) out.expiresInSeconds = exp;
   if (video.runtime?.value > 0) out.durationMs = video.runtime.value * 1e3;
-  const subtitles = (video.timedTextTracks || []).map((t2) => ({ lang: t2.language, url: t2.url, format: /\.vtt(\?|$)/i.test(t2.url) ? "vtt" : /\.srt(\?|$)/i.test(t2.url) ? "srt" : void 0 })).filter((s3) => s3.lang && s3.url && s3.format);
+  const subtitles = (video.timedTextTracks || []).map((t2) => ({ lang: t2.language, url: t2.url, format: /\.vtt(\?|$)/i.test(t2.url) ? "vtt" : /\.srt(\?|$)/i.test(t2.url) ? "srt" : void 0 })).filter((s) => s.lang && s.url && s.format);
   if (subtitles.length) out.subtitles = subtitles;
   return out;
 }
@@ -451,12 +451,63 @@ async function resolve(ref) {
 var home_exports = {};
 __export(home_exports, {
   events: () => events,
-  fat: () => fat,
-  fatPerson: () => fatPerson,
   routes: () => routes,
-  slim: () => slim,
-  slimPerson: () => slimPerson,
   tabs: () => tabs
+});
+var tabs = [];
+var routes = {};
+var events = {};
+
+// src/screen/rankings.js
+var rankings_exports = {};
+__export(rankings_exports, {
+  events: () => events2,
+  routes: () => routes2,
+  tabs: () => tabs2
+});
+var tabs2 = [];
+var routes2 = {};
+var events2 = {};
+
+// src/screen/search.js
+var search_exports = {};
+__export(search_exports, {
+  events: () => events3,
+  routes: () => routes3,
+  tabs: () => tabs3
+});
+var tabs3 = [];
+var routes3 = {};
+var events3 = {};
+
+// src/screen/news.js
+var news_exports = {};
+__export(news_exports, {
+  events: () => events4,
+  routes: () => routes4,
+  tabs: () => tabs4
+});
+var tabs4 = [];
+var routes4 = {};
+var events4 = {};
+
+// src/screen/cinemas.js
+var cinemas_exports = {};
+__export(cinemas_exports, {
+  events: () => events5,
+  routes: () => routes5,
+  tabs: () => tabs5
+});
+var tabs5 = [];
+var routes5 = {};
+var events5 = {};
+
+// src/screen/title.js
+var title_exports = {};
+__export(title_exports, {
+  events: () => events6,
+  routes: () => routes6,
+  tabs: () => tabs6
 });
 
 // src/screen/ui.js
@@ -464,9 +515,9 @@ var MAX_ROW = 60;
 var MAX_LIST = 500;
 var KINO_ITEM = ["id", "ref", "title", "kind", "poster", "backdrop", "year", "rating", "badges", "progress", "adult"];
 var str = (v) => v == null ? "" : String(v);
-var loc = (field2, v) => {
-  if (Array.isArray(v)) return { [field2]: str(v[0]), [field2 + "En"]: str(v[1] ?? v[0]) };
-  return { [field2]: str(v) };
+var loc = (field, v) => {
+  if (Array.isArray(v)) return { [field]: str(v[0]), [field + "En"]: str(v[1] ?? v[0]) };
+  return { [field]: str(v) };
 };
 var lbl = (es, en) => ({ labelText: es, labelTextEn: en });
 var isTv = (ctx) => ctx?.device === "tv";
@@ -480,19 +531,19 @@ var kinoItem = (it) => {
   if (!o.kind) o.kind = "movie";
   return o;
 };
-var slug = (title) => str(Array.isArray(title) ? title[1] ?? title[0] : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "row";
-var card = (it, size, prefix) => {
+var card = (it, size) => {
   const item = kinoItem(it);
   const fd = { title: str(item.title), ref: item.ref, kind: item.kind, id: str(item.id) };
   const bg = str(item.backdrop || item.poster);
   if (bg.startsWith("https://")) fd.backdrop = bg;
   if (item.year != null) fd.subtitle = str(item.year);
-  return { type: "titleCard", key: prefix + "-c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
+  return { type: "titleCard", key: "c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
 };
-var cards = (items2, max, size, prefix) => (items2 || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size, prefix));
+var cards = (items2, max, size) => (items2 || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size));
 function button(label, onPressed, { primary = false } = {}) {
   return primary ? { type: "ElevatedButton", ...loc("labelText", label), onPressed } : { type: "Button", variant: "secondary", ...loc("labelText", label), onPressed };
 }
+var watchButton = (imdbId, kind) => button(["D\xF3nde verlo", "Where to watch"], { go: { titleByIds: { imdb: imdbId, kind: kind === "series" ? "series" : "movie" } } }, { primary: true });
 var header = (title, more) => ({
   type: "Row",
   gap: 8,
@@ -502,26 +553,25 @@ var header = (title, more) => ({
   ]
 });
 var hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 12, children }] });
-function titleRow(title, items2, { more, key } = {}) {
-  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small", key ?? slug(title)))] };
+function titleRow(title, items2, { more } = {}) {
+  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small"))] };
 }
-function titleGridView(items2, { onEndReached, done, loadingMore, key = "grid" } = {}) {
+function titleGridView(items2, { onEndReached, done, loadingMore } = {}) {
   return {
     type: "ListView",
-    key,
+    key: "grid",
     columns: { compact: 3, medium: 4, expanded: 6 },
-    items: cards(items2, MAX_LIST, "small", key),
+    items: cards(items2, MAX_LIST, "small"),
     ...onEndReached ? { onEndReached } : {},
     ...done ? { done: true } : {},
     ...loadingMore ? { loadingMore: true } : {},
     empty: empty(["Sin resultados", "No results"])
   };
 }
-function personRow(title, people, { key } = {}) {
-  const prefix = key ?? slug(title);
+function personRow(title, people) {
   const tiles = (people || []).filter((p) => p && p.id != null).slice(0, MAX_ROW).map((p) => ({
     type: "Column",
-    key: prefix + "-" + str(p.id),
+    key: "p" + str(p.id),
     gap: 8,
     width: 96,
     crossAxisAlignment: "center",
@@ -540,36 +590,36 @@ function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) 
     return { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...btns.length ? { buttons: btns } : {} };
   }
   const slots = ctx.caps?.includes("focusDetails");
-  const s3 = (name) => slots ? { focusSlot: name } : {};
+  const s = (name) => slots ? { focusSlot: name } : {};
   const fd = { title: str(title), ...subtitle ? { subtitle: str(subtitle) } : {}, ...str(image).startsWith("https://") ? { backdrop: image } : {} };
   return {
     type: "Column",
     gap: 12,
     children: [
-      ...image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s3("backdrop") }] : [],
-      { type: "Text", text: str(title), style: "h1", ...s3("title") },
-      ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s3("subtitle") }] : [],
+      ...image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s("backdrop") }] : [],
+      { type: "Text", text: str(title), style: "h1", ...s("title") },
+      ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s("subtitle") }] : [],
       ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
       ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
       ...btns.length ? [{ type: "Row", gap: 8, children: slots ? btns.map((b, i) => i === 0 ? { ...b, focusData: fd } : b) : btns }] : []
     ]
   };
 }
-function chipsBar(options, value, event, { key } = {}) {
+function chipsBar(options, value, event) {
   return {
     type: "Chips",
-    key: key ?? "chips-" + event,
+    key: "chips-" + event,
     value,
     onChanged: event,
     options: (options || []).map((o) => ({ value: str(o.id), ...loc("label", o.label) }))
   };
 }
-function entryList(entries, { key } = {}) {
+function entryList(entries) {
   return {
     type: "Column",
     children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
       type: "ListTile",
-      key: `${key ?? "list"}-${i}`,
+      key: "e" + i,
       ...loc("title", e.title),
       ...e.subtitle ? loc("subtitle", e.subtitle) : {},
       onTap: e.onTap
@@ -636,490 +686,303 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
   };
 }
 
-// src/screen/home.js
-var PER_ROW = 8;
-var PRIME = "streaming:amzn1.imdb.w2w.provider.prime_video.PRIME";
-var ROW_IDS = ["popular", "boxoffice", "comingsoon", "fanfavorites", "trailers", PRIME];
-var AMAZON = "https://m.media-amazon.com/images/M/";
-var slim = (it) => ({
-  id: it.id,
-  title: it.title,
-  kind: it.kind,
-  ...it.year ? { year: it.year } : {},
-  ...it.poster ? { poster: it.poster.startsWith(AMAZON) ? it.poster.slice(AMAZON.length) : it.poster } : {}
-});
-var fat = (it) => ({ ...it, ...it.poster && !it.poster.startsWith("https://") ? { poster: AMAZON + it.poster } : {} });
-var slimPerson = (p) => ({
-  id: p.id,
-  name: p.name,
-  ...p.subtitle ? { subtitle: p.subtitle } : {},
-  ...p.image ? { image: p.image.startsWith(AMAZON) ? p.image.slice(AMAZON.length) : p.image } : {}
-});
-var fatPerson = (p) => ({ ...p, ...p.image && !p.image.startsWith("https://") ? { image: AMAZON + p.image } : {} });
-async function heroTrailer() {
-  const conn = (await op("TopTrendingVideoTrailersQuery", { first: 3 })).topTrendingTitles;
-  for (const n of edges(conn)) {
-    const v = n.item?.latestTrailer;
-    const it = titleItem(v?.primaryTitle);
-    if (v?.id && it) {
-      return { vid: v.id, id: it.id, title: it.title, year: it.year, image: v.thumbnail?.url || it.poster, text: (v.description?.value || "").slice(0, 160) };
-    }
-  }
-  return null;
-}
-async function bornToday() {
-  const d0 = new Date(Date.now());
-  const today = "--" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0");
-  const ids = edges((await op("BornTodayQuery", { today, limit: 12 })).bornToday).map((n) => n.id);
-  if (!ids.length) return [];
-  const d = await op("NamesMetadataQuery", { ...examples_default.NamesMetadataQuery, ids, knownForLimit: 1 });
-  const byId = new Map((d.names || []).filter(Boolean).map((n) => [n.id, n]));
-  return ids.map((id) => personItem(byId.get(id))).filter(Boolean).map(slimPerson);
-}
-async function latestNews() {
-  const conn = (await op("NewsByCategoryQuery", { category: "TOP", first: 3, after: null })).news;
-  return edges(conn).map((n) => ({
-    id: n.id,
-    title: n.articleTitle?.plainText,
-    date: String(n.date || "").slice(0, 10),
-    src: n.source?.homepage?.label
-  })).filter((n) => n.id && n.title);
-}
-function dedupe(rows) {
-  const seen = /* @__PURE__ */ new Set();
-  return rows.map((r) => ({ ...r, items: r.items.filter((i) => !seen.has(i.id) && seen.add(i.id)) })).filter((r) => r.items.length);
-}
-async function load() {
-  const [h, born, news, ...rows] = await Promise.allSettled([
-    heroTrailer(),
-    bornToday(),
-    latestNews(),
-    ...ROW_IDS.map(async (id) => {
-      const r = await fetchRow(id);
-      return { id, title: id === PRIME ? ["Prime Video", "Prime Video"] : r.title, items: r.items.slice(0, PER_ROW + 4).map(slim) };
-    })
+// src/screen/title.js
+var cut = (s, n) => {
+  s = String(s || "");
+  return s.length > n ? s.slice(0, n - 1) + "\u2026" : s;
+};
+var txt = (text2, style, extra) => ({ type: "Text", text: String(text2), ...style ? { style } : {}, ...extra });
+var hscroll2 = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 8, children }] });
+var badge = (es, en) => ({ type: "Badge", text: es, textEn: en });
+var kv = (title, subtitle) => ({ title, subtitle: Array.isArray(subtitle) ? subtitle : String(subtitle) });
+var CORE = `query($id: ID!) { title(id: $id) {
+ id ignoreUseGetUserPreferredTitleTxt: titleText{text} originalTitleText{text} releaseYear{startYear: year endYear}
+ titleType{id canHaveEpisodes} primaryImage{url} runtime{seconds} certificate{rating}
+ genres{genres{text}} plot{plotText{plainText}}
+ ratingsSummary{aggregateRating voteCount topRanking{rank}} metacritic{metascore{score}}
+ prestigiousAwardSummary{nominations wins award{text}} latestTrailer{id}
+ images(first:4){edges{node{url width height}}}
+}}`;
+var PEOPLE = `query($id: ID!) { title(id: $id) {
+ cast: principalCreditsV2(filter:{mode:"TOP_CAST"}){credits(limit:15){name{id nameText{text} primaryImage{url}}}}
+ groups: principalCreditsV2{credits(limit:3){name{id nameText{text}}}}
+ moreLikeThisTitles(first:12){edges{node{id titleText{text} releaseYear{startYear: year} primaryImage{url} ratingsSummary{aggregateRating} titleType{id canHaveEpisodes}}}}
+}}`;
+var slimTitle = ({ id, title, kind, year, poster, rating }) => ({ id, title, kind, year, poster, rating });
+async function loadTitle({ id }) {
+  const [core, people] = await Promise.all([
+    gql(CORE, { id }),
+    gql(PEOPLE, { id }).catch(() => ({}))
+    // cast and similar are optional
   ]);
-  const vm = {
-    hero: h.status === "fulfilled" ? h.value : null,
-    rows: dedupe(rows.filter((r) => r.status === "fulfilled").map((r) => r.value)).map((r) => ({ ...r, items: r.items.slice(0, PER_ROW) })),
-    born: born.status === "fulfilled" ? born.value : [],
-    news: news.status === "fulfilled" ? news.value : []
-  };
-  if (!vm.hero && !vm.rows.length) throw kino.error("unavailable", "home empty", { userMessage: "IMDb no respondi\xF3. Prueba de nuevo en un momento." });
-  return vm;
-}
-function view(vm, ctx) {
-  const lang2 = ctx?.lang === "en" ? "en" : "es";
-  const out = [];
-  if (vm.hero) {
-    out.push(hero(ctx, {
-      image: vm.hero.image,
-      title: vm.hero.title,
-      subtitle: vm.hero.year ? String(vm.hero.year) : void 0,
-      text: vm.hero.text,
-      buttons: [button(["Ver tr\xE1iler", "Watch trailer"], navTap("trailer", { videoId: vm.hero.vid }), { primary: true }), button(["Ficha", "Details"], navTap("title", { id: vm.hero.id }))]
-    }));
-  }
-  for (const r of vm.rows) out.push(titleRow(r.title, r.items.map(fat), { more: navTap("grid", { rowId: r.id }) }));
-  if (vm.born?.length) out.push(personRow(["Nacidos hoy", "Born today"], vm.born.map(fatPerson)));
-  if (vm.news?.length) {
-    out.push({
-      type: "Column",
-      gap: 8,
-      children: [
-        { type: "Text", text: "\xDAltimas noticias", textEn: "Latest news", style: "h3" },
-        entryList(vm.news.map((n) => ({ title: n.title, subtitle: [n.src, fmtDate(n.date, lang2)].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: n.id }) })))
-      ]
-    });
-  }
-  return { type: "Column", gap: 16, children: out };
-}
-var tabs = [{ id: "home", label: ["Inicio", "Home"], order: 1, icon: "home", load, view }];
-var routes = {
-  grid: {
-    async load({ rowId }) {
-      const r = await fetchRow(rowId);
-      return { rowId, title: r.title, items: r.items.map(slim), ...r.next ? { next: r.next } : {} };
-    },
-    view(vm) {
-      if (!vm.items.length) return empty(["Sin resultados", "No results"]);
-      return titleGridView(vm.items.map(fat), { onEndReached: vm.next ? tap("more", { route: "grid", params: { rowId: vm.rowId } }) : void 0, done: !vm.next });
-    },
-    async more(vm, { rowId }) {
-      if (!vm.next) return vm;
-      const r = await fetchRow(rowId, vm.next);
-      const { next, ...rest } = vm;
-      return { ...rest, items: rest.items.concat(r.items.map(slim)), ...r.next ? { next: r.next } : {} };
-    }
-  }
-};
-var events = {};
-
-// src/screen/rankings.js
-var rankings_exports = {};
-__export(rankings_exports, {
-  events: () => events2,
-  routes: () => routes2,
-  tabs: () => tabs2
-});
-var CHIPS = [
-  { id: "top250movies", label: ["Top 250 pel\xEDculas", "Top 250 movies"] },
-  { id: "top250tv", label: ["Top 250 series", "Top 250 series"] },
-  { id: "popularmovies", label: ["Pel\xEDculas populares", "Popular movies"] },
-  { id: "populartv", label: ["Series populares", "Popular series"] },
-  { id: "boxoffice", label: ["Taquilla", "Box office"] },
-  { id: "people", label: ["Personas populares", "Popular people"] }
-];
-var MAX = 50;
-async function loadSel(sel) {
-  if (sel === "people") {
-    const people = await cached("imdb.list.meter.names", 30 * 60 * 1e3, async () => edges((await op("TopMeterNamesQuery", { first: 50 })).topMeterNames).map((n) => {
-      const p = personItem(n);
-      return p && { ...p, subtitle: n.meterRank?.currentRank ? "#" + n.meterRank.currentRank : void 0 };
-    }).filter(Boolean).map(slimPerson));
-    return { sel, people };
-  }
-  const r = await fetchRow(sel);
-  return { sel, items: r.items.slice(0, MAX).map(slim) };
-}
-var load2 = () => loadSel("top250movies");
-function view2(vm) {
-  const chips = chipsBar(CHIPS, vm.sel, "rankingsPick");
-  const label = CHIPS.find((c) => c.id === vm.sel)?.label || ["", ""];
-  const list = vm.people ? personRow(label, vm.people.map(fatPerson)) : { type: "Column", gap: 8, children: [titleRow(label, vm.items.map(fat)), button(["Ver m\xE1s", "More"], navTap("grid", { rowId: vm.sel }))] };
-  return { type: "Column", gap: 16, children: [chips, list] };
-}
-var tabs2 = [{ id: "rankings", label: ["Rankings", "Rankings"], order: 2, icon: "star", load: load2, view: view2 }];
-var routes2 = {};
-var events2 = {
-  async rankingsPick(ev) {
-    const sel = String(ev.value ?? ev.arg ?? "");
-    if (!CHIPS.some((c) => c.id === sel)) return null;
-    return { state: saveVm(ev.state, tabKey("rankings"), await loadSel(sel)) };
-  }
-};
-
-// src/screen/search.js
-var search_exports = {};
-__export(search_exports, {
-  events: () => events3,
-  routes: () => routes3,
-  splitSuggest: () => splitSuggest,
-  tabs: () => tabs3
-});
-function splitSuggest(list) {
-  const titles = [];
-  const people = [];
-  for (const s3 of list || []) {
-    if (!s3 || !s3.title) continue;
-    if (/^tt\d+$/.test(s3.id)) {
-      titles.push({ id: s3.id, title: s3.title, kind: /series|episode|tv/i.test(s3.kind || "") ? "series" : "movie", ...s3.year ? { year: s3.year } : {}, ...s3.image ? { poster: imageUrl(s3.image, 300) } : {} });
-    } else if (/^nm\d+$/.test(s3.id)) {
-      people.push({ id: s3.id, name: s3.title, ...s3.image ? { image: imageUrl(s3.image, 300) } : {} });
-    }
-  }
-  return { titles, people };
-}
-var uniq = (xs) => {
-  const seen = /* @__PURE__ */ new Set();
-  return xs.filter((x) => !seen.has(x.id) && seen.add(x.id));
-};
-async function run(q) {
-  const [sg, ms] = await Promise.allSettled([suggest(q), op("MainSearchQuery", { first: 20, options: { searchTerm: q }, knownForLimit: 1 })]);
-  if (sg.status === "rejected" && ms.status === "rejected") throw ms.reason;
-  const ents = ms.status === "fulfilled" ? edges(ms.value.mainSearch).map((n) => n.entity).filter(Boolean) : [];
-  const s3 = sg.status === "fulfilled" ? splitSuggest(sg.value) : { titles: [], people: [] };
-  const titles = ents.filter((e) => e.__typename === "Title").map(titleItem).filter(Boolean);
-  const people = ents.filter((e) => e.__typename === "Name").map(personItem).filter(Boolean);
-  return { q, titles: uniq([...titles, ...s3.titles]).slice(0, 40).map(slim), people: uniq([...people, ...s3.people]).slice(0, 20).map(slimPerson) };
-}
-var field = { type: "TextField", key: "q", labelText: "Buscar pel\xEDculas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit" };
-function view3(vm) {
-  const out = [vm.q ? { ...field, value: vm.q } : field];
-  if (vm.q && !vm.titles.length && !vm.people.length) out.push(empty(["Sin resultados", "No results"]));
-  if (vm.people.length) out.push(personRow(["Personas", "People"], vm.people.map(fatPerson)));
-  if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat)));
-  return { type: "Column", gap: 16, children: out };
-}
-var tabs3 = [{ id: "search", label: ["Buscar", "Search"], order: 5, icon: "search", load: async () => ({ q: "", titles: [], people: [] }), view: view3 }];
-var routes3 = {};
-var events3 = {
-  async searchSubmit(ev) {
-    const q = String(ev.value ?? ev.state?.inputs?.q ?? "").trim();
-    if (q.length < 2) return null;
-    return { state: saveVm(ev.state, tabKey("search"), await run(q)) };
-  }
-};
-
-// src/screen/news.js
-var news_exports = {};
-__export(news_exports, {
-  events: () => events4,
-  routes: () => routes4,
-  tabs: () => tabs4
-});
-var PAGE2 = 20;
-var MAX_ITEMS = 100;
-var MAX_TEXT = 12e3;
-var CATS = [["TOP", "Destacadas", "Top"], ["MOVIE", "Cine", "Movies"], ["TV", "TV", "TV"], ["CELEBRITY", "Celebridades", "Celebrities"], ["INDIE", "Indie", "Indie"]].map(([id, es, en]) => ({ id, label: [es, en] }));
-var s = (v) => v == null ? "" : String(v);
-var https = (u) => /^https:\/\//.test(s(u)) ? s(u) : "";
-function newsItem(n) {
-  const title = n?.articleTitle?.plainText;
-  if (!n?.id || !title) return null;
+  const n = core.title;
+  if (!n) throw kino.error("not_found", "title not found", { userMessage: "No encontramos ese t\xEDtulo en IMDb." });
+  const base = titleItem(n) || { id, title: id, kind: "movie" };
+  const p = people.title || {};
+  const cast = (p.cast?.[0]?.credits || []).map((c) => personItem(c.name)).filter(Boolean).map(({ id: i, name, image }) => ({ id: i, name, image }));
+  const castIds = new Set(cast.map((c) => c.id));
+  const crew = (p.groups || []).map((g) => g.credits || []).find((cs) => cs.length && !castIds.has(cs[0].name.id)) || [];
+  const wide = edges(n.images).find((i) => i.width > i.height);
+  const rank = n.ratingsSummary?.topRanking?.rank;
+  const aw = n.prestigiousAwardSummary;
   return {
-    id: n.id,
-    title: title.slice(0, 200),
-    source: s(n.source?.homepage?.label).slice(0, 60),
-    date: s(n.date).slice(0, 10)
+    id,
+    title: base.title,
+    orig: n.originalTitleText?.text !== base.title ? n.originalTitleText?.text : void 0,
+    kind: base.kind,
+    year: base.year,
+    endYear: n.releaseYear?.endYear || void 0,
+    runtime: n.runtime?.seconds ? fmtRuntime(n.runtime.seconds) : void 0,
+    cert: n.certificate?.rating,
+    genres: base.genres,
+    image: imageUrl((wide || n.primaryImage || {}).url, 780),
+    rating: base.rating,
+    votes: fmtVotes(n.ratingsSummary?.voteCount),
+    rank: rank <= 250 ? rank : void 0,
+    meta: n.metacritic?.metascore?.score,
+    award: aw && (aw.wins || aw.nominations) ? { wins: aw.wins, nom: aw.nominations, name: aw.award?.text } : void 0,
+    plot: base.overview,
+    trailer: n.latestTrailer?.id,
+    directors: crew.map((c) => c.name.nameText?.text).filter(Boolean),
+    cast,
+    similar: edges(p.moreLikeThisTitles).map(titleItem).filter(Boolean).map(slimTitle)
   };
 }
-async function fetchPage(cat, after) {
-  const d = await op("NewsByCategoryQuery", { category: cat, first: PAGE2, after: after || null });
-  const conn = d?.news;
-  const items2 = (conn?.edges || []).map((e) => newsItem(e?.node)).filter(Boolean);
-  const pi = conn?.pageInfo || {};
-  return { items: items2, after: pi.hasNextPage ? s(pi.endCursor) : "" };
-}
-var load3 = async (cat) => {
-  const p = await fetchPage(cat);
-  return { cat, items: p.items, after: p.after, done: !p.after };
-};
-function view4(vm, ctx) {
-  const lang2 = ctx?.lang;
-  const entries = vm.items.map((it) => ({
-    title: it.title,
-    subtitle: [it.source, fmtDate(it.date, lang2)].filter(Boolean).join(" \xB7 "),
-    onTap: navTap("article", { id: it.id })
-  }));
+function viewTitle(vm, ctx) {
+  const id = vm.id;
+  const sub = [vm.orig, vm.year && (vm.endYear ? `${vm.year}\u2013${vm.endYear}` : vm.year), vm.cert, vm.runtime, (vm.genres || []).join(", ")].filter(Boolean).join(" \xB7 ");
+  const buttons = [
+    ...vm.trailer ? [button(["Ver tr\xE1iler", "Watch trailer"], navTap("trailer", { videoId: vm.trailer }))] : [],
+    watchButton(id, vm.kind)
+  ];
+  const rate = vm.rating != null && `\u2605 ${vm.rating}${vm.votes ? ` (${vm.votes})` : ""}`;
+  const aw = vm.award;
+  const chips = [
+    rate && badge(rate, rate),
+    vm.rank && badge(`Top 250 #${vm.rank}`, `Top 250 #${vm.rank}`),
+    vm.meta != null && badge(`Metascore ${vm.meta}`, `Metascore ${vm.meta}`),
+    aw && badge(
+      `${aw.wins ? `${aw.wins} victorias` : `${aw.nom} nominaciones`}${aw.name ? ` \xB7 ${aw.name}` : ""}`,
+      `${aw.wins ? `${aw.wins} wins` : `${aw.nom} nominations`}${aw.name ? ` \xB7 ${aw.name}` : ""}`
+    )
+  ].filter(Boolean);
+  const to = (route) => navTap(route, { id });
+  const entries = [
+    vm.kind === "series" && { title: ["Episodios", "Episodes"], onTap: navTap("titleEpisodes", { id }) },
+    { title: ["Rese\xF1as", "Reviews"], onTap: to("titleReviews") },
+    { title: ["Premios", "Awards"], onTap: to("titleAwards") },
+    { title: ["Curiosidades", "Trivia"], onTap: to("titleTrivia") },
+    { title: ["Gu\xEDa para padres", "Parents guide"], onTap: to("titleParents") },
+    { title: ["Taquilla y ficha t\xE9cnica", "Box office and tech specs"], onTap: to("titleSpecs") },
+    { title: ["Noticias", "News"], onTap: to("titleNews") },
+    { title: ["Listas", "Lists"], onTap: to("titleLists") }
+  ].filter(Boolean);
+  const actions = [
+    button(["Videos", "Videos"], navTap("videos", { kind: "title", id })),
+    button(["Galer\xEDa", "Gallery"], navTap("gallery", { kind: "title", id })),
+    ...vm.kind === "series" ? [] : [button(["Horarios en cines", "Showtimes"], navTap("showtimes", { titleId: id }))]
+  ];
   return {
+    type: "Column",
+    gap: 16,
+    children: [
+      hero(ctx, { image: vm.image, title: vm.title, subtitle: sub, buttons }),
+      hscroll2(chips),
+      hscroll2(actions),
+      vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
+      vm.directors?.length ? textBlock(vm.kind === "series" ? ["Creaci\xF3n", "Created by"] : ["Direcci\xF3n", "Directed by"], vm.directors.join(", ")) : null,
+      vm.cast?.length ? personRow(["Reparto", "Cast"], vm.cast.slice(0, 15)) : null,
+      entryList(entries),
+      vm.similar?.length ? titleRow(["M\xE1s como esta", "More like this"], vm.similar) : null
+    ].filter(Boolean)
+  };
+}
+var head = (extra = "") => `query($id: ID!) { title(id: $id) { ignoreUseGetUserPreferredTitleTxt: titleText{text} ${extra} } }`;
+var nameOf = (n) => n?.ignoreUseGetUserPreferredTitleTxt?.text || "";
+var titled = (es, en, vm, children) => ({
+  type: "Column",
+  gap: 12,
+  children: [{ type: "Text", text: `${es} \xB7 ${vm.name}`, textEn: `${en} \xB7 ${vm.name}`, style: "h2" }, ...children.filter(Boolean)]
+});
+var trivia = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`trivia(first:40, after:""){total edges{node{isSpoiler text{plainText}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.trivia).filter((t2) => !t2.isSpoiler).map((t2) => cut(t2.text?.plainText, 360)).slice(0, 15) };
+  },
+  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? vm.items.map((t2) => txt(t2)) : [empty(["Sin curiosidades", "No trivia"])])
+};
+var awards = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`awardNominations(first:60){total edges{node{isWinner award{text event{text} category{text} year}}}}`), { id });
+    const rows = edges(n.awardNominations).map((a) => ({ win: !!a.isWinner, event: a.award?.event?.text, name: a.award?.text, cat: a.award?.category?.text, year: a.award?.year })).sort((a, b) => b.win - a.win).slice(0, 40);
+    return { name: nameOf(n), rows };
+  },
+  view: (vm) => titled("Premios", "Awards", vm, vm.rows.length ? [entryList(vm.rows.map((r) => ({
+    title: `${r.win ? "\u2605 " : ""}${r.name || r.event || ""}${r.cat ? ` \xB7 ${r.cat}` : ""}`,
+    subtitle: [r.event, r.year].filter(Boolean).join(" \xB7 ") + (r.win ? " \xB7 Gan\xF3" : " \xB7 Nominada")
+  })))] : [empty(["Sin premios", "No awards"])])
+};
+var REVIEWS = `reviews(first:8, sort:{by:HELPFULNESS_SCORE, order:DESC}, after:""){total edges{node{author{username{text}} authorRating summary{originalText} text{originalText{plainText}} submissionDate spoiler}}}`;
+var CRITICS = `metacritic{metascore{score reviewCount} reviews(first:5){edges{node{quote{value} reviewer site score}}}}`;
+var reviews = {
+  async load({ id }) {
+    const { title: n } = await gql(head(REVIEWS + CRITICS), { id });
+    return {
+      name: nameOf(n),
+      total: n.reviews?.total || 0,
+      meta: n.metacritic?.metascore?.score,
+      metaCount: n.metacritic?.metascore?.reviewCount,
+      users: edges(n.reviews).filter((r) => !r.spoiler).map((r) => ({
+        by: r.author?.username?.text,
+        rating: r.authorRating,
+        head: cut(r.summary?.originalText, 120),
+        body: cut(r.text?.originalText?.plainText, 420),
+        date: r.submissionDate
+      })),
+      critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut(r.quote?.value, 240) }))
+    };
+  },
+  view: (vm) => titled("Rese\xF1as", "Reviews", vm, [
+    vm.meta != null ? txt(`Metascore ${vm.meta}${vm.metaCount ? ` \xB7 ${vm.metaCount}` : ""}`, "h3") : null,
+    ...vm.critics.map((c) => ({ type: "Column", gap: 4, children: [txt(`${c.site || ""}${c.score != null ? ` \xB7 ${c.score}` : ""}`, "h4"), txt(c.quote)] })),
+    txt(`Rese\xF1as de usuarios (${vm.total})`, "h3", { textEn: `User reviews (${vm.total})` }),
+    ...vm.users.map((u) => ({ type: "Column", gap: 4, children: [
+      txt(`${u.rating != null ? `\u2605 ${u.rating} \xB7 ` : ""}${u.head}`, "h4"),
+      txt(`${u.by || ""}${u.date ? ` \xB7 ${fmtDate(u.date, "es")}` : ""}`, "caption"),
+      txt(u.body)
+    ] }))
+  ])
+};
+var parents = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`certificate{rating ratingReason} parentsGuide{categories{category{text} severity{text} totalSeverityVotes}}`), { id });
+    return {
+      name: nameOf(n),
+      cert: n.certificate?.rating,
+      reason: n.certificate?.ratingReason,
+      cats: (n.parentsGuide?.categories || []).map((c) => ({ cat: c.category?.text, sev: c.severity?.text, votes: c.totalSeverityVotes })).filter((c) => c.cat)
+    };
+  },
+  view: (vm) => titled("Gu\xEDa para padres", "Parents guide", vm, [
+    vm.cert ? txt(`${vm.cert}${vm.reason ? ` \u2014 ${vm.reason}` : ""}`) : null,
+    vm.cats.length ? entryList(vm.cats.map((c) => kv(c.cat, `${c.sev || "\u2014"}${c.votes ? ` \xB7 ${c.votes}` : ""}`))) : empty(["Sin gu\xEDa para padres", "No parents guide"])
+  ])
+};
+var SPECS = `budget: productionBudget{budget{amount currency}}
+ domesticGross: lifetimeGross(boxOfficeArea: DOMESTIC){total{amount currency}}
+ worldwideGross: lifetimeGross(boxOfficeArea: WORLDWIDE){total{amount currency}}
+ openingWeekendGrosses(first:1, filter:{boxOfficeAreaCodes:["XDOM"]}){edges{node{gross{total{amount currency}}}}}
+ technicalSpecifications(filter:{versions:ALL_VERSIONS}){aspectRatios{items{displayableProperty{value{plainText}}}} soundMixes{items{displayableProperty{value{plainText}}}} colorations{items{displayableProperty{value{plainText}}}} cameras{items{displayableProperty{value{plainText}}}}}
+ spokenLanguages{spokenLanguages{text}} countriesOfOrigin{countries{text}}
+ keywords(first:12){edges{node{keyword{text{text}}}}}`;
+var specs = {
+  async load({ id }) {
+    const { title: n } = await gql(head(SPECS), { id });
+    const ts = n.technicalSpecifications || {};
+    const list2 = (k) => (ts[k]?.items || []).map((i) => i.displayableProperty?.value?.plainText).filter(Boolean).slice(0, 4).join(", ");
+    const box = [
+      ["Presupuesto", "Budget", fmtMoney(n.budget?.budget || {})],
+      ["Fin de semana de estreno (EE. UU.)", "Opening weekend (US)", fmtMoney(edges(n.openingWeekendGrosses)[0]?.gross?.total || {})],
+      ["Recaudaci\xF3n en EE. UU.", "Domestic gross", fmtMoney(n.domesticGross?.total || {})],
+      ["Recaudaci\xF3n mundial", "Worldwide gross", fmtMoney(n.worldwideGross?.total || {})],
+      ["Relaci\xF3n de aspecto", "Aspect ratio", list2("aspectRatios")],
+      ["Sonido", "Sound mix", list2("soundMixes")],
+      ["Color", "Color", list2("colorations")],
+      ["C\xE1maras", "Cameras", list2("cameras")],
+      ["Idiomas", "Languages", (n.spokenLanguages?.spokenLanguages || []).map((l) => l.text).join(", ")],
+      ["Pa\xEDs de origen", "Country of origin", (n.countriesOfOrigin?.countries || []).map((l) => l.text).join(", ")]
+    ].filter((r) => r[2]).map(([es, en, v]) => ({ es, en, v: cut(v, 120) }));
+    return { name: nameOf(n), box, kw: edges(n.keywords).map((k) => k.keyword?.text?.text).filter(Boolean).slice(0, 12) };
+  },
+  view: (vm) => titled("Ficha t\xE9cnica", "Specs", vm, [
+    vm.box.length ? entryList(vm.box.map((r) => kv([r.es, r.en], r.v))) : empty(["Sin datos", "No data"]),
+    vm.kw.length ? txt("Palabras clave", "h3", { textEn: "Keywords" }) : null,
+    vm.kw.length ? hscroll2(vm.kw.map((k) => ({ type: "Badge", text: k }))) : null
+  ])
+};
+var news = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`news(first:15, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, title: cut(a.articleTitle?.plainText, 140), src: a.source?.homepage?.label, date: a.date?.slice(0, 10) })).filter((a) => a.id && a.title) };
+  },
+  view: (vm) => titled("Noticias", "News", vm, vm.items.length ? [entryList(vm.items.map((a) => ({ title: a.title, subtitle: [a.src, a.date && fmtDate(a.date, "es")].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: a.id }) })))] : [empty(["Sin noticias", "No news"])])
+};
+var lists = {
+  async load({ id }) {
+    const [{ title: n }, d] = await Promise.all([
+      gql(head(), { id }),
+      gql(`query($id: String!) { topListsForItem(itemId: $id, first: 20, topListType: ALL) { edges { node { id listType{id} name{originalText} author{username{text}} items(first:0){total} } } } }`, { id })
+    ]);
+    return {
+      name: nameOf(n),
+      items: edges(d.topListsForItem).filter((l) => l.listType?.id === "TITLES" && l.name?.originalText).map((l) => ({ id: l.id, name: cut(l.name.originalText, 100), by: l.author?.username?.text, total: l.items?.total }))
+    };
+  },
+  view: (vm) => titled("Listas", "Lists", vm, vm.items.length ? [entryList(vm.items.map((l) => ({ title: l.name, subtitle: [l.by, l.total != null && `${l.total}`].filter(Boolean).join(" \xB7 "), onTap: navTap("list", { id: l.id }) })))] : [empty(["Sin listas", "No lists"])])
+};
+var slimEp = (e) => ({ n: e.number, title: cut(e.title, 80), rating: e.rating, air: e.airDate, min: e.runtimeMinutes, plot: cut(e.overview, 140) });
+async function loadEpisodes({ id, season }) {
+  const seasons = await seasonsOf(id);
+  const cur = season && seasons.includes(String(season)) ? String(season) : seasons[0];
+  const eps = cur ? await seasonEpisodes(id, cur) : [];
+  return { id, seasons, season: cur, eps: eps.slice(0, 60).map(slimEp) };
+}
+var episodes2 = {
+  load: loadEpisodes,
+  view: (vm) => ({
     type: "Column",
     gap: 12,
     children: [
-      chipsBar(CATS, vm.cat, "newsCategory"),
-      entries.length ? entryList(entries) : empty(["Sin noticias", "No news"]),
-      ...vm.done ? [] : [button(["Ver m\xE1s", "More"], tap("more", { tab: "news" }))]
-    ]
+      vm.seasons.length > 1 ? chipsBar(vm.seasons.map((s) => ({ id: s, label: [`T${s}`, `S${s}`] })), vm.season, "titleSeason") : null,
+      vm.eps.length ? entryList(vm.eps.map((e) => kv(`${e.n}. ${e.title || ""}`, [e.rating != null && `\u2605 ${e.rating}`, e.air && fmtDate(e.air, "es"), e.min && `${e.min}m`, e.plot].filter(Boolean).join(" \xB7 ")))) : empty(["Sin episodios", "No episodes"])
+    ].filter(Boolean)
+  })
+};
+var LIST = `query($id: ID!, $after: ID) { list(id: $id) { name{originalText} author{username{text}} items(first:50, after:$after) { total pageInfo{hasNextPage endCursor} edges{node{listItem{__typename ... on Title{id ignoreUseGetUserPreferredTitleTxt: titleText{text} releaseYear{startYear: year} primaryImage{url} ratingsSummary{aggregateRating} titleType{id canHaveEpisodes}}}}} } } }`;
+async function listPage(id, after) {
+  const { list: l } = await gql(LIST, { id, after: after || null });
+  if (!l) throw kino.error("not_found", "list not found", { userMessage: "No encontramos esa lista." });
+  const it = l.items || {};
+  return {
+    name: l.name?.originalText,
+    by: l.author?.username?.text,
+    total: it.total,
+    items: edges(it).map((e) => e.listItem).filter((x) => x?.__typename === "Title").map(titleItem).filter(Boolean).map(slimTitle),
+    next: it.pageInfo?.hasNextPage ? it.pageInfo.endCursor : void 0
   };
 }
-var tabs4 = [{
-  id: "news",
-  label: ["Noticias", "News"],
-  order: 3,
-  icon: "list",
-  load: () => load3("TOP"),
-  view: view4,
-  more: async (vm) => {
-    if (vm.done) return vm;
-    const p = await fetchPage(vm.cat, vm.after);
-    const items2 = vm.items.concat(p.items).slice(0, MAX_ITEMS);
-    return { ...vm, items: items2, after: p.after, done: !p.after || items2.length >= MAX_ITEMS };
-  }
-}];
-function blocks(text2) {
-  const out = [];
-  let cur = "";
-  for (const para of s(text2).slice(0, MAX_TEXT).split(/\n+/)) {
-    for (let p = para; p; p = p.slice(2e3)) {
-      const piece = p.slice(0, 2e3);
-      if (cur && cur.length + piece.length + 2 > 2e3) {
-        out.push(cur);
-        cur = "";
-      }
-      cur = cur ? cur + "\n\n" + piece : piece;
-    }
-  }
-  if (cur) out.push(cur);
-  return out;
-}
-var routes4 = {
-  article: {
-    load: async (params) => {
-      const d = await op("NewsArticleQuery", { niconst: s(params.id) });
-      const n = d?.newsArticle;
-      const item = newsItem(n);
-      if (!item) throw kino.error("not_found", "article " + params.id, { userMessage: "No se encontr\xF3 la noticia." });
-      const img = n.image?.url && imageUrl(n.image.url, 720);
-      return {
-        ...item,
-        image: https(img),
-        blocks: blocks(n.text?.plainText),
-        href: https(n.externalUrl) || https(n.source?.homepage?.url)
-      };
-    },
-    view: (vm, ctx) => ({
-      type: "Column",
-      gap: 12,
-      children: [
-        ...vm.image ? [{ type: "Image", url: vm.image, fit: "cover", h: 200 }] : [],
-        { type: "Text", text: vm.title, style: "h2" },
-        { type: "Text", text: [vm.source, fmtDate(vm.date, ctx?.lang)].filter(Boolean).join(" \xB7 "), style: "caption" },
-        ...vm.blocks.map((b) => ({ type: "Text", text: b })),
-        ...vm.href ? [button(["Ver noticia", "Read the story"], { go: { url: { href: vm.href, title: vm.title.slice(0, 60) } } }, { primary: true })] : []
-      ]
-    })
-  }
-};
-var events4 = {
-  newsCategory: async (ev) => {
-    const cat = CATS.some((c) => c.id === (ev.arg ?? ev.value)) ? ev.arg ?? ev.value : "TOP";
-    return { state: saveVm(ev.state, tabKey("news"), await load3(cat)) };
-  }
-};
-
-// src/screen/cinemas.js
-var cinemas_exports = {};
-__export(cinemas_exports, {
-  events: () => events5,
-  routes: () => routes5,
-  tabs: () => tabs5
-});
-var RADIUS = 2e4;
-var DAY = 864e5;
-var s2 = (v) => v == null ? "" : String(v);
-var place = () => {
-  const postalCode = s2(kino.config.get("postalCode")).trim();
-  return { postalCode, country: s2(kino.config.get("country")) || "US" };
-};
-var location = (p) => ({ postalCode: { postalCode: p.postalCode, country: p.country }, radiusInMeters: RADIUS });
-var iso = (ms) => new Date(ms).toISOString().slice(0, 10) + "T00:00:00Z";
-var range = (days) => {
-  const t2 = Date.now();
-  return { startTime: iso(t2), endTime: iso(t2 + days * DAY) };
-};
-var clock = (iso2) => {
-  const m = /T(\d{2}):(\d{2})/.exec(s2(iso2));
-  if (!m) return "";
-  const h = Number(m[1]);
-  return (h % 12 || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM");
-};
-var km = (m) => m ? (m / 1e3).toFixed(1) + " km" : "";
-async function loadTheaters() {
-  const p = place();
-  if (!p.postalCode) return { need: true, theaters: [] };
-  const loc2 = location(p);
-  const theaters = await cached(`imdb.cin.${p.country}.${p.postalCode}`, 36e5, async () => {
-    const d = await op("NearbyTheatersQuery", { filter: { location: loc2 }, location: loc2, limit: 20 });
-    return edges(d?.nearbyCinemas).filter((c) => c.id).map((c) => ({
-      id: c.id,
-      name: s2(c.name?.text).slice(0, 100),
-      addr: s2(c.location?.text).slice(0, 120),
-      dist: km(c.distanceToCinema?.distanceInMeters)
-    }));
-  });
-  return { need: false, theaters };
-}
-function shows(byType) {
-  return (byType || []).map((g) => {
-    const times = (g?.showtimes || []).map((t2) => s2(t2?.screeningStart?.text) || clock(t2?.screeningStart?.dateTime)).filter(Boolean);
-    if (!times.length) return "";
-    const label = s2(g.screeningType?.text);
-    return (label ? label + ": " : "") + times.join(", ");
-  }).filter(Boolean).join(" \xB7 ").slice(0, 500);
-}
-var view5 = (vm) => {
-  if (vm.need) {
-    return {
-      type: "Column",
-      gap: 12,
-      children: [
-        textBlock(["Cines cercanos", "Nearby cinemas"], ["Escribe tu c\xF3digo postal para ver las salas cercanas y sus horarios.", "Enter your postal code to see nearby cinemas and showtimes."]),
-        { type: "settings", keys: ["postalCode", "country"], onSaved: "cinemasSaved" }
-      ]
-    };
-  }
-  if (!vm.theaters.length) return empty(["No hay salas cerca de ese c\xF3digo postal", "No cinemas near that postal code"]);
-  return entryList(vm.theaters.map((c) => ({
-    title: c.name,
-    subtitle: [c.addr, c.dist].filter(Boolean).join(" \xB7 "),
-    onTap: navTap("theater", { id: c.id })
-  })));
-};
-var tabs5 = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 4, icon: "tv", load: loadTheaters, view: view5 }];
-var routes5 = {
-  theater: {
-    load: async (params) => {
-      const p = place();
-      if (!p.postalCode) return { need: true, movies: [] };
-      const d = await op("ShowtimesByTheaterQuery", {
-        cinemaId: s2(params.id),
-        ...range(1),
-        location: location(p),
-        first: 20,
-        fetchCinema: true,
-        isLoggedIn: false
-      });
-      const c = d?.cinema || {};
-      const movies = edges(d?.advancedTitleSearch).map((n) => {
-        const t2 = n.title || {};
-        const title = (t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text;
-        const times = shows(edges(t2.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []));
-        return t2.id && title && times ? { id: t2.id, title: title.slice(0, 120), year: t2.releaseYear?.year, times } : null;
-      }).filter(Boolean);
-      return { name: s2(c.name?.text), addr: s2(c.location?.text), phone: s2(c.contactDetails?.phoneNumber), movies };
-    },
-    view: (vm) => vm.need ? view5(vm) : {
-      type: "Column",
-      gap: 12,
-      children: [
-        { type: "Text", text: vm.name || "Cine", style: "h2" },
-        ...vm.addr || vm.phone ? [{ type: "Text", text: [vm.addr, vm.phone].filter(Boolean).join(" \xB7 "), style: "caption" }] : [],
-        vm.movies.length ? entryList(vm.movies.map((m) => ({ title: m.title + (m.year ? ` (${m.year})` : ""), subtitle: m.times, onTap: navTap("title", { id: m.id }) }))) : empty(["Sin funciones hoy", "No showtimes today"])
-      ]
-    }
+var list = {
+  load: async ({ id }) => ({ id, ...await listPage(id) }),
+  async more(vm, { id }) {
+    if (!vm.next) return vm;
+    const p = await listPage(id, vm.next);
+    return { ...vm, items: [...vm.items, ...p.items].slice(0, 300), next: p.next };
   },
-  showtimes: {
-    load: async (params) => {
-      const p = place();
-      if (!p.postalCode) return { need: true, title: "", cinemas: [] };
-      const d = await op("ShowtimesByTitleQuery", {
-        titleId: s2(params.titleId),
-        ...range(7),
-        location: location(p),
-        first: 20,
-        fetchTitle: true,
-        isLoggedIn: false
-      });
-      const t2 = d?.title || {};
-      const cinemas = edges(t2.cinemaShowtimesByScreeningType).map((n) => {
-        const times = shows(n.showtimesByScreeningType);
-        return n.cinema?.id && times ? { id: n.cinema.id, name: s2(n.cinema.name?.text).slice(0, 100), dist: km(n.cinema.distanceToCinema?.distanceInMeters), times } : null;
-      }).filter(Boolean);
-      return { title: s2((t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text), cinemas };
-    },
-    view: (vm) => vm.need ? view5({ need: true }) : {
-      type: "Column",
-      gap: 12,
-      children: [
-        ...vm.title ? [{ type: "Text", text: vm.title, style: "h2" }] : [],
-        vm.cinemas.length ? entryList(vm.cinemas.map((c) => ({ title: c.name + (c.dist ? ` \xB7 ${c.dist}` : ""), subtitle: c.times, onTap: navTap("theater", { id: c.id }) }))) : empty(["Sin funciones cerca", "No showtimes nearby"])
-      ]
-    }
-  }
+  // shortcut: list name/author live in the vm but are not drawn (a root ListView has no header slot).
+  view: (vm) => vm.items.length ? titleGridView(vm.items, { onEndReached: tap("more", { route: "list", params: { id: vm.id } }), done: !vm.next }) : empty(["Lista vac\xEDa", "Empty list"])
 };
-var events5 = {
-  // Settings may be saved from the tab or from a theater/showtimes route showing the form: refresh both.
-  cinemasSaved: async (ev) => {
-    let patch = saveVm(ev.state, tabKey("cinemas"), await loadTheaters());
-    const r = ev.route;
-    if (r && routes5[r.name]) {
-      const key = vmKey(r.name, r.params);
-      patch = saveVm({ ...ev.state, ...patch }, key, await routes5[r.name].load(r.params || {}, ev), [key]);
-    }
-    return { state: patch };
-  }
-};
-
-// src/screen/title.js
-var title_exports = {};
-__export(title_exports, {
-  events: () => events6,
-  routes: () => routes6,
-  tabs: () => tabs6
-});
 var tabs6 = [];
-var routes6 = {};
-var events6 = {};
+var routes6 = {
+  title: { load: loadTitle, view: viewTitle },
+  titleTrivia: trivia,
+  titleAwards: awards,
+  titleReviews: reviews,
+  titleParents: parents,
+  titleSpecs: specs,
+  titleEpisodes: episodes2,
+  titleNews: news,
+  titleLists: lists,
+  list
+};
+var events6 = {
+  // Season chip: reload the chosen season into the current route's own vm.
+  titleSeason: async (ev) => {
+    const r = ev.route;
+    const key = vmKey(r.name, r.params);
+    const vm = await loadEpisodes({ id: r.params.id, season: String(ev.arg ?? ev.value) });
+    return { state: saveVm(ev.state, key, vm, [key]) };
+  }
+};
 
 // src/screen/person.js
 var person_exports = {};
@@ -1129,145 +992,8 @@ __export(person_exports, {
   tabs: () => tabs7
 });
 var tabs7 = [];
+var routes7 = {};
 var events7 = {};
-var str2 = (v) => v == null ? "" : String(v);
-var cut = (s3, n) => str2(s3).length > n ? str2(s3).slice(0, n - 1) + "\u2026" : str2(s3);
-var lang = (ctx) => ctx?.lang === "en" ? "en" : "es";
-var col = (children) => ({ type: "Column", gap: 16, children });
-var CREDITS = `query($id:ID!,$n:Int!){ name(id:$id){ credits(first:$n, filter:{excludeCategories:["self","thanks","archive_footage"]}){
-  edges{ node{ category{id text} title{ id ignoreUseGetUserPreferredTitleTxt: titleText{text} releaseYear{startYear: year} titleType{id canHaveEpisodes} ratingsSummary{aggregateRating} } } } } } }`;
-async function load4(id) {
-  const [ov, aw] = await Promise.all([
-    op("NameOverviewQuery", { nConst: id, limit: 3, professionsLimit: 5, knownForLimit: 8, isRedux: true }),
-    op("NameAwardsSummaryQuery", { nconst: id }).catch(() => null)
-  ]);
-  const n = ov?.name;
-  if (!n) throw kino.error("not_found", "name " + id, { userMessage: "No se encontr\xF3 a esta persona." });
-  const img = n.primaryImage?.url;
-  const known = edges(n.knownFor).map((e) => titleItem(e.title)).filter(Boolean);
-  return {
-    id,
-    name: n.nameText?.text,
-    image: img && imageUrl(img, 600),
-    profs: (n.professions || []).map((p) => p?.profession?.text).filter(Boolean),
-    born: n.birthDate?.date ? { date: n.birthDate.date, place: n.birthLocation?.text || "" } : null,
-    died: n.deathDate?.date ? { date: n.deathDate.date, place: n.deathLocation?.text || "" } : null,
-    wins: aw?.name?.totalWins?.total || 0,
-    noms: aw?.name?.totalNominations?.total || 0,
-    known
-  };
-}
-var sub = (es, en, route, id) => ({ title: [es, en], onTap: navTap(route, { id }) });
-function view6(vm, ctx) {
-  const l = lang(ctx);
-  const facts = [];
-  if (vm.born) facts.push((l === "en" ? "Born " : "Naci\xF3 ") + fmtDate(vm.born.date, l) + (vm.born.place ? " \xB7 " + vm.born.place : ""));
-  if (vm.died) facts.push((l === "en" ? "Died " : "Muri\xF3 ") + fmtDate(vm.died.date, l) + (vm.died.place ? " \xB7 " + vm.died.place : ""));
-  if (vm.wins || vm.noms) facts.push(l === "en" ? `${vm.wins} wins \xB7 ${vm.noms} nominations` : `${vm.wins} premios \xB7 ${vm.noms} nominaciones`);
-  const gallery = button(["Galer\xEDa", "Gallery"], navTap("gallery", { kind: "name", id: vm.id }), { primary: true });
-  const videos = button(["Videos", "Videos"], navTap("videos", { kind: "name", id: vm.id }));
-  return col([
-    hero(ctx, { image: vm.image, title: vm.name, subtitle: vm.profs.join(", "), text: facts.join("\n"), chips: vm.profs.slice(0, 3), buttons: [gallery, videos] }),
-    ...vm.known.length ? [titleRow(["Conocido por", "Known for"], vm.known)] : [],
-    entryList([
-      sub("Biograf\xEDa", "Biography", "personBio", vm.id),
-      sub("Filmograf\xEDa", "Filmography", "personFilmography", vm.id),
-      sub("Premios", "Awards", "personAwards", vm.id),
-      sub("Curiosidades", "Trivia", "personTrivia", vm.id),
-      sub("Noticias", "News", "personNews", vm.id)
-    ])
-  ]);
-}
-async function loadFilmography({ id }) {
-  const d = await gql(CREDITS, { id, n: 100 });
-  const groups = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const c of edges(d?.name?.credits)) {
-    const t2 = c.title;
-    const title = t2?.ignoreUseGetUserPreferredTitleTxt?.text;
-    const k = c.category?.id + t2?.id;
-    if (!t2?.id || !title || seen.has(k)) continue;
-    seen.add(k);
-    let g = groups.find((x) => x.id === c.category?.id);
-    if (!g) groups.push(g = { id: c.category?.id, role: c.category?.text || "", items: [] });
-    g.items.push({ id: t2.id, t: title, y: t2.releaseYear?.startYear || 0, r: t2.ratingsSummary?.aggregateRating || 0 });
-  }
-  return { id, groups };
-}
-function viewFilmography(vm) {
-  if (!vm.groups.length) return empty(["Sin cr\xE9ditos", "No credits"]);
-  return col(vm.groups.map((g) => textBlockList(g)));
-}
-var textBlockList = (g) => ({
-  type: "Column",
-  gap: 8,
-  children: [
-    { type: "Text", text: g.role + " (" + g.items.length + ")", style: "h4" },
-    ...g.items.map((i, n) => ({
-      type: "ListTile",
-      key: g.id + n,
-      title: i.t,
-      subtitle: [i.y ? String(i.y) : "", i.r ? "\u2605 " + i.r : ""].filter(Boolean).join(" \xB7 "),
-      onTap: navTap("title", { id: i.id })
-    }))
-  ]
-});
-var overview = (id) => op("NameOverviewQuery", { nConst: id, limit: 1, professionsLimit: 1, knownForLimit: 1 });
-async function loadBio({ id }) {
-  const n = (await overview(id))?.name || {};
-  const h = n.height?.displayableProperty?.value?.plainText;
-  return { id, bio: cut(n.bio?.text?.plainText, 4e3), birthName: n.birthName?.text || "", height: h || "", akas: (n.akas?.edges || []).map((e) => e?.node?.text).filter(Boolean) };
-}
-var viewBio = (vm) => {
-  const rows = [];
-  if (vm.birthName) rows.push(textBlock(["Nombre de nacimiento", "Birth name"], vm.birthName));
-  if (vm.height) rows.push(textBlock(["Estatura", "Height"], vm.height));
-  if (vm.bio) rows.push(textBlock(["Biograf\xEDa", "Biography"], vm.bio));
-  return rows.length ? col(rows) : empty(["Sin biograf\xEDa", "No biography"]);
-};
-async function loadAwards({ id }) {
-  const d = await op("NameAwardsQuery", { nConst: id, limit: 60, after: "" });
-  const items2 = edges(d?.name?.awardNominations).map((n) => {
-    const ent = n.awardedEntities || {};
-    const t2 = (ent.awardTitles || ent.secondaryAwardTitles || [])[0]?.title;
-    return {
-      ev: n.award?.eventEdition?.event?.text || n.award?.awardName || "",
-      y: n.award?.eventEdition?.year || 0,
-      cat: n.category?.text || "",
-      win: !!n.isWinner,
-      tid: t2?.id,
-      t: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
-    };
-  });
-  return { id, items: items2 };
-}
-var viewAwards = (vm, ctx) => !vm.items.length ? empty(["Sin premios", "No awards"]) : entryList(vm.items.map((a) => ({
-  title: `${a.ev} ${a.y || ""}`.trim() + (a.cat ? " \xB7 " + a.cat : ""),
-  subtitle: [a.win ? lang(ctx) === "en" ? "Winner" : "Ganador" : lang(ctx) === "en" ? "Nominee" : "Nominado", a.t].filter(Boolean).join(" \xB7 "),
-  onTap: a.tid ? navTap("title", { id: a.tid }) : void 0
-})));
-async function loadTrivia({ id }) {
-  const d = await op("NameTriviaQuery", { id, limit: 30, after: "" });
-  return { id, items: edges(d?.name?.trivia).map((n) => cut(n.text?.plainText, 500)).filter(Boolean) };
-}
-var viewTrivia = (vm) => vm.items.length ? col(vm.items.map((t2) => ({ type: "Text", text: t2 }))) : empty(["Sin curiosidades", "No trivia"]);
-async function loadNews({ id }) {
-  const d = await op("NameRelatedNewsQuery", { nconst: id, limit: 15, after: "" });
-  return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str2(n.date).slice(0, 10) })).filter((n) => n.id && n.t) };
-}
-var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : entryList(vm.items.map((n) => ({
-  title: n.t,
-  subtitle: [n.s, n.d && fmtDate(n.d, lang(ctx))].filter(Boolean).join(" \xB7 "),
-  onTap: navTap("article", { id: n.id })
-})));
-var routes7 = {
-  person: { load: ({ id }) => load4(id), view: view6 },
-  personBio: { load: loadBio, view: viewBio },
-  personFilmography: { load: loadFilmography, view: viewFilmography },
-  personAwards: { load: loadAwards, view: viewAwards },
-  personTrivia: { load: loadTrivia, view: viewTrivia },
-  personNews: { load: loadNews, view: viewNews }
-};
 
 // src/screen/media.js
 var media_exports = {};
@@ -1277,106 +1003,7 @@ __export(media_exports, {
   tabs: () => tabs8
 });
 var tabs8 = [];
-var PAGE3 = 24;
-var isName = (p) => p.kind === "name";
-var SORT = { by: "DATE", order: "DESC" };
-var TTL2 = 30 * 60 * 1e3;
-var ownerName = (p) => cached("imdb:media:name:" + p.id, TTL2, async () => {
-  const d = isName(p) ? (await gql("query($id: ID!) { name(id: $id) { nameText { text } } }", { id: p.id })).name?.nameText : (await gql("query($id: ID!) { title(id: $id) { titleText { text } } }", { id: p.id })).title?.titleText;
-  return d?.text || "";
-}).catch(() => "");
-var heading = (n) => n ? [{ type: "Text", text: n, style: "h3" }] : [];
-var pageImages = (p, after) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL2, async () => {
-  const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE3, ...after ? { after } : {} })).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE3, ...after ? { after } : {} })).title;
-  const c = d?.images;
-  return {
-    images: edges(c).filter((n) => n.url).map((n) => ({ u: imageUrl(n.url, 800), c: n.caption?.plainText || "" })),
-    after: c?.pageInfo?.hasNextPage ? c.pageInfo.endCursor : null
-  };
-});
-var galleryRoute = {
-  load: async (p) => ({ ...await pageImages(p), name: await ownerName(p) }),
-  // Next batch replaces the current one (PageView is capped at 24 pages).
-  more: async (vm, p) => vm.after ? { ...vm, ...await pageImages(p, vm.after), n: (vm.n || 0) + 1 } : vm,
-  view: (vm, ctx) => {
-    if (!vm.images.length) return empty(["Sin im\xE1genes", "No images"]);
-    const initialPage = Math.min(Math.max(Number(ctx.route?.params?.index) || 0, 0), vm.images.length - 1);
-    const pages = vm.images.map((im, i) => ({
-      type: "Column",
-      key: "g" + i,
-      gap: 8,
-      children: [
-        { type: "Image", url: im.u, aspect: "16:9", fit: "contain" },
-        ...im.c ? [{ type: "Text", text: im.c, style: "caption", maxLines: 3 }] : []
-      ]
-    }));
-    return {
-      type: "Column",
-      gap: 12,
-      children: [
-        ...heading(vm.name),
-        { type: "PageView", key: "gallery", ...vm.n ? {} : { initialPage }, children: pages },
-        ...vm.after ? [button(["M\xE1s im\xE1genes", "More images"], tap("more", { route: "gallery", params: ctx.route?.params }))] : []
-      ]
-    };
-  }
-};
-var mapVideo = (n) => ({
-  id: n.id,
-  t: n.name?.value || n.primaryTitle?.titleText?.text || "",
-  s: [n.primaryTitle?.ignoreUseGetUserPreferredTitleTxt?.text || n.primaryTitle?.titleText?.text, fmtRuntime(n.runtime?.value)].filter(Boolean).join(" \xB7 "),
-  th: n.thumbnail?.url ? imageUrl(n.thumbnail.url, 240) : ""
-});
-var videosRoute = {
-  load: async (p) => ({
-    name: await ownerName(p),
-    items: await cached(`imdb:media:vid:${p.kind}:${p.id}`, TTL2, async () => {
-      const d = isName(p) ? (await op("NameVideosQuery", { id: p.id, first: PAGE3, sort: SORT })).name?.videos : (await op("TitleVideosQuery", { id: p.id, first: PAGE3, sort: SORT })).title?.videoStrip;
-      return edges(d).map(mapVideo).filter((v) => v.id);
-    })
-  }),
-  view: (vm) => {
-    if (!vm.items.length) return empty(["Sin videos", "No videos"]);
-    return {
-      type: "Column",
-      children: [...heading(vm.name), ...vm.items.map((v) => ({
-        type: "ListTile",
-        key: v.id,
-        title: v.t,
-        ...v.s ? { subtitle: v.s } : {},
-        ...v.th ? { leading: { type: "Image", url: v.th, w: 96, h: 64, fit: "cover" } } : {},
-        onTap: navTap("trailer", { videoId: v.id })
-      }))]
-    };
-  }
-};
-var trailerRoute = {
-  load: ({ videoId }) => {
-    if (!/^vi\d+$/.test(String(videoId))) throw kino.error("not_found", "invalid video id", { userMessage: "Video no disponible." });
-    return cached("imdb:media:trailer:" + videoId, TTL2, async () => {
-      const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: videoId, includeCaptions: false });
-      const t2 = video?.primaryTitle;
-      return {
-        videoId,
-        t: video?.name?.value || "",
-        d: fmtRuntime(video?.runtime?.value),
-        titleId: t2?.id || "",
-        titleName: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
-      };
-    });
-  },
-  view: (vm) => ({
-    type: "Column",
-    gap: 12,
-    children: [
-      { type: "video", key: "trailer", source: { ref: trailerRef(vm.videoId) }, aspect: "16:9" },
-      ...vm.t ? [textBlock(null, vm.t)] : [],
-      ...vm.d ? [{ type: "Text", text: vm.d, style: "caption" }] : [],
-      ...vm.titleId ? [button(vm.titleName || ["Ver ficha", "View title"], navTap("title", { id: vm.titleId }))] : []
-    ]
-  })
-};
-var routes8 = { gallery: galleryRoute, videos: videosRoute, trailer: trailerRoute };
+var routes8 = {};
 var events8 = {};
 
 // src/screen/index.js
