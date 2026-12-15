@@ -6,6 +6,7 @@ import { parseProvides, validateInput, validateOutput } from "../sdk/protocol.mj
 
 await setupKino({ fixture: "door" });
 const d = await import("../src/door.js");
+const { pickStream, allSources } = await import("../src/video.js");
 const manifest = JSON.parse(readFileSync(new URL("../api/kino-plugin.json", import.meta.url), "utf8"));
 const door = parseProvides(manifest.provides)[0];
 
@@ -86,12 +87,36 @@ test("trailer de Matrix", async () => {
   assert.equal(t.origin, "kinotvapp/kino-plugin-imdb");
   assert.ok(t.url.startsWith("https://"));
   assert.ok(t.mime === "video/mp4" || /mpegurl/i.test(t.mime), t.mime);
-  assert.ok(Array.isArray(t.sources) && t.sources.length > 0);
-  const best = t.sources.find((x) => x.url === t.url);
-  assert.ok(best && best.mime === t.mime, "url/mime es una de sources");
-  const hs = t.sources.filter((x) => x.height).map((x) => x.height);
-  assert.deepEqual(hs, [...hs].sort((a, b) => b - a));
-  assert.ok(t.subtitles === undefined || Array.isArray(t.subtitles));
+  // Expected values come from the recorded VideoPlaybackQuery answer, not from the door's own output.
+  const tape = JSON.parse(readFileSync(new URL("./fixtures/door.json", import.meta.url), "utf8")).find((e) => e.key.includes("VideoPlaybackQuery") && e.body);
+  const video = JSON.parse(Buffer.from(tape.body, "base64").toString("utf8")).data.video;
+  const picked = pickStream(video.playbackURLs);
+  assert.deepEqual({ url: t.url, mime: t.mime }, picked);
+  assert.deepEqual(t.sources, allSources(video.playbackURLs));
+  assert.deepEqual(t.sources.map((x) => x.mime), ["video/mp4", "application/x-mpegURL"]); // 480p, then HLS (SD has no height: excluded)
+  assert.equal(t.subtitles, undefined); // this video has no timedTextTracks
+});
+
+test("trailer: sources en orden, url/mime = pickStream y subtitles del video", async () => {
+  const real = globalThis.kino;
+  const mp4 = (h) => ({ url: `https://v/${h}.mp4?Expires=2000`, videoMimeType: "MP4", videoDefinition: `DEF_${h}p` });
+  const playbackURLs = [mp4(480), { url: "https://v/a.m3u8", videoMimeType: "M3U8", videoDefinition: "DEF_AUTO" }, mp4(1080), mp4(720)];
+  const timedTextTracks = [{ url: "https://v/es.vtt", language: "es" }, { url: "https://v/en.srt", language: "en" }, { url: "https://v/fr.xyz", language: "fr" }];
+  globalThis.kino = { ...real, fetch: (u, init) => JSON.stringify(init?.body).includes("VideoPlaybackQuery")
+    ? Promise.resolve({ ok: true, status: 200, json: () => ({ data: { video: { playbackURLs, timedTextTracks } } }) })
+    : real.fetch(u, init) };
+  try {
+    const t = await d.proto_imdb_trailer({ id: "tt0133093" });
+    assert.deepEqual({ url: t.url, mime: t.mime }, pickStream(playbackURLs));
+    assert.deepEqual(t.sources, [
+      { url: "https://v/1080.mp4?Expires=2000", mime: "video/mp4", height: 1080 },
+      { url: "https://v/720.mp4?Expires=2000", mime: "video/mp4", height: 720 },
+      { url: "https://v/480.mp4?Expires=2000", mime: "video/mp4", height: 480 },
+      { url: "https://v/a.m3u8", mime: "application/x-mpegURL" },
+    ]);
+    assert.deepEqual(t.sources, allSources(playbackURLs));
+    assert.deepEqual(t.subtitles, [{ lang: "es", url: "https://v/es.vtt", format: "vtt" }, { lang: "en", url: "https://v/en.srt", format: "srt" }]);
+  } finally { globalThis.kino = real; }
 });
 
 test("tráiler sin reproducción: descriptor sin url", async () => {
