@@ -35,7 +35,6 @@ const galleryRoute = {
   more: async (vm, p) => (vm.after ? { ...vm, ...(await pageImages(p, vm.after)), n: (vm.n || 0) + 1 } : vm),
   view: (vm, ctx) => {
     if (!vm.images.length) return empty(["Sin imágenes", "No images"]);
-    const initialPage = Math.min(Math.max(Number(ctx.route?.params?.index) || 0, 0), vm.images.length - 1);
     const pages = vm.images.map((im, i) => ({
       type: "Column", key: "g" + i, gap: 8, children: [
         { type: "Image", url: im.u, aspect: "16:9", fit: "contain" },
@@ -45,7 +44,7 @@ const galleryRoute = {
     return {
       type: "Column", gap: 12, children: [
         ...heading(vm.name),
-        { type: "PageView", key: "gallery", ...(vm.n ? {} : { initialPage }), children: pages },
+        { type: "PageView", key: "gallery", children: pages },
         ...(vm.after ? [button(["Más imágenes", "More images"], tap("more", { route: "gallery", params: ctx.route?.params }))] : []),
       ],
     };

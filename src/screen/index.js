@@ -8,9 +8,9 @@ import * as title from "./title.js";
 import * as person from "./person.js";
 import * as media from "./media.js";
 import * as ui from "./ui.js";
+import { vmKey, tabKey, saveVm, setFirstTab } from "./state.js";
 
 const MODS = [home, rankings, search, news, cinemas, title, person, media];
-const STATE_LIMIT = 48 * 1024; // hard cap is 64 KB; leave room for Kino's own inputs/ui keys
 
 let tabs = [];
 let routes = {};
@@ -20,6 +20,7 @@ function collect(mods) {
   tabs = mods.flatMap((m) => m.tabs || []).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   routes = Object.assign({}, ...mods.map((m) => m.routes || {}));
   events = Object.assign({}, ...mods.map((m) => m.events || {}));
+  setFirstTab(tabs[0]?.id);
 }
 collect(MODS);
 
@@ -28,50 +29,12 @@ export function register(mod) {
   collect(mod ? [mod] : MODS);
 }
 
-const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object"
-  ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
-export const vmKey = (route, params) => route + ":" + JSON.stringify(sortKeys(params || {}));
-
-export const tabKey = (id) => vmKey("main:" + id, {});
 const rootRoute = { name: "main", params: {} };
 const keyOfRoute = (route, state) => {
   if (!route || route.name === "main") return tabKey(state.tab || tabs[0]?.id);
   return vmKey(route.name, route.params);
 };
 
-/**
- * Drops the oldest view models (state.order is LRU, last = newest) until the whole state is <= 48 KB, never those in
- * keepKeys. Returns a patch {vm, order}: a state patch merges key by key, so `vm` is sent whole, with null for the
- * ones removed (null deletes in a deep merge; in a shallow one the whole object replaces the old).
- */
-export function pruneState(state, keepKeys = []) {
-  const vm = {};
-  for (const [k, v] of Object.entries(state.vm || {})) if (v != null) vm[k] = v;
-  const order = (state.order || []).filter((k) => vm[k] != null);
-  for (const k of Object.keys(vm)) if (!order.includes(k)) order.unshift(k);
-  const removed = [];
-  while (JSON.stringify({ ...state, vm, order }).length > STATE_LIMIT) {
-    const i = order.findIndex((k) => !keepKeys.includes(k));
-    if (i < 0) break;
-    const [k] = order.splice(i, 1);
-    delete vm[k];
-    removed.push(k);
-  }
-  for (const k of removed) vm[k] = null;
-  return { vm, order };
-}
-
-/**
- * State patch that stores `model` under `key` as the newest entry and prunes older ones. Always keeps `key`, the current
- * tab's vm and keepKeys (pass the current route's key). Feature events answer `{state: saveVm(ev.state, key, vm)}`.
- */
-export function saveVm(state, key, model, keepKeys = []) {
-  state = state || {};
-  const vm = { ...(state.vm || {}), [key]: model };
-  const order = (state.order || []).filter((k) => k !== key).concat(key);
-  const tk = tabs.length ? tabKey(state.tab || tabs[0].id) : "";
-  return pruneState({ ...state, vm, order }, [key, tk, ...keepKeys]);
-}
 const put = saveVm;
 
 const ctxOf = (ev, route) => ({
@@ -79,27 +42,31 @@ const ctxOf = (ev, route) => ({
   state: ev.state || {}, route: route || ev.route || rootRoute,
 });
 
-const failToast = () => ({ toast: "No se pudo cargar. Inténtalo de nuevo.", toastEn: "Could not load. Try again." });
+// A thrown error's own userMessage (already worded for the person) beats the generic text.
+const failToast = (e) => (typeof e?.userMessage === "string" && e.userMessage
+  ? { toast: e.userMessage }
+  : { toast: "No se pudo cargar. Inténtalo de nuevo.", toastEn: "Could not load. Try again." });
 const defaultTab = () => tabs[0];
 const tabById = (id) => tabs.find((x) => x.id === id) || defaultTab();
 
-async function loadTab(ev, id) {
+// `started`: a promise of the tab's model whose request is already in flight (see the "open" event).
+async function loadTab(ev, id, started) {
   const tb = tabById(id);
   if (!tb) return null;
   const state = ev.state || {};
-  const model = await tb.load(ctxOf(ev, rootRoute));
+  const model = await (started || tb.load(ctxOf(ev, rootRoute)));
   return { tab: tb.id, loaded: true, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
 }
 
 // Loads route `name` and answers with its vm in state plus a push (cached vm reused unless force).
-async function openRoute(ev, name, params, { push = true, force = false } = {}) {
+async function openRoute(ev, name, params, { push = true, force = false, started } = {}) {
   const r = routes[name];
   if (!r) return { toast: "Pantalla no disponible", toastEn: "Screen not available" };
   const state = ev.state || {};
   const key = vmKey(name, params);
   let patch;
   if (!force && state.vm && state.vm[key] != null) patch = put(state, key, state.vm[key], [keyOfRoute(ev.route, state)]);
-  else patch = put(state, key, await r.load(params || {}, ctxOf(ev, { name, params: params || {} })), [keyOfRoute(ev.route, state)]);
+  else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
   return { state: { ...patch, err: null }, ...(push ? { route: { push: name, params: params || {} } } : {}) };
 }
 
@@ -136,8 +103,15 @@ export async function screenEvent(ev) {
         if (name) {
           const params = args?.route ? args.params : (args?.params ?? ev.route.params ?? {});
           // Also load the root tab so popping back never lands on an empty root (a failure there is not fatal).
-          const tabAns = await loadTab(ev, state.tab).catch(() => null);
-          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route });
+          // Both requests start now and run in parallel; each is awaited (and its failure handled) below.
+          const tb = tabById(state.tab);
+          const tabP = tb ? (async () => tb.load(ctxOf(ev, rootRoute)))() : undefined;
+          const r = routes[name];
+          const routeP = r && !(state.vm?.[vmKey(name, params)] != null) ? (async () => r.load(params || {}, ctxOf(ev, { name, params: params || {} })))() : undefined;
+          tabP?.catch(() => {});
+          routeP?.catch(() => {});
+          const tabAns = await loadTab(ev, state.tab, tabP).catch(() => null);
+          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route, started: routeP });
           if (!ans.state) return tabAns ? { ...ans, state: { ...tabAns, err: null } } : ans; // unknown route: keep the root
           return tabAns ? { ...ans, state: { ...ans.state, tab: tabAns.tab, loaded: true } } : ans;
         }
@@ -181,6 +155,6 @@ export async function screenEvent(ev) {
       }
     }
   } catch (e) {
-    return { ...failToast(), ...(ev.name === "open" || ev.name === "retry" || ev.name === "tab" ? { state: { err: true } } : {}) };
+    return { ...failToast(e), ...(ev.name === "open" || ev.name === "retry" || ev.name === "tab" ? { state: { err: true } } : {}) };
   }
 }

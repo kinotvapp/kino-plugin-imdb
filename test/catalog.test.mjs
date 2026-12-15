@@ -1,6 +1,19 @@
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { checkOutput } from "../sdk/contract.mjs";
 import { setupKino } from "./helpers.mjs";
+
+// Date-dependent queries (seasons, coming soon) must hit the same tape entries every day.
+const RealDate = Date;
+const FIXED = RealDate.parse("2026-12-15T12:00:00Z");
+globalThis.Date = class extends RealDate {
+  constructor(...a) { a.length ? super(...a) : super(FIXED); }
+  static now() { return FIXED; }
+};
+after(() => { globalThis.Date = RealDate; });
+
+const manifest = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
 
 await setupKino({ fixture: "catalog" });
 const C = await import("../src/catalog.js");
@@ -110,4 +123,45 @@ test("seasonsOf: ignora temporadas nulas y limita a 50", async () => {
     assert.equal(s.length, 50);
     assert.ok(!s.includes("undefined") && !s.includes("null"));
   } finally { globalThis.kino = real; }
+});
+
+test("checkOutput de Kino conserva los ítems de widget, browse y home (hosts de pósters declarados)", async () => {
+  const w = checkOutput("widget", await C.widget(), manifest);
+  assert.deepEqual(w.drops, []);
+  assert.equal(w.value.items.length, 6);
+  const b = checkOutput("browse", await C.browse("row:popular"), manifest);
+  assert.deepEqual(b.drops, []);
+  assert.ok(b.value.items.length >= 20);
+  const h = checkOutput("home", await C.home(), manifest);
+  assert.deepEqual(h.drops, []);
+});
+
+// Two chained requests share the 20 s budget: each step asks for at most 9 s (a single one keeps 15 s).
+const withTimeouts = async (fn) => {
+  const real = globalThis.kino;
+  const seen = [];
+  globalThis.kino = { ...real, storage: { get: () => null, set: () => {} }, fetch: (url, init) => { seen.push(init.timeoutMs); return real.fetch(url, init); } };
+  try { await fn(); } finally { globalThis.kino = real; }
+  return seen;
+};
+
+test("pasos encadenados de browse y episodes piden <= 9000 ms", async () => {
+  for (const fn of [() => C.browse("row:genre:Horror"), () => C.browse("row:fanfavorites"), () => C.episodes("title:tt0944947")]) {
+    const seen = await withTimeouts(fn);
+    assert.ok(seen.length >= 2 && seen.every((ms) => ms <= 9000), JSON.stringify(seen));
+  }
+});
+
+test("cached separa idioma y país en la clave", async () => {
+  const keys = [];
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, storage: { get: (k) => { keys.push(k); return null; }, set: () => {} } };
+  try { await C.browse("row:fanfavorites"); } finally { globalThis.kino = real; }
+  assert.ok(keys.some((k) => /^imdb\.list\.fanfavorites\|(es|en)\|[A-Z]{2}$/.test(k)), JSON.stringify(keys));
+});
+
+test("cached: si storage.set falla igual devuelve el dato", async () => {
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, storage: { get: () => null, set: (k) => { if (/^imdb\.(list|row)\./.test(k)) throw new Error("quota"); } } };
+  try { assert.ok((await C.browse("row:fanfavorites")).items.length); } finally { globalThis.kino = real; }
 });

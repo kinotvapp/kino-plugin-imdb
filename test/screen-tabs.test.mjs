@@ -1,13 +1,16 @@
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { setupKino } from "./helpers.mjs";
 import { checkScreenTree } from "../sdk/screen.mjs";
 
 // Replay matches by request, and BornToday/ComingSoon embed today's date: pin the clock to the recording instant.
 const NOW = Date.parse("2026-12-15T12:00:00Z");
+const realNow = Date.now;
 Date.now = () => NOW;
+after(() => { Date.now = realNow; });
 await setupKino({ fixture: "screen-tabs" });
-const { screen, screenEvent, tabKey, vmKey } = await import("../src/screen/index.js");
+const { screen, screenEvent } = await import("../src/screen/index.js");
+const { tabKey, vmKey } = await import("../src/screen/state.js");
 const { splitSuggest } = await import("../src/screen/search.js");
 
 const ok = (node) => {

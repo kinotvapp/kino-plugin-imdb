@@ -2,13 +2,15 @@
 import { gql } from "../net.js";
 import { titleItem, personItem, imageUrl, fmtRuntime, fmtVotes, fmtMoney, fmtDate, edges } from "../parse.js";
 import { seasonsOf, seasonEpisodes } from "../catalog.js";
-import { saveVm, vmKey } from "./index.js";
+import { saveVm, vmKey, appendUnique } from "./state.js";
+import { slim, fat } from "./home.js";
 import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, entryList, textBlock, empty } from "./ui.js";
 
 const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 const txt = (text, style, extra) => ({ type: "Text", text: String(text), ...(style ? { style } : {}), ...extra });
 const hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 8, children }] });
 const badge = (es, en) => ({ type: "Badge", text: es, textEn: en });
+const langOf = (ctx) => (ctx?.lang === "en" ? "en" : "es");
 const kv = (title, subtitle) => ({ title, subtitle: Array.isArray(subtitle) ? subtitle : String(subtitle) });
 
 const CORE = `query($id: ID!) { title(id: $id) {
@@ -25,7 +27,8 @@ const PEOPLE = `query($id: ID!) { title(id: $id) {
  moreLikeThisTitles(first:12){edges{node{id titleText{text} releaseYear{startYear: year} primaryImage{url} ratingsSummary{aggregateRating} titleType{id canHaveEpisodes}}}}
 }}`;
 
-const slimTitle = ({ id, title, kind, year, poster, rating }) => ({ id, title, kind, year, poster, rating });
+// Poster prefix dropped (see home.js slim/fat): ~100 B per item instead of ~215.
+const slimTitle = (it) => ({ ...slim(it), ...(it.rating != null ? { rating: it.rating } : {}) });
 
 async function loadTitle({ id }) {
   const [core, people] = await Promise.all([
@@ -98,7 +101,7 @@ function viewTitle(vm, ctx) {
       vm.directors?.length ? textBlock(vm.kind === "series" ? ["Creación", "Created by"] : ["Dirección", "Directed by"], vm.directors.join(", ")) : null,
       vm.cast?.length ? personRow(["Reparto", "Cast"], vm.cast.slice(0, 15)) : null,
       entryList(entries),
-      vm.similar?.length ? titleRow(["Más como esta", "More like this"], vm.similar) : null,
+      vm.similar?.length ? titleRow(["Más como esta", "More like this"], vm.similar.map(fat)) : null,
     ].filter(Boolean),
   };
 }
@@ -127,7 +130,7 @@ const awards = {
   },
   view: (vm) => titled("Premios", "Awards", vm, vm.rows.length ? [entryList(vm.rows.map((r) => ({
     title: `${r.win ? "★ " : ""}${r.name || r.event || ""}${r.cat ? ` · ${r.cat}` : ""}`,
-    subtitle: [r.event, r.year].filter(Boolean).join(" · ") + (r.win ? " · Ganó" : " · Nominada"),
+    subtitle: [0, 1].map((en) => [r.event, r.year].filter(Boolean).join(" · ") + (r.win ? [" · Ganó", " · Won"] : [" · Nominada", " · Nominated"])[en]),
   })))] : [empty(["Sin premios", "No awards"])]),
 };
 
@@ -144,12 +147,12 @@ const reviews = {
       critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut(r.quote?.value, 240) })),
     };
   },
-  view: (vm) => titled("Reseñas", "Reviews", vm, [
+  view: (vm, ctx) => titled("Reseñas", "Reviews", vm, [
     vm.meta != null ? txt(`Metascore ${vm.meta}${vm.metaCount ? ` · ${vm.metaCount}` : ""}`, "h3") : null,
     ...vm.critics.map((c) => ({ type: "Column", gap: 4, children: [txt(`${c.site || ""}${c.score != null ? ` · ${c.score}` : ""}`, "h4"), txt(c.quote)] })),
     txt(`Reseñas de usuarios (${vm.total})`, "h3", { textEn: `User reviews (${vm.total})` }),
     ...vm.users.map((u) => ({ type: "Column", gap: 4, children: [
-      txt(`${u.rating != null ? `★ ${u.rating} · ` : ""}${u.head}`, "h4"), txt(`${u.by || ""}${u.date ? ` · ${fmtDate(u.date, "es")}` : ""}`, "caption"), txt(u.body),
+      txt(`${u.rating != null ? `★ ${u.rating} · ` : ""}${u.head}`, "h4"), txt(`${u.by || ""}${u.date ? ` · ${fmtDate(u.date, langOf(ctx))}` : ""}`, "caption"), txt(u.body),
     ] })),
   ]),
 };
@@ -206,8 +209,8 @@ const news = {
     const { title: n } = await gql(head(`news(first:15, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}}}}}`), { id });
     return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, title: cut(a.articleTitle?.plainText, 140), src: a.source?.homepage?.label, date: a.date?.slice(0, 10) })).filter((a) => a.id && a.title) };
   },
-  view: (vm) => titled("Noticias", "News", vm, vm.items.length
-    ? [entryList(vm.items.map((a) => ({ title: a.title, subtitle: [a.src, a.date && fmtDate(a.date, "es")].filter(Boolean).join(" · "), onTap: navTap("article", { id: a.id }) })))]
+  view: (vm, ctx) => titled("Noticias", "News", vm, vm.items.length
+    ? [entryList(vm.items.map((a) => ({ title: a.title, subtitle: [a.src, a.date && fmtDate(a.date, langOf(ctx))].filter(Boolean).join(" · "), onTap: navTap("article", { id: a.id }) })))]
     : [empty(["Sin noticias", "No news"])]),
 };
 
@@ -238,10 +241,10 @@ async function loadEpisodes({ id, season }) {
 }
 const episodes = {
   load: loadEpisodes,
-  view: (vm) => ({
+  view: (vm, ctx) => ({
     type: "Column", gap: 12, children: [
       vm.seasons.length > 1 ? chipsBar(vm.seasons.map((s) => ({ id: s, label: [`T${s}`, `S${s}`] })), vm.season, "titleSeason") : null,
-      vm.eps.length ? entryList(vm.eps.map((e) => kv(`${e.n}. ${e.title || ""}`, [e.rating != null && `★ ${e.rating}`, e.air && fmtDate(e.air, "es"), e.min && `${e.min}m`, e.plot].filter(Boolean).join(" · "))))
+      vm.eps.length ? entryList(vm.eps.map((e) => kv(`${e.n}. ${e.title || ""}`, [e.rating != null && `★ ${e.rating}`, e.air && fmtDate(e.air, langOf(ctx)), e.min && `${e.min}m`, e.plot].filter(Boolean).join(" · "))))
         : empty(["Sin episodios", "No episodes"]),
     ].filter(Boolean),
   }),
@@ -264,11 +267,13 @@ const list = {
   async more(vm, { id }) {
     if (!vm.next) return vm;
     const p = await listPage(id, vm.next);
-    return { ...vm, items: [...vm.items, ...p.items].slice(0, 300), next: p.next };
+    const { items, capped } = appendUnique(vm.items, p.items);
+    const { next, ...rest } = vm;
+    return { ...rest, items, ...(p.next && !capped ? { next: p.next } : {}) };
   },
   // shortcut: list name/author live in the vm but are not drawn (a root ListView has no header slot).
   view: (vm) => (vm.items.length
-    ? titleGridView(vm.items, { onEndReached: tap("more", { route: "list", params: { id: vm.id } }), done: !vm.next })
+    ? titleGridView(vm.items.map(fat), { onEndReached: vm.next ? tap("more", { route: "list", params: { id: vm.id } }) : undefined, done: !vm.next })
     : empty(["Lista vacía", "Empty list"])),
 };
 

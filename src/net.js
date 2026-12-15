@@ -49,18 +49,19 @@ async function getJson(url, init) {
   return json;
 }
 
-export async function gql(query, variables = {}) {
-  const json = await getJson(GRAPHQL, { method: "POST", headers: headers(), body: { json: { query, variables } } });
+// opts.timeoutMs caps one request (default 15 s): callers chaining requests inside a 20 s budget pass less.
+export async function gql(query, variables = {}, { timeoutMs } = {}) {
+  const json = await getJson(GRAPHQL, { method: "POST", headers: headers(), body: { json: { query, variables } }, ...(timeoutMs ? { timeoutMs } : {}) });
   if (json && json.errors) kino.log("imdb graphql errors", JSON.stringify(json.errors).slice(0, 500));
   if (!json || !json.data) throw unavailable("no data");
   return json.data;
 }
 
-export async function op(name, variables = {}) {
+export async function op(name, variables = {}, opts) {
   if (!Object.prototype.hasOwnProperty.call(OPERATIONS, name)) {
     throw kino.error("not_found", `unknown operation ${name}`, { userMessage: "Esa consulta no existe." });
   }
-  return gql(OPERATIONS[name], variables);
+  return gql(OPERATIONS[name], variables, opts);
 }
 
 export async function suggest(q) {
@@ -71,10 +72,14 @@ export async function suggest(q) {
   }));
 }
 
+// The key carries the data language and country: both change what IMDb answers.
 export async function cached(key, ttlMs, fn) {
+  key = `${key}|${dataLang()}|${kino.config.get("country") || "US"}`;
   const hit = kino.storage.get(key);
   if (hit != null) { try { return JSON.parse(hit); } catch (_) { /* refetch */ } }
   const value = await fn();
-  if (value !== undefined) kino.storage.set(key, JSON.stringify(value), { ttlMs });
+  if (value !== undefined) {
+    try { kino.storage.set(key, JSON.stringify(value), { ttlMs }); } catch (e) { kino.log("imdb cache write failed", key, String(e && e.message)); }
+  }
   return value;
 }

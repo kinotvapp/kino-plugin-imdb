@@ -12,7 +12,8 @@ globalThis.Date = class extends RealDate {
 };
 
 await setupKino({ fixture: "screen-title" });
-const { screen, screenEvent, vmKey } = await import("../src/screen/index.js");
+const { screen, screenEvent } = await import("../src/screen/index.js");
+const { vmKey } = await import("../src/screen/state.js");
 const T = (await import("../src/screen/title.js")).routes;
 const C = await import("../src/catalog.js");
 
@@ -102,4 +103,15 @@ test("titleLists entries go to the list route; list pages and has a name and >=3
 test("news entries link to article", async () => {
   const { trees } = await all("titleNews", { id: "tt0133093" });
   assert.ok(routesTo(trees[0]).includes("article"));
+});
+
+test("textos con pareja es/en: premios y fechas de reseñas/noticias/episodios siguen el idioma", async () => {
+  const { trees } = await all("titleAwards", { id: "tt0133093" });
+  const s = JSON.stringify(trees[0]);
+  assert.match(s, /· Ganó/);
+  assert.match(s, /· Won/);
+  const news = await T.titleNews.load({ id: "tt0133093" });
+  const [es, en] = ["es", "en"].map((lang) => JSON.stringify(T.titleNews.view(news, { lang })));
+  assert.match(es, /\d{1,2} (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) \d{4}/);
+  assert.match(en, /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}/);
 });

@@ -2,7 +2,7 @@
 import { fetchRow } from "../catalog.js";
 import { op, cached } from "../net.js";
 import { edges, personItem } from "../parse.js";
-import { saveVm, tabKey } from "./index.js";
+import { saveVm, tabKey } from "./state.js";
 import { chipsBar, titleRow, personRow, button, navTap } from "./ui.js";
 import { slim, fat, slimPerson, fatPerson } from "./home.js";
 

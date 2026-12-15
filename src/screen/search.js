@@ -1,7 +1,7 @@
 // Buscar tab: suggest() (fast, by prefix) + MainSearchQuery (rich); results are titles and people only.
 import { op, suggest } from "../net.js";
 import { edges, titleItem, personItem, imageUrl } from "../parse.js";
-import { saveVm, tabKey } from "./index.js";
+import { saveVm, tabKey } from "./state.js";
 import { titleGridView, personRow, empty } from "./ui.js";
 import { slim, fat, slimPerson, fatPerson } from "./home.js";
 
