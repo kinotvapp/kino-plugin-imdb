@@ -62,24 +62,32 @@ const CREDITS_BY = `query($id:ID!,$g:ID!,$n:Int!){name(id:$id){creditsV2(first:$
   creditedRoles(first:1){edges{node{characters(first:1){edges{node{name}}}}}} }}}}}`;
 const PER_ROLE = 45; // 3 nodes per credit: 45 stays far from the 600-node cap, and the vm near 6 KB
 
-async function roleCredits(id, g) {
-  const d = await gql(CREDITS_BY, { id, g, n: PER_ROLE });
-  const c = d?.name?.creditsV2;
-  const now = new Date();
-  const today = now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
+// today = YYYYMMDD. Pure, so the sort and the "upcoming" flag are testable.
+export function creditItems(nodes, today) {
+  const y = Math.floor(today / 10000);
   const seen = new Set();
   const items = [];
-  for (const e of edges(c)) {
+  for (const e of nodes) {
     const it = titleItem(e.title);
     if (!it || seen.has(it.id)) continue;
     seen.add(it.id);
     const r = e.title.releaseDate;
-    const when = r?.year ? r.year * 10000 + (r.month || 12) * 100 + (r.day || 31) : it.year ? it.year * 10000 + 1231 : 0; // year-only dates count as the year's end
+    const yr = r?.year || it.year || 0;
+    // `when` only sorts (year-only dates count as the year's end); "upcoming" needs a real date, or a year after this one.
+    const when = r?.year ? r.year * 10000 + (r.month || 12) * 100 + (r.day || 31) : yr ? yr * 10000 + 1231 : 0;
+    const up = r?.year && r.month && r.day ? when > today : r?.year && r.month ? r.year * 100 + r.month > Math.floor(today / 100) : yr > y;
     const ch = edges(edges(e.creditedRoles)[0]?.characters)[0]?.name;
-    items.push({ w: when, ...slim(it), ...(ch ? { c: cut(ch, 40) } : {}), ...(when > today ? { up: 1 } : {}) });
+    items.push({ w: when, ...slim(it), ...(ch ? { c: cut(ch, 40) } : {}), ...(up ? { up: 1 } : {}) });
   }
   // Newest first, undated last (IMDb's own order is not strictly by date).
-  items.sort((a, b) => b.w - a.w).forEach((i) => delete i.w);
+  return items.sort((a, b) => b.w - a.w).map(({ w, ...i }) => i);
+}
+
+async function roleCredits(id, g) {
+  const d = await gql(CREDITS_BY, { id, g, n: PER_ROLE });
+  const c = d?.name?.creditsV2;
+  const now = new Date();
+  const items = creditItems(edges(c), now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate());
   return { total: c?.total || items.length, items };
 }
 

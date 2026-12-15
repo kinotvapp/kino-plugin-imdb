@@ -12,7 +12,7 @@ globalThis.Date = class extends RealDate {
 };
 
 await setupKino({ fixture: "screen-person" });
-const { routes, events } = await import("../src/screen/person.js");
+const { routes, events, creditItems } = await import("../src/screen/person.js");
 const { vmKey } = await import("../src/screen/state.js");
 
 const ID = "nm0000206";
@@ -139,4 +139,17 @@ test("personNews: cards with image, title, source and tap to the article", async
   assert.ok(cards.length >= 3);
   assert.ok(cards.every((c) => JSON.parse(c.onTap.arg).route === "article"));
   assert.match(JSON.stringify(tree), /"type":"Image"/);
+});
+
+test("creditItems: year-only credits are upcoming only after the current year; order by real date", () => {
+  const t = (id, releaseDate, y) => ({ title: { id, ignoreUseGetUserPreferredTitleTxt: { text: id }, releaseYear: { startYear: y }, releaseDate, titleType: { id: "movie" } } });
+  const nodes = [
+    t("tt1", null, 2026), t("tt2", null, 2027), t("tt3", { year: 2026, month: 12, day: 14 }, 2026), t("tt4", { year: 2026, month: 12, day: 16 }, 2026),
+    t("tt5", { year: 2025, month: 1, day: 1 }, 2025), t("tt6", null, 0), t("tt7", { year: 2026, month: 12 }, 2026),
+  ];
+  const items = creditItems(nodes, 20261215);
+  const by = Object.fromEntries(items.map((i) => [i.id, !!i.up]));
+  assert.deepEqual(by, { tt1: false, tt2: true, tt3: false, tt4: true, tt5: false, tt6: false, tt7: false });
+  assert.deepEqual(items.map((i) => i.id), ["tt2", "tt1", "tt7", "tt4", "tt3", "tt5", "tt6"]);
+  assert.ok(items.every((i) => !("w" in i)));
 });

@@ -1841,6 +1841,7 @@ var events6 = {
 // src/screen/person.js
 var person_exports = {};
 __export(person_exports, {
+  creditItems: () => creditItems,
   events: () => events7,
   routes: () => routes7,
   tabs: () => tabs7
@@ -1896,23 +1897,28 @@ var CREDITS_BY = `query($id:ID!,$g:ID!,$n:Int!){name(id:$id){creditsV2(first:$n,
   title{id ignoreUseGetUserPreferredTitleTxt:titleText{text} releaseYear{startYear: year} releaseDate{year month day} primaryImage{url} titleType{id canHaveEpisodes}}
   creditedRoles(first:1){edges{node{characters(first:1){edges{node{name}}}}}} }}}}}`;
 var PER_ROLE = 45;
-async function roleCredits(id, g) {
-  const d = await gql(CREDITS_BY, { id, g, n: PER_ROLE });
-  const c = d?.name?.creditsV2;
-  const now = /* @__PURE__ */ new Date();
-  const today = now.getUTCFullYear() * 1e4 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
+function creditItems(nodes, today) {
+  const y = Math.floor(today / 1e4);
   const seen = /* @__PURE__ */ new Set();
   const items2 = [];
-  for (const e of edges(c)) {
+  for (const e of nodes) {
     const it = titleItem(e.title);
     if (!it || seen.has(it.id)) continue;
     seen.add(it.id);
     const r = e.title.releaseDate;
-    const when = r?.year ? r.year * 1e4 + (r.month || 12) * 100 + (r.day || 31) : it.year ? it.year * 1e4 + 1231 : 0;
+    const yr = r?.year || it.year || 0;
+    const when = r?.year ? r.year * 1e4 + (r.month || 12) * 100 + (r.day || 31) : yr ? yr * 1e4 + 1231 : 0;
+    const up = r?.year && r.month && r.day ? when > today : r?.year && r.month ? r.year * 100 + r.month > Math.floor(today / 100) : yr > y;
     const ch = edges(edges(e.creditedRoles)[0]?.characters)[0]?.name;
-    items2.push({ w: when, ...slim(it), ...ch ? { c: cut(ch, 40) } : {}, ...when > today ? { up: 1 } : {} });
+    items2.push({ w: when, ...slim(it), ...ch ? { c: cut(ch, 40) } : {}, ...up ? { up: 1 } : {} });
   }
-  items2.sort((a, b) => b.w - a.w).forEach((i) => delete i.w);
+  return items2.sort((a, b) => b.w - a.w).map(({ w, ...i }) => i);
+}
+async function roleCredits(id, g) {
+  const d = await gql(CREDITS_BY, { id, g, n: PER_ROLE });
+  const c = d?.name?.creditsV2;
+  const now = /* @__PURE__ */ new Date();
+  const items2 = creditItems(edges(c), now.getUTCFullYear() * 1e4 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate());
   return { total: c?.total || items2.length, items: items2 };
 }
 async function loadFilmography({ id }) {
