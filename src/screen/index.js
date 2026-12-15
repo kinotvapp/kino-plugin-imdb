@@ -49,23 +49,24 @@ const failToast = (e) => (typeof e?.userMessage === "string" && e.userMessage
 const defaultTab = () => tabs[0];
 const tabById = (id) => tabs.find((x) => x.id === id) || defaultTab();
 
-async function loadTab(ev, id) {
+// `started`: a promise of the tab's model whose request is already in flight (see the "open" event).
+async function loadTab(ev, id, started) {
   const tb = tabById(id);
   if (!tb) return null;
   const state = ev.state || {};
-  const model = await tb.load(ctxOf(ev, rootRoute));
+  const model = await (started || tb.load(ctxOf(ev, rootRoute)));
   return { tab: tb.id, loaded: true, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
 }
 
 // Loads route `name` and answers with its vm in state plus a push (cached vm reused unless force).
-async function openRoute(ev, name, params, { push = true, force = false } = {}) {
+async function openRoute(ev, name, params, { push = true, force = false, started } = {}) {
   const r = routes[name];
   if (!r) return { toast: "Pantalla no disponible", toastEn: "Screen not available" };
   const state = ev.state || {};
   const key = vmKey(name, params);
   let patch;
   if (!force && state.vm && state.vm[key] != null) patch = put(state, key, state.vm[key], [keyOfRoute(ev.route, state)]);
-  else patch = put(state, key, await r.load(params || {}, ctxOf(ev, { name, params: params || {} })), [keyOfRoute(ev.route, state)]);
+  else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
   return { state: { ...patch, err: null }, ...(push ? { route: { push: name, params: params || {} } } : {}) };
 }
 
@@ -102,8 +103,15 @@ export async function screenEvent(ev) {
         if (name) {
           const params = args?.route ? args.params : (args?.params ?? ev.route.params ?? {});
           // Also load the root tab so popping back never lands on an empty root (a failure there is not fatal).
-          const tabAns = await loadTab(ev, state.tab).catch(() => null);
-          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route });
+          // Both requests start now and run in parallel; each is awaited (and its failure handled) below.
+          const tb = tabById(state.tab);
+          const tabP = tb ? (async () => tb.load(ctxOf(ev, rootRoute)))() : undefined;
+          const r = routes[name];
+          const routeP = r && !(state.vm?.[vmKey(name, params)] != null) ? (async () => r.load(params || {}, ctxOf(ev, { name, params: params || {} })))() : undefined;
+          tabP?.catch(() => {});
+          routeP?.catch(() => {});
+          const tabAns = await loadTab(ev, state.tab, tabP).catch(() => null);
+          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route, started: routeP });
           if (!ans.state) return tabAns ? { ...ans, state: { ...tabAns, err: null } } : ans; // unknown route: keep the root
           return tabAns ? { ...ans, state: { ...ans.state, tab: tabAns.tab, loaded: true } } : ans;
         }

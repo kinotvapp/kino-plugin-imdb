@@ -104,3 +104,14 @@ test("news entries link to article", async () => {
   const { trees } = await all("titleNews", { id: "tt0133093" });
   assert.ok(routesTo(trees[0]).includes("article"));
 });
+
+test("textos con pareja es/en: premios y fechas de reseñas/noticias/episodios siguen el idioma", async () => {
+  const { trees } = await all("titleAwards", { id: "tt0133093" });
+  const s = JSON.stringify(trees[0]);
+  assert.match(s, /· Ganó/);
+  assert.match(s, /· Won/);
+  const news = await T.titleNews.load({ id: "tt0133093" });
+  const [es, en] = ["es", "en"].map((lang) => JSON.stringify(T.titleNews.view(news, { lang })));
+  assert.match(es, /\d{1,2} (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic) \d{4}/);
+  assert.match(en, /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}/);
+});

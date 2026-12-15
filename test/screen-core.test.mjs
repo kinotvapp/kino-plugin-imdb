@@ -202,3 +202,29 @@ test("two entryLists, titleRows, personRows and grids have no duplicate keys", (
   assert.equal(new Set(keys).size, keys.length, "duplicate keys: " + keys.join());
   ok(tree);
 });
+
+test("open de una ruta (desde el Inicio de Kino) carga raíz y ruta en paralelo; si la raíz falla, la ruta se abre igual", async () => {
+  const log = [];
+  const gate = [];
+  const slow = (name, v) => () => new Promise((res) => { log.push("start " + name); gate.push(() => res(v)); });
+  register({
+    tabs: [{ id: "a", label: ["A", "A"], load: slow("tab", { n: 1 }), view: () => ui.empty(["v", "v"]) }],
+    routes: { y: { load: slow("route", { id: "y" }), view: () => ui.empty(["v", "v"]) } },
+  });
+  try {
+    const p = screenEvent({ name: "open", route: { args: { route: "y", params: {} } }, state: {} });
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(log, ["start tab", "start route"], "both requests in flight before either finishes");
+    gate.forEach((g) => g());
+    const ans = await p;
+    assert.ok(ans.state.vm[vmKey("y", {})] && ans.state.vm[tabKey("a")]);
+    assert.deepEqual(ans.route, { push: "y", params: {} });
+    // failing root: the route still opens
+    register({
+      tabs: [{ id: "a", label: ["A", "A"], load: async () => { throw new Error("root"); }, view: () => ui.empty(["v", "v"]) }],
+      routes: { y: { load: async () => ({ id: "y" }), view: () => ui.empty(["v", "v"]) } },
+    });
+    const ok2 = await screenEvent({ name: "open", route: { args: { route: "y", params: {} } }, state: {} });
+    assert.ok(ok2.state.vm[vmKey("y", {})]);
+  } finally { register(fake); }
+});
