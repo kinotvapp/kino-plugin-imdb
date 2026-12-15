@@ -29,7 +29,33 @@ test("sin rating: sin clave rating ni null", async () => {
   node.ratingsSummary = { aggregateRating: null, voteCount: 0 };
   const it = P.titleItem(node);
   assert.ok(!("rating" in it));
-  assert.ok(!JSON.stringify(it).includes("null"));
+  assert.ok(Object.values(it).every((v) => v !== null && v !== undefined));
+});
+
+test("sin póster ni año: claves ausentes", () => {
+  const it = P.titleItem({ id: "tt1", titleText: { text: "X" }, releaseYear: null, primaryImage: null });
+  assert.ok(!("poster" in it) && !("year" in it));
+  assert.ok(Object.values(it).every((v) => v !== null && v !== undefined));
+});
+
+test("sin título -> null; poster largo se descarta; géneros acotados", () => {
+  assert.equal(P.titleItem({ id: "tt1" }), null);
+  const long = "https://example.com/" + "a".repeat(2100);
+  assert.ok(!("poster" in P.titleItem({ id: "tt1", titleText: { text: "X" }, primaryImage: { url: long } })));
+  const genres = { genres: Array.from({ length: 8 }, (_, i) => ({ genre: { text: "g".repeat(40) + i } })) };
+  const g = P.titleItem({ id: "tt1", titleText: { text: "X" }, titleGenres: genres }).genres;
+  assert.equal(g.length, 5);
+  assert.ok(g.every((x) => x.length <= 30));
+});
+
+test("formatos límite", () => {
+  assert.equal(P.fmtVotes(999950), "1M");
+  assert.equal(P.fmtVotes(undefined), "");
+  assert.equal(P.fmtVotes(NaN), "");
+  assert.equal(P.fmtMoney({}), "");
+  assert.equal(P.fmtRuntime(3600), "1h");
+  assert.equal(P.fmtRuntime(0), "");
+  assert.equal(P.fmtRuntime(undefined), "");
 });
 
 test("titleItem del catálogo (TopMeter) y géneros (PopularTitles)", async () => {

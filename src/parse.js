@@ -13,20 +13,24 @@ const trim1 = (n) => String(Math.round(n * 10) / 10);
 
 export function fmtRuntime(seconds) {
   const m = Math.round(seconds / 60);
+  if (!(m > 0)) return "";
   const h = Math.floor(m / 60);
-  return h ? `${h}h ${m % 60}m` : `${m}m`;
+  if (!h) return `${m}m`;
+  return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
 }
 
 export function fmtVotes(n) {
-  if (n >= 1e6) return `${trim1(n / 1e6)}M`;
+  if (typeof n !== "number" || !Number.isFinite(n)) return "";
+  if (n >= 1e6 || (n >= 1e3 && trim1(n / 1e3) === "1000")) return `${trim1(n / 1e6)}M`;
   if (n >= 1e3) return `${trim1(n / 1e3)}K`;
   return String(n);
 }
 
 const SYMBOLS = { USD: "$", EUR: "€", GBP: "£" };
 export function fmtMoney({ amount, currency } = {}) {
-  const sym = SYMBOLS[currency] ?? `${currency || ""} `;
-  return `${sym}${fmtVotes(amount)}`;
+  const v = fmtVotes(amount);
+  if (!v) return "";
+  return `${SYMBOLS[currency] ?? `${currency || ""} `}${v}`;
 }
 
 const MONTHS = {
@@ -44,19 +48,19 @@ export function fmtDate(iso, lang) {
 
 export function titleItem(node) {
   const id = node && node.id;
-  if (!id) return null;
+  const title = (node?.ignoreUseGetUserPreferredTitleTxt || node?.titleText)?.text;
+  if (!id || !title) return null;
   const t = node.titleType || {};
   const rs = node.ratingsSummary || {};
-  const genres = (node.titleGenres?.genres || node.genres?.genres || []).map((g) => g?.genre?.text || g?.text).filter(Boolean);
-  const title = (node.ignoreUseGetUserPreferredTitleTxt || node.titleText)?.text;
-  const url = node.primaryImage?.url;
+  const genres = (node.titleGenres?.genres || node.genres?.genres || []).map((g) => g?.genre?.text || g?.text).filter(Boolean).map((g) => g.slice(0, 30)).slice(0, 5);
+  const poster = node.primaryImage?.url && imageUrl(node.primaryImage.url, 300);
   return clean({
     id,
     ref: `title:${id}`,
     title,
     kind: t.canHaveEpisodes || t.id === "tvSeries" || t.id === "tvMiniSeries" ? "series" : "movie",
     year: node.releaseYear?.startYear,
-    poster: url && imageUrl(url, 300),
+    poster: poster && poster.length <= 2048 ? poster : undefined,
     overview: node.plot?.plotText?.plainText,
     rating: rs.aggregateRating,
     genres: genres.length ? genres : undefined,
