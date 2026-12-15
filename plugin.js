@@ -600,42 +600,36 @@ function personRow(title, people, { key } = {}) {
 var SIZES = [16, 24, 32, 40, 48];
 var EDGE = "hero-edge";
 var edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
-var bar = (h, o) => ({ type: "Column", height: h, opacity: o, background: "surface", positioned: { left: 0, right: 0, bottom: 0 }, children: [] });
 var VIDEO = (ref) => ({ type: "video", key: "hero-video", source: { ref }, aspect: "16:9" });
 var info = ({ title, subtitle, text: body, chips, buttons }) => [
-  { type: "Text", text: str(title), style: "h1" },
-  ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : [],
+  { type: "Text", text: str(title), style: "h2", maxLines: 2 },
+  ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", color: "muted", maxLines: 2 }] : [],
   ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
-  ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
+  ...body ? [{ type: "Text", text: str(body), maxLines: 3 }] : [],
   ...buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []
 ];
 var playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tr\xE1iler", "Watch trailer"), onPressed: play });
 var stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
 function edgeHero({ image, play, stop, video, ...o }) {
-  if (video) {
-    return { type: "Column", key: EDGE, gap: 8, children: [
-      { type: "Row", key: "hero-bar", gap: 8, children: [stopBtn(stop)] },
-      VIDEO(video),
-      { type: "Column", gap: 8, padding: 16, children: info(o) }
-    ] };
-  }
-  return {
+  const media = video ? VIDEO(video) : {
     type: "Stack",
-    key: EDGE,
+    key: "hero-media",
     children: [
-      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(o.title) },
-      { ...bar(240, 0.4) },
-      { ...bar(120, 0.4) },
-      ...play ? [{ type: "Column", crossAxisAlignment: "center", mainAxisAlignment: "center", positioned: { left: 0, right: 0, top: 0, bottom: 0 }, children: [playBtn(play)] }] : [],
-      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: info(o) }
+      { type: "Image", url: image, aspect: "16:9", fit: "cover", alt: str(o.title) },
+      ...play ? [{ type: "Column", crossAxisAlignment: "center", mainAxisAlignment: "center", positioned: { left: 0, right: 0, top: 0, bottom: 0 }, children: [playBtn(play)] }] : []
     ]
   };
+  return { type: "Column", key: EDGE, gap: 0, children: [
+    { type: "Row", key: "hero-bar", gap: 8, children: video ? [stopBtn(stop)] : [] },
+    media,
+    { type: "Column", gap: 8, padding: 16, children: info(o) }
+  ] };
 }
 function hero(ctx, { image, title, subtitle, text: body, chips, buttons, play, stop, video } = {}) {
   const btns = (buttons || []).slice(0, 2);
   if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
   const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["\u25B6 Ver tr\xE1iler", "\u25B6 Watch trailer"], play, { primary: true }) : null;
-  const all = [...tog ? [tog] : [], ...btns].slice(0, 2);
+  const all = [...tog ? [tog] : [], ...btns].slice(0, isTv(ctx) ? 3 : 2);
   if (!isTv(ctx)) {
     const card2 = { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...all.length ? { buttons: all } : {} };
     return video ? { type: "Column", gap: 8, children: [card2, VIDEO(video)] } : card2;
@@ -682,7 +676,7 @@ function linkGrid(entries, { key } = {}) {
     type: "Row",
     wrap: true,
     gap: 8,
-    children: (entries || []).slice(0, 12).map((e, i) => ({
+    children: (entries || []).slice(0, 16).map((e, i) => ({
       type: "Button",
       variant: "secondary",
       key: `${key ?? "links"}-${i}`,
@@ -743,7 +737,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, 
     return {
       type: "Scaffold",
       immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [search ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ ...text(name, { style: "h2" }), flex: 1 }, searchBtn] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [search ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [searchBtn, { ...text(name, { style: "h2" }), flex: 1 }] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...nav.length >= 2 ? {
         bottomNavigationBar: navBar(nav, currentTab)
       } : {}
@@ -753,21 +747,12 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, 
   if (edgeOk(ctx) && first?.key === EDGE) {
     const inset = ctx.insets?.top || 0;
     const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" };
-    let hero2;
-    if (first.type === "Column") {
-      const [bar2, ...rest] = first.children;
-      hero2 = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar2, children: [...back ? [backBtn] : [], ...search ? [searchBtn] : [], ...bar2.children] }, ...rest] };
-    } else {
-      const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
-      hero2 = { ...first, children: [
-        first.children[0],
-        topBar,
-        ...first.children.slice(1),
-        ...back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : [],
-        // Kino's Close owns the top end: search goes at the top start, next to Back (alone on the root).
-        ...search ? [{ ...searchBtn, positioned: { top: inset, left: back ? 56 : 8 } }] : []
-      ] };
-    }
+    const [slot, ...rest] = first.children;
+    const band = { type: "Column", key: "hero-top", background: "surface", children: [
+      { type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 },
+      { ...slot, height: 48, crossAxisAlignment: "center", children: [...back ? [backBtn] : [], ...search ? [searchBtn] : [], ...slot.children] }
+    ] };
+    const hero2 = { ...first, children: [band, ...rest] };
     const nav = back ? [] : ts.slice(0, 5);
     return {
       type: "Scaffold",
@@ -817,7 +802,7 @@ async function heroTrailer() {
     const v = n.item?.latestTrailer;
     const it = titleItem(v?.primaryTitle);
     if (v?.id && it) {
-      return { vid: v.id, id: it.id, title: it.title, year: it.year, image: v.thumbnail?.url || it.poster, text: (v.description?.value || "").slice(0, 160) };
+      return { vid: v.id, id: it.id, title: it.title, year: it.year, image: v.thumbnail?.url || it.poster, text: (v.description?.value || "").slice(0, 600) };
     }
   }
   return null;
@@ -991,9 +976,10 @@ async function run(q) {
   const people = ents.filter((e) => e.__typename === "Name").map(personItem).filter(Boolean);
   return { q, titles: uniq([...titles, ...s3.titles]).slice(0, 40).map(slim), people: uniq([...people, ...s3.people]).slice(0, 20).map(slimPerson) };
 }
-var field = { type: "TextField", key: "q", labelText: "Buscar pel\xEDculas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit", autofocus: true };
-function view3(vm) {
-  const out = [vm.q ? { ...field, value: vm.q } : field];
+var field = { type: "TextField", key: "q", labelText: "Buscar pel\xEDculas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit" };
+function view3(vm, ctx) {
+  const f = ctx?.route?.name === "search" ? { ...field, autofocus: true } : field;
+  const out = [vm.q ? { ...f, value: vm.q } : f];
   if (vm.q && !vm.titles.length && !vm.people.length) out.push(empty(["Sin resultados", "No results"]));
   if (vm.people.length) out.push(personRow(["Personas", "People"], vm.people.map(fatPerson)));
   if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat), { padded: false }));
@@ -1342,7 +1328,7 @@ var quoteCard = (lines, key) => ({
   ])
 });
 var fmt = (d, lang2) => d ? fmtDate(String(d).slice(0, 10), lg(lang2)) : "";
-function awardGroups(items2, { lang: lang2, key = "aw" } = {}) {
+function awardGroups(items2, { key = "aw" } = {}) {
   const groups = [];
   for (const a of items2 || []) {
     let g = groups.find((x) => x.ev === a.ev);
@@ -1445,12 +1431,9 @@ function ratingBars(counts, { key = "bars" } = {}) {
     }))
   };
 }
+var moreNote = (shown, total) => total > shown ? { type: "Text", text: `${shown} de ${total}`, textEn: `${shown} of ${total}`, style: "caption", color: "muted" } : null;
 
 // src/screen/title.js
-var cut2 = (s3, n) => {
-  s3 = String(s3 || "");
-  return s3.length > n ? s3.slice(0, n - 1) + "\u2026" : s3;
-};
 var txt = (text2, style, extra) => ({ type: "Text", text: String(text2), ...style ? { style } : {}, ...extra });
 var hscroll2 = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 8, children }] });
 var badge = (es, en) => ({ type: "Badge", text: es, textEn: en });
@@ -1576,17 +1559,17 @@ var wrapRow = (children, span = { compact: 12, expanded: 4 }) => ({ type: "Row",
 var trivia = {
   async load({ id }) {
     const { title: n } = await gql(head(`trivia(first:40, after:""){total edges{node{isSpoiler text{plainText}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.trivia).filter((t2) => !t2.isSpoiler).map((t2) => cut2(t2.text?.plainText, 400)).slice(0, 18) };
+    return { name: nameOf(n), total: n.trivia?.total || 0, items: edges(n.trivia).filter((t2) => !t2.isSpoiler).map((t2) => cut(t2.text?.plainText, 400)).slice(0, 18) };
   },
-  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? vm.items.map((t2, i) => factCard(t2, "tt" + i)) : [empty(["Sin curiosidades", "No trivia"])])
+  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? [...vm.items.map((t2, i) => factCard(t2, "tt" + i)), moreNote(vm.items.length, vm.total)] : [empty(["Sin curiosidades", "No trivia"])])
 };
 var awards = {
   async load({ id }) {
     const { title: n } = await gql(head(`awardNominations(first:60){total edges{node{isWinner award{text event{text} category{text} year}}}}`), { id });
-    const items2 = edges(n.awardNominations).map((a) => ({ ev: cut2(a.award?.event?.text || a.award?.text, 60), y: a.award?.year || 0, cat: cut2(a.award?.category?.text, 100), win: !!a.isWinner })).sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
-    return { name: nameOf(n), items: items2 };
+    const items2 = edges(n.awardNominations).map((a) => ({ ev: cut(a.award?.event?.text || a.award?.text, 60), y: a.award?.year || 0, cat: cut(a.award?.category?.text, 100), win: !!a.isWinner })).sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
+    return { name: nameOf(n), total: n.awardNominations?.total || items2.length, items: items2 };
   },
-  view: (vm, ctx) => titled("Premios", "Awards", vm, vm.items.length ? [awardGroups(vm.items, { lang: langOf(ctx), key: "ta" })] : [empty(["Sin premios", "No awards"])])
+  view: (vm) => titled("Premios", "Awards", vm, vm.items.length ? [awardGroups(vm.items, { key: "ta" }), moreNote(vm.items.length, vm.total)] : [empty(["Sin premios", "No awards"])])
 };
 var REVIEWS = `ratingsSummary{aggregateRating voteCount} aggregateRatingsBreakdown{histogram{histogramValues{rating voteCount}}}
  reviews(first:8, sort:{by:HELPFULNESS_SCORE, order:DESC}, after:""){total edges{node{author{username{text}} authorRating summary{originalText} text{originalText{plainText}} submissionDate spoiler}}}`;
@@ -1607,11 +1590,11 @@ var reviews = {
       users: edges(n.reviews).filter((r) => !r.spoiler).slice(0, 6).map((r) => ({
         by: r.author?.username?.text,
         rating: r.authorRating,
-        head: cut2(r.summary?.originalText, 100),
-        body: cut2(r.text?.originalText?.plainText, 380),
+        head: cut(r.summary?.originalText, 100),
+        body: cut(r.text?.originalText?.plainText, 380),
         date: r.submissionDate
       })),
-      critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut2(r.quote?.value, 200) })).filter((c) => c.quote)
+      critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut(r.quote?.value, 200) })).filter((c) => c.quote)
     };
   },
   view: (vm, ctx) => titled("Rese\xF1as", "Reviews", vm, [
@@ -1626,8 +1609,9 @@ var reviews = {
       { type: "Row", gap: 8, children: [...c.score != null ? [{ type: "Badge", text: String(c.score), color: "secondary" }] : [], txt(c.site || "", "h5", { flex: 1 })] },
       txt(c.quote)
     ] })),
-    vm.users.length ? sectionTitle([`Rese\xF1as de usuarios (${vm.total})`, `User reviews (${vm.total})`]) : null,
-    ...vm.users.map((u, i) => reviewCard(u, langOf(ctx), "ur" + i))
+    vm.users.length ? sectionTitle(["Rese\xF1as de usuarios", "User reviews"]) : null,
+    ...vm.users.map((u, i) => reviewCard(u, langOf(ctx), "ur" + i)),
+    moreNote(vm.users.length, vm.total)
   ])
 };
 var PARENTS = `certificate{rating ratingReason}
@@ -1640,7 +1624,7 @@ var parents = {
     const items2 = {};
     for (const g of edges(pg.guideItems)) {
       if (g.isSpoiler || !g.text?.plainText) continue;
-      (items2[_a = g.category?.id] || (items2[_a] = [])).length < 3 && items2[g.category?.id].push(cut2(g.text.plainText, 220));
+      (items2[_a = g.category?.id] || (items2[_a] = [])).length < 3 && items2[g.category?.id].push(cut(g.text.plainText, 220));
     }
     return {
       name: nameOf(n),
@@ -1650,7 +1634,7 @@ var parents = {
     };
   },
   view: (vm) => titled("Gu\xEDa para padres", "Parents guide", vm, [
-    vm.cert ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ type: "Badge", text: vm.cert, color: "primary" }, ...vm.reason ? [txt(cut2(vm.reason, 200), void 0, { flex: 1 })] : []] } : null,
+    vm.cert ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ type: "Badge", text: vm.cert, color: "primary" }, ...vm.reason ? [txt(cut(vm.reason, 200), void 0, { flex: 1 })] : []] } : null,
     ...vm.cats.length ? vm.cats.map((c, i) => severityRow(c, "pg" + i)) : [empty(["Sin gu\xEDa para padres", "No parents guide"])]
   ])
 };
@@ -1666,7 +1650,7 @@ var specs = {
     const { title: n } = await gql(head(SPECS), { id });
     const ts = n.technicalSpecifications || {};
     const list2 = (k) => (ts[k]?.items || []).map((i) => i.displayableProperty?.value?.plainText).filter(Boolean).slice(0, 4).join(", ");
-    const row = ([es, en, v]) => v && { k: [es, en], v: cut2(v, 120) };
+    const row = ([es, en, v]) => v && { k: [es, en], v: cut(v, 120) };
     const box = [
       ["Presupuesto", "Budget", fmtMoney(n.budget?.budget || {})],
       ["Fin de semana de estreno (EE. UU.)", "Opening weekend (US)", fmtMoney(edges(n.openingWeekendGrosses)[0]?.gross?.total || {})],
@@ -1696,7 +1680,7 @@ var specs = {
 var news = {
   async load({ id }) {
     const { title: n } = await gql(head(`news(first:12, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}} image{url}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, t: cut2(a.articleTitle?.plainText, 140), s: a.source?.homepage?.label, d: a.date?.slice(0, 10), ...a.image?.url ? { img: shortImg(imageUrl(a.image.url, 480)) } : {} })).filter((a) => a.id && a.t) };
+    return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, t: cut(a.articleTitle?.plainText, 140), s: a.source?.homepage?.label, d: a.date?.slice(0, 10), ...a.image?.url ? { img: shortImg(imageUrl(a.image.url, 480)) } : {} })).filter((a) => a.id && a.t) };
   },
   view: (vm, ctx) => titled("Noticias", "News", vm, vm.items.length ? [wrapRow(vm.items.map((a, i) => newsCard(a, langOf(ctx), "tn" + i)))] : [empty(["Sin noticias", "No news"])])
 };
@@ -1708,7 +1692,7 @@ var lists = {
     ]);
     return {
       name: nameOf(n),
-      items: edges(d.topListsForItem).filter((l) => l.listType?.id === "TITLES" && l.name?.originalText).map((l) => ({ id: l.id, name: cut2(l.name.originalText, 100), by: l.author?.username?.text, total: l.items?.total, imgs: edges(l.items).map((e) => e.listItem?.primaryImage?.url).filter(Boolean).map((u) => shortImg(imageUrl(u, 300))).slice(0, 3) }))
+      items: edges(d.topListsForItem).filter((l) => l.listType?.id === "TITLES" && l.name?.originalText).map((l) => ({ id: l.id, name: cut(l.name.originalText, 100), by: l.author?.username?.text, total: l.items?.total, imgs: edges(l.items).map((e) => e.listItem?.primaryImage?.url).filter(Boolean).map((u) => shortImg(imageUrl(u, 300))).slice(0, 3) }))
     };
   },
   view: (vm) => titled("Listas", "Lists", vm, vm.items.length ? [wrapRow(vm.items.map((l, i) => ({
@@ -1727,14 +1711,14 @@ var lists = {
 var quotes = {
   async load({ id }) {
     const { title: n } = await gql(head(`quotes(first:16){total edges{node{isSpoiler lines{characters{character} text}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.quotes).filter((q) => !q.isSpoiler).slice(0, 8).map((q) => (q.lines || []).slice(0, 4).map((l) => ({ c: cut2(l.characters?.[0]?.character, 40), t: cut2(l.text, 280) })).filter((l) => l.t)).filter((q) => q.length) };
+    return { name: nameOf(n), total: n.quotes?.total || 0, items: edges(n.quotes).filter((q) => !q.isSpoiler).slice(0, 8).map((q) => (q.lines || []).slice(0, 4).map((l) => ({ c: cut(l.characters?.[0]?.character, 40), t: cut(l.text, 280) })).filter((l) => l.t)).filter((q) => q.length) };
   },
-  view: (vm) => titled("Frases", "Quotes", vm, vm.items.length ? vm.items.map((q, i) => quoteCard(q, "tq" + i)) : [empty(["Sin frases", "No quotes"])])
+  view: (vm) => titled("Frases", "Quotes", vm, vm.items.length ? [...vm.items.map((q, i) => quoteCard(q, "tq" + i)), moreNote(vm.items.length, vm.total)] : [empty(["Sin frases", "No quotes"])])
 };
 var goofs = {
   async load({ id }) {
     const { title: n } = await gql(head(`goofs(first:20){total edges{node{isSpoiler category{text} text{plainText}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.goofs).filter((g) => !g.isSpoiler && g.text?.plainText).slice(0, 12).map((g) => ({ cat: cut2(g.category?.text, 60), t: cut2(g.text.plainText, 320) })) };
+    return { name: nameOf(n), total: n.goofs?.total || 0, items: edges(n.goofs).filter((g) => !g.isSpoiler && g.text?.plainText).slice(0, 12).map((g) => ({ cat: cut(g.category?.text, 60), t: cut(g.text.plainText, 320) })) };
   },
   view: (vm) => titled("Errores", "Goofs", vm, vm.items.length ? vm.items.map((g, i) => ({
     type: "Card",
@@ -1742,12 +1726,12 @@ var goofs = {
     key: "tg" + i,
     gap: 8,
     children: [...g.cat ? [{ type: "Badge", text: g.cat }] : [], { type: "Text", text: g.t }]
-  })) : [empty(["Sin errores", "No goofs"])])
+  })).concat(moreNote(vm.items.length, vm.total) || []) : [empty(["Sin errores", "No goofs"])])
 };
 var soundtracks = {
   async load({ id }) {
     const { title: n } = await gql(head(`soundtrack(first:24){edges{node{text comments{plainText}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.soundtrack).filter((s3) => s3.text).slice(0, 20).map((s3) => ({ t: cut2(s3.text, 100), by: cut2((s3.comments || []).map((c) => c.plainText).filter(Boolean).join(" \xB7 "), 220) })) };
+    return { name: nameOf(n), items: edges(n.soundtrack).filter((s3) => s3.text).slice(0, 20).map((s3) => ({ t: cut(s3.text, 100), by: cut((s3.comments || []).map((c) => c.plainText).filter(Boolean).join(" \xB7 "), 220) })) };
   },
   view: (vm) => titled("Banda sonora", "Soundtrack", vm, vm.items.length ? vm.items.map((s3, i) => ({
     type: "Card",
@@ -1758,7 +1742,7 @@ var soundtracks = {
   })) : [empty(["Sin banda sonora", "No soundtrack"])])
 };
 var EP_MAX = 26;
-var slimEp = (e) => ({ n: e.number, title: cut2(e.title, 70), rating: e.rating, air: e.airDate, min: e.runtimeMinutes, plot: cut2(e.overview, 100), still: e.still && shortImg(e.still) });
+var slimEp = (e) => ({ n: e.number, title: cut(e.title, 70), rating: e.rating, air: e.airDate, min: e.runtimeMinutes, plot: cut(e.overview, 100), still: e.still && shortImg(e.still) });
 async function loadEpisodes({ id, season }) {
   const seasons = await seasonsOf(id);
   const cur = season && seasons.includes(String(season)) ? String(season) : seasons[0];
@@ -1861,8 +1845,6 @@ __export(person_exports, {
 });
 var tabs7 = [];
 var events7 = {};
-var str3 = (v) => v == null ? "" : String(v);
-var cut3 = (s3, n) => str3(s3).length > n ? str3(s3).slice(0, n - 1) + "\u2026" : str3(s3);
 var lang = (ctx) => ctx?.lang === "en" ? "en" : "es";
 var col = (children) => ({ type: "Column", gap: 16, children });
 async function load4(id) {
@@ -1924,10 +1906,11 @@ async function roleCredits(id, g) {
     if (!it || seen.has(it.id)) continue;
     seen.add(it.id);
     const r = e.title.releaseDate;
-    const when = r?.year ? r.year * 1e4 + (r.month || 12) * 100 + (r.day || 31) : 0;
+    const when = r?.year ? r.year * 1e4 + (r.month || 12) * 100 + (r.day || 31) : it.year ? it.year * 1e4 + 1231 : 0;
     const ch = edges(edges(e.creditedRoles)[0]?.characters)[0]?.name;
-    items2.push({ ...slim(it), ...ch ? { c: cut3(ch, 40) } : {}, ...when > today ? { up: 1 } : {} });
+    items2.push({ w: when, ...slim(it), ...ch ? { c: cut(ch, 40) } : {}, ...when > today ? { up: 1 } : {} });
   }
+  items2.sort((a, b) => b.w - a.w).forEach((i) => delete i.w);
   return { total: c?.total || items2.length, items: items2 };
 }
 async function loadFilmography({ id }) {
@@ -1967,20 +1950,20 @@ async function loadBio({ id }) {
     id,
     name: n.nameText?.text,
     image: n.primaryImage?.url ? shortImg(imageUrl(n.primaryImage.url, 300)) : void 0,
-    bio: cut3(n.bio?.text?.plainText, 4e3),
+    bio: cut(n.bio?.text?.plainText, 4e3),
     birthName: n.birthName?.text || "",
     height: n.height?.displayableProperty?.value?.plainText || "",
     akas: (n.nickNames || []).map((a) => a?.text).filter(Boolean).slice(0, 5),
     born: n.birthDate?.date ? { d: n.birthDate.date, p: n.birthLocation?.text || "" } : void 0,
     died: n.deathDate?.date ? { d: n.deathDate.date, p: n.deathLocation?.text || "" } : void 0,
-    spouses: (n.spouses || []).map((s3) => {
+    spouses: (n.spouses || []).filter((s3) => s3.spouse?.asMarkdown?.plainText).map((s3) => {
       const y = s3.timeRange?.displayableProperty?.value?.plainText;
       const nm = s3.spouse?.asMarkdown?.plainText;
       return y ? `${nm} (${y})` : nm;
     }).filter(Boolean).slice(0, 5),
     kids: edges(n.children).map((e) => e.relationName?.name?.nameText?.text).filter(Boolean).slice(0, 8),
-    marks: edges(n.trademarks).map((t2) => cut3(t2.text?.plainText, 200)).filter(Boolean),
-    quotes: edges(n.quotes).map((t2) => cut3(t2.text?.plainText, 450)).filter(Boolean)
+    marks: edges(n.trademarks).map((t2) => cut(t2.text?.plainText, 200)).filter(Boolean),
+    quotes: edges(n.quotes).map((t2) => cut(t2.text?.plainText, 450)).filter(Boolean)
   };
 }
 function viewBio(vm, ctx) {
@@ -1999,8 +1982,8 @@ function viewBio(vm, ctx) {
   if (!facts.length && !paras.length && !vm.marks.length && !vm.quotes.length) return empty(["Sin biograf\xEDa", "No biography"]);
   return col([
     { type: "Row", gap: 16, crossAxisAlignment: "center", children: [
-      { type: "CircleAvatar", radius: 40, ...vm.image ? { image: fullImg(vm.image) } : {}, text: str3(vm.name).slice(0, 2).toUpperCase(), labelText: str3(vm.name) },
-      { type: "Text", text: str3(vm.name), style: "h2", flex: 1 }
+      { type: "CircleAvatar", radius: 40, ...vm.image ? { image: fullImg(vm.image) } : {}, text: str2(vm.name).slice(0, 2).toUpperCase(), labelText: str2(vm.name) },
+      { type: "Text", text: str2(vm.name), style: "h2", flex: 1 }
     ] },
     ...facts.length ? [kvRows(facts, { key: "bio-facts" })] : [],
     ...paras.length ? [sectionTitle(["Biograf\xEDa", "Biography"]), ...paras.map((p) => ({ type: "Text", text: p }))] : [],
@@ -2014,26 +1997,26 @@ async function loadAwards({ id }) {
     const ent = n.awardedEntities || {};
     const t2 = (ent.awardTitles || ent.secondaryAwardTitles || [])[0]?.title;
     return {
-      ev: cut3(n.award?.eventEdition?.event?.text || n.award?.awardName, 60),
+      ev: cut(n.award?.eventEdition?.event?.text || n.award?.awardName, 60),
       y: n.award?.eventEdition?.year || 0,
-      cat: cut3(n.category?.text, 100),
+      cat: cut(n.category?.text, 100),
       win: !!n.isWinner,
       tid: t2?.id,
-      t: cut3(t2?.ignoreUseGetUserPreferredTitleTxt?.text, 80)
+      t: cut(t2?.ignoreUseGetUserPreferredTitleTxt?.text, 80)
     };
   }).sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
-  return { id, items: items2 };
+  return { id, total: d?.name?.awardNominations?.total || items2.length, items: items2 };
 }
-var viewAwards = (vm, ctx) => !vm.items.length ? empty(["Sin premios", "No awards"]) : awardGroups(vm.items, { lang: lang(ctx), key: "pa" });
+var viewAwards = (vm, ctx) => !vm.items.length ? empty(["Sin premios", "No awards"]) : col([awardGroups(vm.items, { key: "pa" }), moreNote(vm.items.length, vm.total)].filter(Boolean));
 async function loadTrivia({ id }) {
   const d = await op("NameTriviaQuery", { id, limit: 30, after: "" });
-  return { id, items: edges(d?.name?.trivia).map((n) => cut3(n.text?.plainText, 450)).filter(Boolean).slice(0, 20) };
+  return { id, total: d?.name?.trivia?.total || 0, items: edges(d?.name?.trivia).map((n) => cut(n.text?.plainText, 450)).filter(Boolean).slice(0, 20) };
 }
-var viewTrivia = (vm) => vm.items.length ? col(vm.items.map((t2, i) => factCard(t2, "pt" + i))) : empty(["Sin curiosidades", "No trivia"]);
+var viewTrivia = (vm) => vm.items.length ? col([...vm.items.map((t2, i) => factCard(t2, "pt" + i)), moreNote(vm.items.length, vm.total)].filter(Boolean)) : empty(["Sin curiosidades", "No trivia"]);
 var NEWS = `query($id:ID!){name(id:$id){news(first:12){edges{node{id articleTitle{plainText} date byline source{homepage{label}} image{url}}}}}}`;
 async function loadNews({ id }) {
   const d = await gql(NEWS, { id });
-  return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut3(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str3(n.date).slice(0, 10), ...n.image?.url ? { img: shortImg(imageUrl(n.image.url, 480)) } : {} })).filter((n) => n.id && n.t) };
+  return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str2(n.date).slice(0, 10), ...n.image?.url ? { img: shortImg(imageUrl(n.image.url, 480)) } : {} })).filter((n) => n.id && n.t) };
 }
 var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : { type: "Row", wrap: true, gap: 12, children: vm.items.map((n, i) => ({ ...newsCard(n, lang(ctx), "pn" + i), span: { compact: 12, expanded: 4 } })) };
 var routes7 = {

@@ -49,11 +49,11 @@ for (const [name, ctx] of layouts) {
           assert.equal(b[0].labelTextEn, "Search");
         }
         if (name === "phone immersive" && view === heroView) {
-          const [r, d] = [found(root)[0], found(deep)[0]];
-          assert.deepEqual(r.positioned, { top: 24, left: 8 }, "alone at the top start on the root");
-          assert.deepEqual(d.positioned, { top: 24, left: 56 }, "next to Back on pushed routes");
-          // Kino's Close owns the top end: nothing of ours sits there.
-          walk(root, (n) => assert.ok(!n.positioned || n.positioned.right == null || n.type !== "IconButton"));
+          const rowOf = (t) => { let row; walk(t, (n) => n.key === "hero-top" && (row = n.children[1])); return row; };
+          assert.deepEqual(rowOf(root).children.map((c) => c.icon), ["search"], "alone at the start on the root");
+          assert.deepEqual(rowOf(deep).children.map((c) => c.icon), ["arrow_back", "search"], "next to Back on pushed routes");
+          assert.equal(rowOf(root).height, 48);
+          walk(root, (n) => assert.ok(n.type !== "IconButton" || !n.positioned));
         }
         if (name === "phone") assert.deepEqual(root.appBar.actions, [found(root)[0]]);
         if (name === "phone immersive" && view === heroView) {

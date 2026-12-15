@@ -28,7 +28,7 @@ async function heroTrailer() {
     const v = n.item?.latestTrailer;
     const it = titleItem(v?.primaryTitle);
     if (v?.id && it) {
-      return { vid: v.id, id: it.id, title: it.title, year: it.year, image: v.thumbnail?.url || it.poster, text: (v.description?.value || "").slice(0, 160) };
+      return { vid: v.id, id: it.id, title: it.title, year: it.year, image: v.thumbnail?.url || it.poster, text: (v.description?.value || "").slice(0, 600) };
     }
   }
   return null;

@@ -90,35 +90,30 @@ export function personRow(title, people, { key } = {}) {
 const SIZES = [16, 24, 32, 40, 48]; // height scale, to clear insets.bottom
 const EDGE = "hero-edge";
 const edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
-const bar = (h, o) => ({ type: "Column", height: h, opacity: o, background: "surface", positioned: { left: 0, right: 0, bottom: 0 }, children: [] });
-
 const VIDEO = (ref) => ({ type: "video", key: "hero-video", source: { ref }, aspect: "16:9" });
 const info = ({ title, subtitle, text: body, chips, buttons }) => [
-  { type: "Text", text: str(title), style: "h1" },
-  ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : []),
+  { type: "Text", text: str(title), style: "h2", maxLines: 2 },
+  ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", color: "muted", maxLines: 2 }] : []),
   ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
-  ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
+  ...(body ? [{ type: "Text", text: str(body), maxLines: 3 }] : []),
   ...(buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []),
 ];
 const playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tráiler", "Watch trailer"), onPressed: play });
 const stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
 
-// Full-bleed phone hero (heroCard has no edge-to-edge option): picture + stepped dark scrims (no gradient node) + content at the bottom.
-// Playing: a Column (key EDGE) with a bar for Back/close, the inline video and the info below it; scaffold() adds the top spacer and Back.
+// Full-bleed phone hero (heroCard has no edge-to-edge option), no overlays: [top band slot] + 16:9 picture (or the inline
+// video in the same slot) + the info below it with 16 dp sides. scaffold() fills the band slot (solid, insets.top + one
+// 48 dp row of start-side controls); `hero-bar` holds the close-video control while playing.
 function edgeHero({ image, play, stop, video, ...o }) {
-  if (video) {
-    return { type: "Column", key: EDGE, gap: 8, children: [
-      { type: "Row", key: "hero-bar", gap: 8, children: [stopBtn(stop)] }, VIDEO(video), { type: "Column", gap: 8, padding: 16, children: info(o) },
-    ] };
-  }
-  return {
-    type: "Stack", key: EDGE, children: [
-      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(o.title) },
-      { ...bar(240, 0.4) }, { ...bar(120, 0.4) },
+  const media = video ? VIDEO(video) : {
+    type: "Stack", key: "hero-media", children: [
+      { type: "Image", url: image, aspect: "16:9", fit: "cover", alt: str(o.title) },
       ...(play ? [{ type: "Column", crossAxisAlignment: "center", mainAxisAlignment: "center", positioned: { left: 0, right: 0, top: 0, bottom: 0 }, children: [playBtn(play)] }] : []),
-      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: info(o) },
     ],
   };
+  return { type: "Column", key: EDGE, gap: 0, children: [
+    { type: "Row", key: "hero-bar", gap: 8, children: video ? [stopBtn(stop)] : [] }, media, { type: "Column", gap: 8, padding: 16, children: info(o) },
+  ] };
 }
 
 // play: action that starts the inline trailer; video: the trailer's ref while playing (swaps the picture); stop: action to go back.
@@ -234,16 +229,13 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId, s
     // Phone edge to edge: the hero has no side padding, the rest keeps 16. Back floats top-start over the picture, below the status bar.
     const inset = ctx.insets?.top || 0;
     const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" };
-    let hero;
-    if (first.type === "Column") { // playing: spacer under the status bar, Back before the close-video control
-      const [bar, ...rest] = first.children;
-      hero = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar, children: [...(back ? [backBtn] : []), ...(search ? [searchBtn] : []), ...bar.children] }, ...rest] };
-    } else {
-      const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
-      hero = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...(back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : []),
-        // Kino's Close owns the top end: search goes at the top start, next to Back (alone on the root).
-        ...(search ? [{ ...searchBtn, positioned: { top: inset, left: back ? 56 : 8 } }] : [])] };
-    }
+    // Solid band under the status bar with the start-side controls only: Kino's Close floats over its end.
+    const [slot, ...rest] = first.children;
+    const band = { type: "Column", key: "hero-top", background: "surface", children: [
+      { type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 },
+      { ...slot, height: 48, crossAxisAlignment: "center", children: [...(back ? [backBtn] : []), ...(search ? [searchBtn] : []), ...slot.children] },
+    ] };
+    const hero = { ...first, children: [band, ...rest] };
     const nav = back ? [] : ts.slice(0, 5);
     return {
       type: "Scaffold", immersive: true,
