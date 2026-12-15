@@ -86,6 +86,17 @@ function imageUrl(url, width) {
   if (typeof url !== "string" || !/^https?:\/\/m\.media-amazon\.com\/images\/M\//.test(url)) return url;
   return url.replace(/\._V1_.*?(\.\w+)$/, `._V1_QL75_UX${width}_$1`);
 }
+var MONTHS = {
+  es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+};
+function fmtDate(iso2, lang) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso2 || "");
+  if (!m) return String(iso2 || "");
+  const es = lang !== "en";
+  const mon = MONTHS[es ? "es" : "en"][Number(m[2]) - 1];
+  return es ? `${Number(m[3])} ${mon} ${m[1]}` : `${mon} ${Number(m[3])}, ${m[1]}`;
+}
 function titleItem(node) {
   const id = node && node.id;
   const title = (node?.ignoreUseGetUserPreferredTitleTxt || node?.titleText)?.text;
@@ -117,14 +128,14 @@ var TTL = 30 * 60 * 1e3;
 var PAGE = 50;
 var withOpen = (it) => ({ ...it, open: { screen: { args: { route: "title", params: { id: it.id } } } } });
 var items = (nodes) => nodes.map(titleItem).filter(Boolean);
-var hash = (s) => {
+var hash = (s3) => {
   let h = 5381;
-  for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
-  return h.toString(36) + s.length;
+  for (let i = 0; i < s3.length; i++) h = (h * 33 ^ s3.charCodeAt(i)) >>> 0;
+  return h.toString(36) + s3.length;
 };
 var dayIso = (plus = 0) => new Date(Date.now() + plus * 864e5).toISOString().slice(0, 10);
-var paged = (key, load) => async (cursor) => {
-  const all = await cached(`imdb.list.${key}`, TTL, load);
+var paged = (key, load2) => async (cursor) => {
+  const all = await cached(`imdb.list.${key}`, TTL, load2);
   const from = Number(cursor) || 0;
   const next = from + PAGE < all.length ? String(from + PAGE) : void 0;
   return { items: all.slice(from, from + PAGE), next };
@@ -318,12 +329,12 @@ async function episodes(ref) {
   if (!list.length) throw notFound();
   return {
     series: { ids: { imdb: tt } },
-    seasons: seasons.map((s) => ({
-      id: `${tt}-s${s}`,
-      ref: `title:${tt}:s${s}`,
-      title: t(`Temporada ${s}`, `Season ${s}`),
-      ...Number(s) >= 1 ? { number: Number(s) } : {},
-      ...s === current ? { current: true } : {}
+    seasons: seasons.map((s3) => ({
+      id: `${tt}-s${s3}`,
+      ref: `title:${tt}:s${s3}`,
+      title: t(`Temporada ${s3}`, `Season ${s3}`),
+      ...Number(s3) >= 1 ? { number: Number(s3) } : {},
+      ...s3 === current ? { current: true } : {}
     })),
     episodes: list
   };
@@ -405,7 +416,7 @@ async function resolve(ref) {
   const exp = expiresIn(picked.url);
   if (exp > 0) out.expiresInSeconds = exp;
   if (video.runtime?.value > 0) out.durationMs = video.runtime.value * 1e3;
-  const subtitles = (video.timedTextTracks || []).map((t2) => ({ lang: t2.language, url: t2.url, format: /\.vtt(\?|$)/i.test(t2.url) ? "vtt" : /\.srt(\?|$)/i.test(t2.url) ? "srt" : void 0 })).filter((s) => s.lang && s.url && s.format);
+  const subtitles = (video.timedTextTracks || []).map((t2) => ({ lang: t2.language, url: t2.url, format: /\.vtt(\?|$)/i.test(t2.url) ? "vtt" : /\.srt(\?|$)/i.test(t2.url) ? "srt" : void 0 })).filter((s3) => s3.lang && s3.url && s3.format);
   if (subtitles.length) out.subtitles = subtitles;
   return out;
 }
@@ -450,55 +461,9 @@ __export(news_exports, {
   routes: () => routes4,
   tabs: () => tabs4
 });
-var tabs4 = [];
-var routes4 = {};
-var events4 = {};
-
-// src/screen/cinemas.js
-var cinemas_exports = {};
-__export(cinemas_exports, {
-  events: () => events5,
-  routes: () => routes5,
-  tabs: () => tabs5
-});
-var tabs5 = [];
-var routes5 = {};
-var events5 = {};
-
-// src/screen/title.js
-var title_exports = {};
-__export(title_exports, {
-  events: () => events6,
-  routes: () => routes6,
-  tabs: () => tabs6
-});
-var tabs6 = [];
-var routes6 = {};
-var events6 = {};
-
-// src/screen/person.js
-var person_exports = {};
-__export(person_exports, {
-  events: () => events7,
-  routes: () => routes7,
-  tabs: () => tabs7
-});
-var tabs7 = [];
-var routes7 = {};
-var events7 = {};
-
-// src/screen/media.js
-var media_exports = {};
-__export(media_exports, {
-  events: () => events8,
-  routes: () => routes8,
-  tabs: () => tabs8
-});
-var tabs8 = [];
-var routes8 = {};
-var events8 = {};
 
 // src/screen/ui.js
+var MAX_LIST = 500;
 var str = (v) => v == null ? "" : String(v);
 var loc = (field, v) => {
   if (Array.isArray(v)) return { [field]: str(v[0]), [field + "En"]: str(v[1] ?? v[0]) };
@@ -507,9 +472,37 @@ var loc = (field, v) => {
 var lbl = (es, en) => ({ labelText: es, labelTextEn: en });
 var isTv = (ctx) => ctx?.device === "tv";
 var text = (label, extra) => ({ type: "Text", ...loc("text", label), ...extra });
+var tap = (event, arg) => arg === void 0 ? { event } : { event, arg: JSON.stringify(arg) };
+var navTap = (route, params) => tap("nav", { route, params: params || {} });
 function button(label, onPressed, { primary = false } = {}) {
   return primary ? { type: "ElevatedButton", ...loc("labelText", label), onPressed } : { type: "Button", variant: "secondary", ...loc("labelText", label), onPressed };
 }
+function chipsBar(options, value, event) {
+  return {
+    type: "Chips",
+    key: "chips-" + event,
+    value,
+    onChanged: event,
+    options: (options || []).map((o) => ({ value: str(o.id), ...loc("label", o.label) }))
+  };
+}
+function entryList(entries) {
+  return {
+    type: "Column",
+    children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
+      type: "ListTile",
+      key: "e" + i,
+      ...loc("title", e.title),
+      ...e.subtitle ? loc("subtitle", e.subtitle) : {},
+      onTap: e.onTap
+    }))
+  };
+}
+var textBlock = (title, body) => ({
+  type: "Column",
+  gap: 8,
+  children: [...title ? [text(title, { style: "h4" })] : [], { type: "Text", text: str(body) }]
+});
 var skeleton = () => ({
   type: "Column",
   gap: 12,
@@ -564,6 +557,276 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
     body: scroll(body, 16)
   };
 }
+
+// src/screen/news.js
+var PAGE2 = 20;
+var MAX_ITEMS = 100;
+var MAX_TEXT = 12e3;
+var CATS = [["TOP", "Destacadas", "Top"], ["MOVIE", "Cine", "Movies"], ["TV", "TV", "TV"], ["CELEBRITY", "Celebridades", "Celebrities"], ["INDIE", "Indie", "Indie"]].map(([id, es, en]) => ({ id, label: [es, en] }));
+var s = (v) => v == null ? "" : String(v);
+var https = (u) => /^https:\/\//.test(s(u)) ? s(u) : "";
+function newsItem(n) {
+  const title = n?.articleTitle?.plainText;
+  if (!n?.id || !title) return null;
+  return {
+    id: n.id,
+    title: title.slice(0, 200),
+    source: s(n.source?.homepage?.label).slice(0, 60),
+    date: s(n.date).slice(0, 10)
+  };
+}
+async function fetchPage(cat, after) {
+  const d = await op("NewsByCategoryQuery", { category: cat, first: PAGE2, after: after || null });
+  const conn = d?.news;
+  const items2 = (conn?.edges || []).map((e) => newsItem(e?.node)).filter(Boolean);
+  const pi = conn?.pageInfo || {};
+  return { items: items2, after: pi.hasNextPage ? s(pi.endCursor) : "" };
+}
+var load = async (cat) => {
+  const p = await fetchPage(cat);
+  return { cat, items: p.items, after: p.after, done: !p.after };
+};
+function view(vm, ctx) {
+  const lang = ctx?.lang;
+  const entries = vm.items.map((it) => ({
+    title: it.title,
+    subtitle: [it.source, fmtDate(it.date, lang)].filter(Boolean).join(" \xB7 "),
+    onTap: navTap("article", { id: it.id })
+  }));
+  return {
+    type: "Column",
+    gap: 12,
+    children: [
+      chipsBar(CATS, vm.cat, "newsCategory"),
+      entries.length ? entryList(entries) : empty(["Sin noticias", "No news"]),
+      ...vm.done ? [] : [button(["Ver m\xE1s", "More"], tap("more", { tab: "news" }))]
+    ]
+  };
+}
+var tabs4 = [{
+  id: "news",
+  label: ["Noticias", "News"],
+  order: 3,
+  icon: "list",
+  load: () => load("TOP"),
+  view,
+  more: async (vm) => {
+    if (vm.done) return vm;
+    const p = await fetchPage(vm.cat, vm.after);
+    const items2 = vm.items.concat(p.items).slice(0, MAX_ITEMS);
+    return { ...vm, items: items2, after: p.after, done: !p.after || items2.length >= MAX_ITEMS };
+  }
+}];
+function blocks(text2) {
+  const out = [];
+  let cur = "";
+  for (const para of s(text2).slice(0, MAX_TEXT).split(/\n+/)) {
+    for (let p = para; p; p = p.slice(2e3)) {
+      const piece = p.slice(0, 2e3);
+      if (cur && cur.length + piece.length + 2 > 2e3) {
+        out.push(cur);
+        cur = "";
+      }
+      cur = cur ? cur + "\n\n" + piece : piece;
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+var routes4 = {
+  article: {
+    load: async (params) => {
+      const d = await op("NewsArticleQuery", { niconst: s(params.id) });
+      const n = d?.newsArticle;
+      const item = newsItem(n);
+      if (!item) throw kino.error("not_found", "article " + params.id, { userMessage: "No se encontr\xF3 la noticia." });
+      const img = n.image?.url && imageUrl(n.image.url, 720);
+      return {
+        ...item,
+        image: https(img),
+        blocks: blocks(n.text?.plainText),
+        href: https(n.externalUrl) || https(n.source?.homepage?.url)
+      };
+    },
+    view: (vm, ctx) => ({
+      type: "Column",
+      gap: 12,
+      children: [
+        ...vm.image ? [{ type: "Image", url: vm.image, fit: "cover", h: 200 }] : [],
+        { type: "Text", text: vm.title, style: "h2" },
+        { type: "Text", text: [vm.source, fmtDate(vm.date, ctx?.lang)].filter(Boolean).join(" \xB7 "), style: "caption" },
+        ...vm.blocks.map((b) => ({ type: "Text", text: b })),
+        ...vm.href ? [button(["Ver noticia", "Read the story"], { go: { url: { href: vm.href, title: vm.title.slice(0, 60) } } }, { primary: true })] : []
+      ]
+    })
+  }
+};
+var events4 = {
+  newsCategory: async (ev) => {
+    const cat = CATS.some((c) => c.id === (ev.arg ?? ev.value)) ? ev.arg ?? ev.value : "TOP";
+    return { state: saveVm(ev.state, tabKey("news"), await load(cat)) };
+  }
+};
+
+// src/screen/cinemas.js
+var cinemas_exports = {};
+__export(cinemas_exports, {
+  events: () => events5,
+  routes: () => routes5,
+  tabs: () => tabs5
+});
+var RADIUS = 2e4;
+var DAY = 864e5;
+var s2 = (v) => v == null ? "" : String(v);
+var place = () => {
+  const postalCode = s2(kino.config.get("postalCode")).trim();
+  return { postalCode, country: s2(kino.config.get("country")) || "US" };
+};
+var location = (p) => ({ postalCode: { postalCode: p.postalCode, country: p.country }, radiusInMeters: RADIUS });
+var iso = (ms) => new Date(ms).toISOString().slice(0, 10) + "T00:00:00Z";
+var range = (days) => {
+  const t2 = Date.now();
+  return { startTime: iso(t2), endTime: iso(t2 + days * DAY) };
+};
+var km = (m) => m ? (m / 1e3).toFixed(1) + " km" : "";
+async function loadTheaters() {
+  const p = place();
+  if (!p.postalCode) return { need: true, theaters: [] };
+  const loc2 = location(p);
+  const theaters = await cached(`imdb.cin.${p.country}.${p.postalCode}`, 36e5, async () => {
+    const d = await op("NearbyTheatersQuery", { filter: { location: loc2 }, location: loc2, limit: 20 });
+    return edges(d?.nearbyCinemas).filter((c) => c.id).map((c) => ({
+      id: c.id,
+      name: s2(c.name?.text).slice(0, 100),
+      addr: s2(c.location?.text).slice(0, 120),
+      dist: km(c.distanceToCinema?.distanceInMeters)
+    }));
+  });
+  return { need: false, theaters };
+}
+function shows(byType) {
+  return (byType || []).map((g) => {
+    const times = (g?.showtimes || []).map((t2) => s2(t2?.screeningStart?.text || t2?.screeningStart?.dateTime?.slice(11, 16))).filter(Boolean);
+    if (!times.length) return "";
+    const label = s2(g.screeningType?.text);
+    return (label ? label + ": " : "") + times.join(", ");
+  }).filter(Boolean).join(" \xB7 ").slice(0, 500);
+}
+var view2 = (vm) => {
+  if (vm.need) {
+    return {
+      type: "Column",
+      gap: 12,
+      children: [
+        textBlock(["Cines cercanos", "Nearby cinemas"], ["Escribe tu c\xF3digo postal para ver las salas cercanas y sus horarios.", "Enter your postal code to see nearby cinemas and showtimes."]),
+        { type: "settings", keys: ["postalCode", "country"], onSaved: "cinemasSaved" }
+      ]
+    };
+  }
+  if (!vm.theaters.length) return empty(["No hay salas cerca de ese c\xF3digo postal", "No cinemas near that postal code"]);
+  return entryList(vm.theaters.map((c) => ({
+    title: c.name,
+    subtitle: [c.addr, c.dist].filter(Boolean).join(" \xB7 "),
+    onTap: navTap("theater", { id: c.id })
+  })));
+};
+var tabs5 = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 4, icon: "tv", load: loadTheaters, view: view2 }];
+var routes5 = {
+  theater: {
+    load: async (params) => {
+      const p = place();
+      const d = await op("ShowtimesByTheaterQuery", {
+        cinemaId: s2(params.id),
+        ...range(1),
+        location: location(p),
+        first: 20,
+        fetchCinema: true,
+        isLoggedIn: false
+      });
+      const c = d?.cinema || {};
+      const movies = edges(d?.advancedTitleSearch).map((n) => {
+        const t2 = n.title || {};
+        const title = (t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text;
+        const times = shows(edges(t2.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []));
+        return t2.id && title && times ? { id: t2.id, title: title.slice(0, 120), year: t2.releaseYear?.year, times } : null;
+      }).filter(Boolean);
+      return { name: s2(c.name?.text), addr: s2(c.location?.text), phone: s2(c.contactDetails?.phoneNumber), movies };
+    },
+    view: (vm) => ({
+      type: "Column",
+      gap: 12,
+      children: [
+        { type: "Text", text: vm.name || "Cine", style: "h2" },
+        ...vm.addr || vm.phone ? [{ type: "Text", text: [vm.addr, vm.phone].filter(Boolean).join(" \xB7 "), style: "caption" }] : [],
+        vm.movies.length ? entryList(vm.movies.map((m) => ({ title: m.title + (m.year ? ` (${m.year})` : ""), subtitle: m.times, onTap: navTap("title", { id: m.id }) }))) : empty(["Sin funciones hoy", "No showtimes today"])
+      ]
+    })
+  },
+  showtimes: {
+    load: async (params) => {
+      const p = place();
+      if (!p.postalCode) return { need: true, title: "", cinemas: [] };
+      const d = await op("ShowtimesByTitleQuery", {
+        titleId: s2(params.titleId),
+        ...range(7),
+        location: location(p),
+        first: 20,
+        fetchTitle: true,
+        isLoggedIn: false
+      });
+      const t2 = d?.title || {};
+      const cinemas = edges(t2.cinemaShowtimesByScreeningType).map((n) => {
+        const times = shows(n.showtimesByScreeningType);
+        return n.cinema?.id && times ? { id: n.cinema.id, name: s2(n.cinema.name?.text).slice(0, 100), dist: km(n.cinema.distanceToCinema?.distanceInMeters), times } : null;
+      }).filter(Boolean);
+      return { need: !p.postalCode, title: s2((t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text), cinemas };
+    },
+    view: (vm) => vm.need ? view2({ need: true }) : {
+      type: "Column",
+      gap: 12,
+      children: [
+        ...vm.title ? [{ type: "Text", text: vm.title, style: "h2" }] : [],
+        vm.cinemas.length ? entryList(vm.cinemas.map((c) => ({ title: c.name + (c.dist ? ` \xB7 ${c.dist}` : ""), subtitle: c.times, onTap: navTap("theater", { id: c.id }) }))) : empty(["Sin funciones cerca", "No showtimes nearby"])
+      ]
+    }
+  }
+};
+var events5 = {
+  cinemasSaved: async (ev) => ({ state: saveVm(ev.state, tabKey("cinemas"), await loadTheaters()) })
+};
+
+// src/screen/title.js
+var title_exports = {};
+__export(title_exports, {
+  events: () => events6,
+  routes: () => routes6,
+  tabs: () => tabs6
+});
+var tabs6 = [];
+var routes6 = {};
+var events6 = {};
+
+// src/screen/person.js
+var person_exports = {};
+__export(person_exports, {
+  events: () => events7,
+  routes: () => routes7,
+  tabs: () => tabs7
+});
+var tabs7 = [];
+var routes7 = {};
+var events7 = {};
+
+// src/screen/media.js
+var media_exports = {};
+__export(media_exports, {
+  events: () => events8,
+  routes: () => routes8,
+  tabs: () => tabs8
+});
+var tabs8 = [];
+var routes8 = {};
+var events8 = {};
 
 // src/screen/index.js
 var MODS = [home_exports, rankings_exports, search_exports, news_exports, cinemas_exports, title_exports, person_exports, media_exports];
