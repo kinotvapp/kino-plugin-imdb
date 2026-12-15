@@ -65,7 +65,10 @@ async function openRoute(ev, name, params, { push = true, force = false, started
   const state = ev.state || {};
   const key = vmKey(name, params);
   let patch;
-  if (!force && state.vm && state.vm[key] != null) patch = put(state, key, state.vm[key], [keyOfRoute(ev.route, state)]);
+  if (!force && state.vm && state.vm[key] != null) {
+    const cached = state.vm[key]; // reopening a route never resumes an inline trailer (false, not deleted: patches may deep-merge)
+    patch = put(state, key, cached.playing ? { ...cached, playing: false } : cached, [keyOfRoute(ev.route, state)]);
+  }
   else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
   return { state: { ...patch, err: null }, ...(push ? { route: { push: name, params: params || {} } } : {}) };
 }

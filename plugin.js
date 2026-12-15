@@ -1897,8 +1897,10 @@ async function openRoute(ev, name, params, { push = true, force = false, started
   const state = ev.state || {};
   const key = vmKey(name, params);
   let patch;
-  if (!force && state.vm && state.vm[key] != null) patch = put(state, key, state.vm[key], [keyOfRoute(ev.route, state)]);
-  else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
+  if (!force && state.vm && state.vm[key] != null) {
+    const cached2 = state.vm[key];
+    patch = put(state, key, cached2.playing ? { ...cached2, playing: false } : cached2, [keyOfRoute(ev.route, state)]);
+  } else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
   return { state: { ...patch, err: null }, ...push ? { route: { push: name, params: params || {} } } : {} };
 }
 async function screen(ctx) {

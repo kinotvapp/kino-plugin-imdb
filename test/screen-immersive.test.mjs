@@ -116,3 +116,21 @@ test("inline trailer: play control, then one video and no hero Image, stop resto
 test("title without trailer: no play control", () => {
   for (const ctx of [plain, imm, tv]) assert.ok(!JSON.stringify(ok(ui.scaffold(ctx, { body: T.title.view({ ...vm, trailer: undefined }, ctx), back: true }))).includes("titlePlay"));
 });
+
+test("reopening a title via nav never resumes the trailer", async () => {
+  const { screenEvent, register } = await import("../src/screen/index.js");
+  const { routes, events } = TM;
+  register({ tabs: [{ id: "a", label: ["A", "A"], order: 1, load: async () => ({}), view: () => ui.empty(["v", "v"]) }], routes: { ...routes, title: { ...routes.title, load: async () => vm } }, events });
+  const params = { id: "tt0133093" };
+  const route = { name: "title", params };
+  let r = await screenEvent({ name: "nav", arg: { route: "title", params }, state: {}, route: { name: "main" } });
+  let state = { ...r.state };
+  r = await screenEvent({ name: "titlePlay", state, route });
+  state = { ...state, vm: { ...state.vm, ...r.state.vm } };
+  assert.equal(Object.values(state.vm).find((v) => v?.trailer).playing, true);
+  r = await screenEvent({ name: "nav", arg: { route: "title", params }, state, route: { name: "person", params: {} } });
+  state = { ...state, vm: { ...state.vm, ...r.state.vm } };
+  const tree = ok(ui.scaffold(imm, { body: T.title.view(Object.values(state.vm).find((v) => v?.trailer), imm), back: true }));
+  assert.equal(find(tree, (n) => n.type === "video").length, 0);
+  assert.ok(find(tree, (n) => n.type === "Image" && n.fit === "cover").length);
+});
