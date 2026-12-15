@@ -4,6 +4,7 @@ import { titleItem, personItem, imageUrl, fmtRuntime, fmtVotes, fmtMoney, fmtDat
 import { seasonsOf, seasonEpisodes } from "../catalog.js";
 import { saveVm, vmKey, appendUnique } from "./state.js";
 import { trailerRef } from "../video.js";
+import { findInMyPlugins } from "../sources.js";
 import { slim, fat } from "./home.js";
 import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, linkGrid, textBlock, empty } from "./ui.js";
 import { cut, moreNote, factCard, quoteCard, awardGroups, reviewCard, newsCard, severityRow, ratingBars, kvRows, sectionTitle, shortImg, fullImg } from "./blocks.js";
@@ -31,13 +32,13 @@ const PEOPLE = `query($id: ID!) { title(id: $id) {
 const slimTitle = (it) => ({ ...slim(it), ...(it.rating != null ? { rating: it.rating } : {}) });
 
 async function loadTitle({ id }) {
-  const [core, people] = await Promise.all([
-    gql(CORE, { id }),
-    gql(PEOPLE, { id }).catch(() => ({})), // cast and similar are optional
-  ]);
+  const peopleP = gql(PEOPLE, { id }).catch(() => ({})); // cast and similar are optional
+  const core = await gql(CORE, { id });
   const n = core.title;
   if (!n) throw kino.error("not_found", "title not found", { userMessage: "No encontramos ese título en IMDb." });
   const base = titleItem(n) || { id, title: id, kind: "movie" };
+  // Other plugins of the person that have this title; needs the title text, so it runs alongside the people query.
+  const [people, mine] = await Promise.all([peopleP, findInMyPlugins({ title: base.title, originalTitle: n.originalTitleText?.text, year: base.year, kind: base.kind })]);
   const p = people.title || {};
   const cast = (p.cast?.[0]?.credits || []).map((c) => personItem(c.name)).filter(Boolean).map(({ id: i, name, image }) => ({ id: i, name, image }));
   const castIds = new Set(cast.map((c) => c.id));
@@ -57,8 +58,23 @@ async function loadTitle({ id }) {
     directors: crew.map((c) => c.name.nameText?.text).filter(Boolean),
     cast,
     similar: edges(p.moreLikeThisTitles).map(titleItem).filter(Boolean).map(slimTitle),
+    ...(mine.length ? { mine } : {}),
   };
 }
+
+const iconUrl = (repo) => `https://raw.githubusercontent.com/${repo}/HEAD/icon.png`;
+// Only titleCard supports `origin` (protocol.en.md "All of an author's plugins"; go.play has none): one card per plugin, its icon as the poster.
+const mineSection = (mine) => ({
+  type: "Column", gap: 8, children: [
+    { type: "Text", text: "Disponible en tus plugins", textEn: "Available in your plugins", style: "h3" },
+    hscroll(mine.map((m, i) => ({
+      type: "Column", gap: 4, key: "mine" + i, children: [
+        { type: "titleCard", size: "small", item: { ...m.item, poster: iconUrl(m.repo), origin: m.repo } },
+        { type: "Text", text: m.name, style: "caption", maxLines: 1 },
+      ],
+    }))),
+  ],
+});
 
 function viewTitle(vm, ctx) {
   const id = vm.id;
@@ -90,6 +106,7 @@ function viewTitle(vm, ctx) {
     { title: ["Banda sonora", "Soundtrack"], onTap: to("titleSoundtracks") },
   ].filter(Boolean);
   const actions = [
+    { ...button(["Ver en mis plugins", "Find in my plugins"], { go: { titleByIds: { imdb: id, kind: vm.kind === "series" ? "series" : "movie", title: vm.title, ...(vm.year ? { year: vm.year } : {}) } } }), icon: "search" },
     button(["Videos", "Videos"], navTap("videos", { kind: "title", id })),
     button(["Galería", "Gallery"], navTap("gallery", { kind: "title", id })),
     ...(vm.kind === "series" ? [] : [button(["Horarios en cines", "Showtimes"], navTap("showtimes", { titleId: id }))]),
@@ -100,6 +117,7 @@ function viewTitle(vm, ctx) {
         image: vm.image, title: vm.title, subtitle: sub, buttons,
         ...(vm.trailer ? (vm.playing ? { video: trailerRef(vm.trailer), stop: tap("titleStop", { id }) } : { play: tap("titlePlay", { id }) }) : {}),
       }),
+      vm.mine?.length ? mineSection(vm.mine) : null,
       hscroll(chips),
       hscroll(actions),
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
