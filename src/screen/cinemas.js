@@ -85,7 +85,7 @@ const view = (vm) => {
   })));
 };
 
-export const tabs = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 4, icon: "tv", load: loadTheaters, view }];
+export const tabs = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 5, icon: "tv", load: loadTheaters, view }];
 
 export const routes = {
   theater: {

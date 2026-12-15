@@ -131,7 +131,7 @@ test("una consulta de menos de 2 caracteres no busca; el campo conserva la últi
 });
 
 test("phone: every root tab uses the same bottom NavigationBar, never a TabBar in the AppBar", async () => {
-  const ids = ["home", "rankings", "news", "cinemas", "search"];
+  const ids = ["home", "rankings", "explore", "news", "cinemas"]; // six tabs, the bar holds five (Buscar stays on the header button)
   for (const caps of [[], ["immersive"]]) {
     const ctx = { ...base, device: "phone", caps, insets: { top: 24, bottom: 16 } };
     let items;
@@ -162,7 +162,7 @@ test("pushed routes keep no tab bar; TV keeps its TabBar when not immersive", as
 });
 
 test("phone root tabs: Inicio has Close, the others show their name with Back that switches to Inicio", async () => {
-  const labels = { rankings: "Rankings", news: "Noticias", cinemas: "Cines", search: "Buscar" };
+  const labels = { rankings: "Rankings", explore: "Explorar", news: "Noticias", cinemas: "Cines", search: "Buscar" };
   for (const caps of [[], ["immersive"]]) {
     const ctx = { ...base, device: "phone", caps };
     const homeState = await open("home", ctx);

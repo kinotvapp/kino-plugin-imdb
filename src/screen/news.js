@@ -49,7 +49,7 @@ function view(vm, ctx) {
 }
 
 export const tabs = [{
-  id: "news", label: ["Noticias", "News"], order: 3, icon: "list",
+  id: "news", label: ["Noticias", "News"], order: 4, icon: "list",
   load: () => load("TOP"),
   view,
   more: async (vm) => {
