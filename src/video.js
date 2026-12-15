@@ -23,10 +23,10 @@ export function expiresIn(url, nowMs = Date.now()) {
 const notFound = () =>
   kino.error("not_found", "ref is not a video", { userMessage: "IMDb no tiene la película: solo información y tráileres." });
 
-export async function resolve(ref) {
+export async function resolve(ref, opts) {
   const m = /^video:(vi\d+)$/.exec(String(ref));
   if (!m) throw notFound();
-  const { video } = await op("VideoPlaybackQuery", { ...EXAMPLES.VideoPlaybackQuery, id: m[1], includeCaptions: true });
+  const { video } = await op("VideoPlaybackQuery", { ...EXAMPLES.VideoPlaybackQuery, id: m[1], includeCaptions: true }, opts);
   const picked = video && pickStream(video.playbackURLs);
   if (!picked) throw notFound();
   const out = { ...picked };

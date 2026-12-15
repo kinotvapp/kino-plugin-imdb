@@ -18,10 +18,10 @@ const ownerName = (p) => cached("imdb:media:name:" + p.id, TTL, async () => {
 }).catch(() => "");
 const heading = (n) => (n ? [{ type: "Text", text: n, style: "h3" }] : []);
 
-const pageImages = (p, after) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL, async () => {
+export const pageImages = (p, after, opts = {}) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL, async () => {
   const d = isName(p)
-    ? (await op("NameImagesQuery", { id: p.id, limit: PAGE, ...(after ? { after } : {}) })).name
-    : (await op("TitleImagesQuery", { ...EXAMPLES.TitleImagesQuery, tConst: p.id, limit: PAGE, ...(after ? { after } : {}) })).title;
+    ? (await op("NameImagesQuery", { id: p.id, limit: PAGE, ...(after ? { after } : {}) }, opts)).name
+    : (await op("TitleImagesQuery", { ...EXAMPLES.TitleImagesQuery, tConst: p.id, limit: PAGE, ...(after ? { after } : {}) }, opts)).title;
   const c = d?.images;
   return {
     images: edges(c).filter((n) => n.url).map((n) => ({ u: imageUrl(n.url, 800), c: n.caption?.plainText || "" })),

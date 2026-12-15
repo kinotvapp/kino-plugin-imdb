@@ -47,8 +47,9 @@ test("title desconocido es null", async () => {
 });
 
 test("id inválido lanza", async () => {
-  await assert.rejects(d.proto_imdb_title({ id: "603" }));
-  await assert.rejects(d.proto_imdb_title({ id: "nm0000206" }));
+  const notFound = { code: "not_found" };
+  await assert.rejects(d.proto_imdb_title({ id: "603" }), notFound);
+  await assert.rejects(d.proto_imdb_title({ id: "nm0000206" }), notFound);
 });
 
 test("cast de Matrix", async () => {
@@ -73,7 +74,59 @@ test("search en blanco", async () => {
   assert.equal(s.fetches, 0);
 });
 
+test("trailer de Matrix", async () => {
+  const t = await check("trailer", { id: "tt0133093" });
+  assert.equal(t.ref, "video:" + t.videoId);
+  assert.equal(t.origin, "kinotvapp/kino-plugin-imdb");
+  assert.ok(t.url.startsWith("https://"));
+  assert.ok(t.mime === "video/mp4" || /mpegurl/i.test(t.mime), t.mime);
+});
+
+test("sin tráiler es null", async () => {
+  assert.equal(await check("trailer", { id: "tt0000001" }), null);
+  assert.equal(await check("trailer", { id: "tt99999999" }), null);
+});
+
+test("images de título y persona", async () => {
+  for (const id of ["tt0133093", "nm0000206"]) {
+    const r = await check("images", { id });
+    assert.ok(r.images.length > 0);
+    assert.ok(r.images.every((i) => i.url.startsWith("https://")));
+  }
+});
+
+test("images pagina", async () => {
+  const p1 = await check("images", { id: "tt0133093" });
+  assert.ok(p1.next);
+  const p2 = await check("images", { id: "tt0133093", after: p1.next });
+  assert.notEqual(p2.images[0].url, p1.images[0].url);
+});
+
+test("person Keanu", async () => {
+  const p = await check("person", { id: "nm0000206" });
+  assert.equal(p.name, "Keanu Reeves");
+  assert.ok(p.birthDate.startsWith("1964"));
+  assert.ok(p.knownFor.length >= 1 && p.knownFor.length <= 8);
+  assert.ok(p.knownFor.every((t) => /^tt\d+$/.test(t.id)));
+  assert.ok(p.bio.length <= 1500);
+});
+
+test("person inválido lanza", async () => {
+  await assert.rejects(d.proto_imdb_person({ id: "tt0133093" }), { code: "not_found" });
+  assert.equal(await check("person", { id: "nm99999999" }), null);
+});
+
 test("timeouts <= 4500", async () => {
-  const s = await spy(async () => { await d.proto_imdb_title({ id: "tt0133093" }); await d.proto_imdb_search({ q: "matrix", year: 1999 }); });
-  assert.ok(s.timeouts.length > 0 && s.timeouts.every((t) => t <= 4500), String(s.timeouts));
+  // Fresh ids (not fetched earlier in this file) so every call really hits the network.
+  const calls = {
+    title: () => d.proto_imdb_title({ id: "tt0110912" }),
+    search: () => d.proto_imdb_search({ q: "pulp fiction", year: 1994 }),
+    trailer: () => d.proto_imdb_trailer({ id: "tt0068646" }),
+    images: () => d.proto_imdb_images({ id: "tt0108052" }),
+    person: () => d.proto_imdb_person({ id: "nm0000093" }),
+  };
+  for (const [name, fn] of Object.entries(calls)) {
+    const s = await spy(fn);
+    assert.ok(s.fetches > 0 && s.timeouts.every((t) => t <= 4500), `${name}: ${s.timeouts}`);
+  }
 });
