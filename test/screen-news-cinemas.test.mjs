@@ -67,6 +67,16 @@ test("Cines con codigo: salas, funciones del cine y de la pelicula", async () =>
   both(cinemas.routes.showtimes.view, st);
 });
 
+test("horarios agrupados por día con etiqueta corta (es/en)", async () => {
+  const vm = await cinemas.tabs[0].load(ctxOf("phone"));
+  const t = await cinemas.routes.theater.load({ id: vm.theaters[0].id });
+  const es = await cinemas.routes.showtimes.load({ titleId: t.movies[0].id }, { lang: "es" });
+  assert.equal(es.cinemas[0].times, "Hoy — Estándar: 10:00 AM, 4:50 PM | Mañana — Estándar: 1:15 PM");
+  const en = await cinemas.routes.showtimes.load({ titleId: t.movies[0].id }, { lang: "en" });
+  assert.match(en.cinemas[0].times, /^Today — .* \| Tomorrow — Estándar: 1:15 PM$/);
+  assert.ok(es.cinemas.every((c) => c.times.length <= 500));
+});
+
 test("showtimes y theater sin codigo postal: sin red", async () => {
   noPostal = true;
   fetches = 0;

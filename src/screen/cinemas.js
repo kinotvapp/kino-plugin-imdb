@@ -1,5 +1,5 @@
 // Cines tab (nearby theaters from the postalCode/country settings) + theater and showtimes routes.
-import { op, cached } from "../net.js";
+import { op, cached, dataLang } from "../net.js";
 import { edges } from "../parse.js";
 import { saveVm, tabKey, vmKey } from "./state.js";
 import { navTap, entryList, empty, textBlock } from "./ui.js";
@@ -40,14 +40,34 @@ async function loadTheaters() {
   return { need: false, theaters };
 }
 
-// "2D: 7:00 PM, 9:30 PM · IMAX: ..." from showtimesByScreeningType
-function shows(byType) {
-  return (byType || []).map((g) => {
-    const times = (g?.showtimes || []).map((t) => s(t?.screeningStart?.text) || clock(t?.screeningStart?.dateTime)).filter(Boolean);
-    if (!times.length) return "";
-    const label = s(g.screeningType?.text);
-    return (label ? label + ": " : "") + times.join(", ");
-  }).filter(Boolean).join(" · ").slice(0, 500);
+const WEEKDAYS = { es: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+// "Hoy" / "Mañana" / "mié 17" for a wall-clock day "YYYY-MM-DD" (IMDb's "Z" times are local wall time, so no zone shift).
+function dayLabel(day, lang) {
+  const en = lang === "en";
+  const now = Date.now();
+  if (day === iso(now).slice(0, 10)) return en ? "Today" : "Hoy";
+  if (day === iso(now + DAY).slice(0, 10)) return en ? "Tomorrow" : "Mañana";
+  const [y, m, d] = day.split("-").map(Number);
+  return `${WEEKDAYS[en ? "en" : "es"][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d}`;
+}
+
+// "Hoy — 2D: 7:00 PM, 9:30 PM · IMAX: ... | Mañana — ..." from showtimesByScreeningType, grouped by day.
+function shows(byType, lang) {
+  const days = new Map();
+  for (const g of byType || []) {
+    const label = s(g?.screeningType?.text);
+    for (const t of g?.showtimes || []) {
+      const time = s(t?.screeningStart?.text) || clock(t?.screeningStart?.dateTime);
+      if (!time) continue;
+      const day = /^(\d{4}-\d{2}-\d{2})T/.exec(s(t?.screeningStart?.dateTime))?.[1] || "";
+      const types = days.get(day) || days.set(day, new Map()).get(day);
+      (types.get(label) || types.set(label, []).get(label)).push(time);
+    }
+  }
+  return [...days.keys()].sort().map((day) => {
+    const types = [...days.get(day)].map(([label, times]) => (label ? label + ": " : "") + times.join(", ")).join(" · ");
+    return day ? `${dayLabel(day, lang)} — ${types}` : types;
+  }).join(" | ").slice(0, 500);
 }
 
 const view = (vm) => {
@@ -69,24 +89,25 @@ export const tabs = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 4, ico
 
 export const routes = {
   theater: {
-    load: async (params) => {
+    load: async (params, ctx) => {
       const p = place();
       if (!p.postalCode) return { need: true, movies: [] };
       const d = await op("ShowtimesByTheaterQuery", {
         cinemaId: s(params.id), ...range(1), location: location(p), first: 20, fetchCinema: true, isLoggedIn: false,
       });
       const c = d?.cinema || {};
+      const lang = ctx?.lang || dataLang();
       const movies = edges(d?.advancedTitleSearch).map((n) => {
         const t = n.title || {};
         const title = (t.ignoreUseGetUserPreferredTitleTxt || t.ignoreUseGetUserPreferredTitleOrig)?.text;
-        const times = shows(edges(t.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []));
+        const times = shows(edges(t.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []), lang);
         return t.id && title && times ? { id: t.id, title: title.slice(0, 120), year: t.releaseYear?.year, times } : null;
       }).filter(Boolean);
       return { name: s(c.name?.text), addr: s(c.location?.text), phone: s(c.contactDetails?.phoneNumber), movies };
     },
     view: (vm) => (vm.need ? view(vm) : {
       type: "Column", gap: 12, children: [
-        { type: "Text", text: vm.name || "Cine", style: "h2" },
+        { type: "Text", text: vm.name || "Cine", ...(vm.name ? {} : { textEn: "Cinema" }), style: "h2" },
         ...(vm.addr || vm.phone ? [{ type: "Text", text: [vm.addr, vm.phone].filter(Boolean).join(" · "), style: "caption" }] : []),
         vm.movies.length
           ? entryList(vm.movies.map((m) => ({ title: m.title + (m.year ? ` (${m.year})` : ""), subtitle: m.times, onTap: navTap("title", { id: m.id }) })))
@@ -95,7 +116,7 @@ export const routes = {
     }),
   },
   showtimes: {
-    load: async (params) => {
+    load: async (params, ctx) => {
       const p = place();
       if (!p.postalCode) return { need: true, title: "", cinemas: [] };
       const d = await op("ShowtimesByTitleQuery", {
@@ -103,7 +124,7 @@ export const routes = {
       });
       const t = d?.title || {};
       const cinemas = edges(t.cinemaShowtimesByScreeningType).map((n) => {
-        const times = shows(n.showtimesByScreeningType);
+        const times = shows(n.showtimesByScreeningType, ctx?.lang || dataLang());
         return n.cinema?.id && times ? { id: n.cinema.id, name: s(n.cinema.name?.text).slice(0, 100), dist: km(n.cinema.distanceToCinema?.distanceInMeters), times } : null;
       }).filter(Boolean);
       return { title: s((t.ignoreUseGetUserPreferredTitleTxt || t.ignoreUseGetUserPreferredTitleOrig)?.text), cinemas };
