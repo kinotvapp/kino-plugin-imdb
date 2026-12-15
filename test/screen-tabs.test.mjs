@@ -57,7 +57,17 @@ test("grid: Ver más carga y pagina por cursor", async () => {
   const key = vmKey("grid", { rowId: "popularmovies" });
   const vm = nav.state.vm[key];
   assert.ok(vm.items.length >= 20);
-  for (const ctx of ctxs) ok(await screen({ ...ctx, state: merge(state, nav.state), route: { name: "grid", params: { rowId: "popularmovies" } } }));
+  for (const ctx of ctxs) {
+    const tree = await screen({ ...ctx, state: merge(state, nav.state), route: { name: "grid", params: { rowId: "popularmovies" } } });
+    ok(tree);
+    const s = JSON.stringify(tree);
+    const lv = s.match(/"type":"ListView"[^]*?"items"/)?.[0] || "";
+    assert.match(lv, /"padding":\{"compact":16,"expanded":24\}/);
+    assert.match(lv, /"gap":\{"compact":12,"expanded":16\}/);
+    assert.ok(!/"title":"IMDb"/.test(s) && /"title":"[^"]+"/.test(s), "row title as heading");
+    const keys = [...s.matchAll(/"key":"([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(keys).size, keys.length);
+  }
   const more = await screenEvent({ name: "more", arg: JSON.stringify({ route: "grid", params: { rowId: "popularmovies" } }), ...ctxs[0], state: merge(state, nav.state) });
   assert.ok(more.state.vm[key].items.length > vm.items.length);
 });

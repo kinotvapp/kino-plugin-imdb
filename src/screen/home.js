@@ -105,6 +105,8 @@ export const routes = {
       const r = await fetchRow(rowId);
       return { rowId, title: r.title, items: r.items.map(slim), ...(r.next ? { next: r.next } : {}) };
     },
+    // The row's name is the screen heading (a root ListView has no header slot; a heading item would take a grid cell).
+    title: (vm) => vm.title,
     view(vm) {
       if (!vm.items.length) return empty(["Sin resultados", "No results"]);
       return titleGridView(vm.items.map(fat), { onEndReached: vm.next ? tap("more", { route: "grid", params: { rowId: vm.rowId } }) : undefined, done: !vm.next });

@@ -80,7 +80,7 @@ export async function screen(ctx) {
     const r = routes[route.name];
     const vm = state.vm?.[vmKey(route.name, route.params)];
     const body = !r ? ui.empty(["Pantalla no disponible", "Screen not available"]) : vm == null ? ui.errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm, ctx);
-    return ui.scaffold(ctx, { body, back: true, scrollId: vmKey(route.name, route.params) });
+    return ui.scaffold(ctx, { title: vm != null && r?.title ? r.title(vm, ctx) : undefined, body, back: true, scrollId: vmKey(route.name, route.params) });
   }
   const tb = tabById(state.tab);
   const tabList = tabs.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));

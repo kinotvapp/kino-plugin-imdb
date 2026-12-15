@@ -64,9 +64,10 @@ export function titleRow(title, items, { more, key } = {}) {
 }
 
 // ListView with columns: lazy, so it may hold more than 60 cards and supports onEndReached.
-export function titleGridView(items, { onEndReached, done, loadingMore, key = "grid" } = {}) {
+// Root grids get their own outer padding (the scaffold adds none to a ListView body); nested ones (padded:false) sit inside a padded Column.
+export function titleGridView(items, { onEndReached, done, loadingMore, key = "grid", padded = true } = {}) {
   return {
-    type: "ListView", key, columns: { compact: 3, medium: 4, expanded: 6 }, items: cards(items, MAX_LIST, "small", key),
+    type: "ListView", key, gap: { compact: 12, expanded: 16 }, ...(padded ? { padding: { compact: 16, expanded: 24 } } : {}), columns: { compact: 3, medium: 4, expanded: 6 }, items: cards(items, MAX_LIST, "small", key),
     ...(onEndReached ? { onEndReached } : {}), ...(done ? { done: true } : {}), ...(loadingMore ? { loadingMore: true } : {}),
     empty: empty(["Sin resultados", "No results"]),
   };
@@ -124,7 +125,7 @@ export function hero(ctx, { image, title, subtitle, text: body, chips, buttons, 
   const btns = (buttons || []).slice(0, 2);
   if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
   const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["▶ Ver tráiler", "▶ Watch trailer"], play, { primary: true }) : null;
-  const all = [...(tog ? [tog] : []), ...btns].slice(0, 3);
+  const all = [...(tog ? [tog] : []), ...btns].slice(0, 2);
   if (!isTv(ctx)) {
     const card = { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(all.length ? { buttons: all } : {}) };
     return video ? { type: "Column", gap: 8, children: [card, VIDEO(video)] } : card;
