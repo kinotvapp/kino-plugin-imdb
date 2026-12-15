@@ -67,6 +67,12 @@ test("search matrix 1999", async () => {
   assert.equal(r[0].id, "tt0133093");
 });
 
+test("search solo películas y series", async () => {
+  const r = await check("search", { q: "pulp fiction" });
+  assert.ok(r.length > 0 && r.every((t) => t.kind === "movie" || t.kind === "series"));
+  assert.ok(!r.some((t) => ["tt0332732", "tt5424792"].includes(t.id))); // "video" entries in the tape
+});
+
 test("search en blanco", async () => {
   let out;
   const s = await spy(async () => { out = await check("search", { q: "  " }); });
@@ -80,6 +86,16 @@ test("trailer de Matrix", async () => {
   assert.equal(t.origin, "kinotvapp/kino-plugin-imdb");
   assert.ok(t.url.startsWith("https://"));
   assert.ok(t.mime === "video/mp4" || /mpegurl/i.test(t.mime), t.mime);
+});
+
+test("tráiler sin reproducción: descriptor sin url", async () => {
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, fetch: (u, init) => (JSON.stringify(init?.body).includes("VideoPlaybackQuery") ? Promise.reject(new Error("boom")) : real.fetch(u, init)) };
+  try {
+    const t = await d.proto_imdb_trailer({ id: "tt0133093" });
+    assert.ok(t.videoId && t.ref && t.name);
+    assert.equal(t.url, undefined);
+  } finally { globalThis.kino = real; }
 });
 
 test("sin tráiler es null", async () => {

@@ -4,6 +4,10 @@ Plugin de Kino **sin interfaz**: solo entrega datos de IMDb (fichas, tráileres,
 
 El código vive en kinotvapp/kino-plugin-imdb; esta carpeta se genera con `npm run build:api`.
 
+## Instalación
+
+**Instala API KIMDb desde GitHub** (`kinotvapp/kino-plugin-imdb-api`). Kino encuentra al proveedor por la dirección de GitHub desde la que se instaló: si lo importas desde un archivo `.kinoplugin`, los demás plugins no lo encuentran y reciben `provider_missing`. El `.kinoplugin` de `dist/` es solo para desarrollo local.
+
 ## Usarlo desde tu plugin
 
 En tu `kino-plugin.json`:
@@ -29,7 +33,7 @@ const t = await kino.plugins.call("imdb", "trailer", { id: "tt0133093" });
 | `images` | `{ id: string, after: string? }` | `{ images: Image[], next: string? }` |
 | `person` | `{ id: string }` | `PersonDetail?` |
 
-`id` es `tt…` (títulos) o `nm…` (personas); `person` pide `nm…`, `images` acepta ambos. Un id con formato inválido lanza error.
+`id` es `tt…` (títulos) o `nm…` (personas); `person` pide `nm…`, `images` acepta ambos. Un id con formato inválido llega a tu plugin como error `provider_failed` (el código por el que debes comparar).
 
 Tipos (todo es opcional salvo `id` y el nombre):
 

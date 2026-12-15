@@ -4,7 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { setupKino } from "./helpers.mjs";
 import { parseProvides, validateOutput } from "../sdk/protocol.mjs";
 
-await setupKino({ fixture: "door" });
+const kino = await setupKino({ fixture: "door", manifestPath: "../api/kino-plugin.json" }); // its hosts and its 256 KB store
 const api = await import("../api/plugin.js");
 const manifest = JSON.parse(readFileSync(new URL("../api/kino-plugin.json", import.meta.url), "utf8"));
 const door = parseProvides(manifest.provides)[0];
@@ -25,6 +25,13 @@ test("las seis llamadas funcionan desde el bundle", async () => {
     assert.ok(v.ok, name + ": " + v.message);
     assert.ok(out && (Array.isArray(out) ? out.length : Object.keys(out).length), name + " vacío");
   }
+});
+
+test("la caché guarda proyecciones pequeñas", () => {
+  // Raw IMDb nodes were 7-36 KB each and filled the 256 KB store after a handful of titles.
+  const keys = kino.storage.keys().filter((k) => k.startsWith("imdb.door."));
+  assert.ok(keys.length >= 2, keys.join());
+  for (const k of keys) assert.ok(Buffer.byteLength(kino.storage.get(k)) < 8000, k);
 });
 
 test("es liviano", () => {

@@ -29,6 +29,8 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 
 Los datos de IMDb para otros plugins (fichas, tráileres, imágenes, actores) los entrega **API KIMDb**, un plugin aparte y sin interfaz (`api/`, repo `kinotvapp/kino-plugin-imdb-api`). KIMDb ya no abre la puerta `imdb`. Cómo usarla: `api/README.md`.
 
+**API KIMDb se instala desde GitHub** (`kinotvapp/kino-plugin-imdb-api`): importado desde un archivo `.kinoplugin`, los demás plugins no lo encuentran (reciben `provider_missing`). El `.kinoplugin` de `dist/` es solo para desarrollo local.
+
 Se regenera con `npm run build:api` y se empaqueta con `node tools/pack.mjs api` → `dist/imdbapi-1.0.0.kinoplugin`.
 
 ## Desarrollo

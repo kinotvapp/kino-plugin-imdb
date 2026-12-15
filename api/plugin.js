@@ -186,9 +186,16 @@ function assertId(id, re) {
 }
 async function titleData(id) {
   assertId(id, /^tt\d+$/);
-  return cached(`imdb.door.title.${id}`, HALF_DAY, async () => {
+  return cached(`imdb.door.title2.${id}`, HALF_DAY, async () => {
     const data = await gql(TITLE, { id }, { timeoutMs: TIMEOUT });
-    return data && data.title || null;
+    const n = data && data.title;
+    if (!n) return null;
+    const t = n.latestTrailer;
+    return {
+      title: buildTitle(n),
+      cast: buildCast(n),
+      trailer: t && t.id ? clean2({ id: t.id, name: t.name?.value, thumbnail: t.thumbnail?.url && imageUrl(t.thumbnail.url, 480) }) : null
+    };
   });
 }
 function buildTitle(n) {
@@ -215,12 +222,10 @@ function buildTitle(n) {
   });
 }
 async function proto_imdb_title({ id }) {
-  const n = await titleData(id);
-  return n ? buildTitle(n) : null;
+  return (await titleData(id))?.title || null;
 }
-async function proto_imdb_cast({ id }) {
-  const n = await titleData(id);
-  const credits = n && n.cast && n.cast[0] && n.cast[0].credits || [];
+function buildCast(n) {
+  const credits = n.cast && n.cast[0] && n.cast[0].credits || [];
   return credits.slice(0, 20).map((c) => {
     const name = c.name && c.name.nameText && c.name.nameText.text;
     if (!name || !c.name.id) return null;
@@ -228,32 +233,36 @@ async function proto_imdb_cast({ id }) {
     return clean2({ id: c.name.id, name, image: imageUrl(c.name.primaryImage && c.name.primaryImage.url, 200), character });
   }).filter(Boolean);
 }
+async function proto_imdb_cast({ id }) {
+  return (await titleData(id))?.cast || [];
+}
+var SEARCH_KIND = { movie: "movie", tvMovie: "movie", tvSpecial: "movie", short: "movie", tvShort: "movie", tvSeries: "series", tvMiniSeries: "series" };
 async function proto_imdb_search({ q, year }) {
   if (!String(q || "").trim()) return [];
   const list = await suggest(q, { timeoutMs: TIMEOUT });
-  return list.filter((s) => /^tt\d+$/.test(s.id || "") && s.title && (year == null || s.year === year)).slice(0, 20).map((s) => clean2({
+  return list.filter((s) => /^tt\d+$/.test(s.id || "") && s.title && SEARCH_KIND[s.kind] && (year == null || s.year === year)).slice(0, 20).map((s) => clean2({
     id: s.id,
     title: s.title,
     year: s.year,
-    kind: s.kind === "tvSeries" || s.kind === "tvMiniSeries" ? "series" : "movie",
+    kind: SEARCH_KIND[s.kind],
     poster: imageUrl(s.image, 300)
   }));
 }
 async function proto_imdb_trailer({ id }) {
-  const t = (await titleData(id))?.latestTrailer;
-  if (!t || !t.id) return null;
+  const t = (await titleData(id))?.trailer;
+  if (!t) return null;
   let stream = {};
   try {
     stream = await resolve(trailerRef(t.id), { timeoutMs: TIMEOUT });
   } catch (e) {
-    if (e?.code !== "not_found") throw e;
+    kino.log("imdb trailer playback failed", String(e && e.message));
   }
   return clean2({
     videoId: t.id,
     ref: trailerRef(t.id),
     origin: "kinotvapp/kino-plugin-imdb",
-    name: t.name?.value,
-    thumbnail: t.thumbnail?.url && imageUrl(t.thumbnail.url, 480),
+    name: t.name,
+    thumbnail: t.thumbnail,
     url: stream.url,
     mime: stream.mime,
     expiresInSeconds: stream.expiresInSeconds
@@ -266,23 +275,23 @@ async function proto_imdb_images({ id, after }) {
 }
 async function proto_imdb_person({ id }) {
   assertId(id, /^nm\d+$/);
-  const n = await cached(`imdb.door.person.${id}`, HALF_DAY, async () => {
+  return cached(`imdb.door.person2.${id}`, HALF_DAY, async () => {
     const d = await op("NameOverviewQuery", { nConst: id, limit: 1, professionsLimit: 5, knownForLimit: 8, isRedux: true }, { timeoutMs: TIMEOUT });
-    return d?.name || null;
-  });
-  const name = n && n.nameText && n.nameText.text;
-  if (!n || !n.id || !name) return null;
-  const knownFor = edges(n.knownFor).map((e) => titleItem(e.title)).filter(Boolean).slice(0, 8).map(({ ref, ids, ...t }) => t);
-  return clean2({
-    id: n.id,
-    name,
-    image: imageUrl(n.primaryImage && n.primaryImage.url, 600),
-    professions: (n.professions || []).map((p) => p && p.profession && p.profession.text).filter(Boolean),
-    bio: (n.bio && n.bio.text && n.bio.text.plainText || "").slice(0, 1500),
-    birthDate: n.birthDate && n.birthDate.date,
-    birthPlace: n.birthLocation && n.birthLocation.text,
-    deathDate: n.deathDate && n.deathDate.date,
-    knownFor
+    const n = d?.name;
+    const name = n && n.nameText && n.nameText.text;
+    if (!n || !n.id || !name) return null;
+    const knownFor = edges(n.knownFor).map((e) => titleItem(e.title)).filter(Boolean).slice(0, 8).map(({ ref, ids, ...t }) => t);
+    return clean2({
+      id: n.id,
+      name,
+      image: imageUrl(n.primaryImage && n.primaryImage.url, 600),
+      professions: (n.professions || []).map((p) => p && p.profession && p.profession.text).filter(Boolean),
+      bio: (n.bio && n.bio.text && n.bio.text.plainText || "").slice(0, 1500),
+      birthDate: n.birthDate && n.birthDate.date,
+      birthPlace: n.birthLocation && n.birthLocation.text,
+      deathDate: n.deathDate && n.deathDate.date,
+      knownFor
+    });
   });
 }
 export {
