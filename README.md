@@ -5,7 +5,10 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 ## Qué hace
 
 - **Superficies de Kino:** Inicio (filas de rankings y estrenos), exploración, fichas de película y serie (con nota IMDb en la ficha nativa), episodios, widget de inicio y resolución de tráileres.
-- **Pantalla completa "KIMDb"** (menú y ajustes), con pestañas/páginas: rankings (Top 250, populares), estrenos y próximamente, noticias, cines, fichas de título, personas y galerías.
+- **Pantalla completa "KIMDb"** (menú y ajustes), con pestañas/páginas: rankings (Top 250, populares), estrenos y próximamente, **Explorar**, noticias, cines, fichas de título, personas y galerías. En el teléfono la barra inferior muestra 5 pestañas; Buscar se abre con el botón de búsqueda de la cabecera.
+- **Explorar:** subgéneros, **Premios** (Óscar, Globos de Oro, BAFTA, Emmy, Cannes, SAG, Critics' Choice, Goya y Ariel, con un aviso en vivo durante las galas) y **Videos** (tráileres en tendencia, recientes y clips).
+- **Ficha de título:** **Dónde verlo** (según el país de los ajustes) y subpantallas: reparto y equipo completos (en series, «Episodios de <persona>»), fechas de estreno, títulos alternativos, lugares de rodaje, frases promocionales, sinopsis completa (con aviso de spoilers), conexiones, versiones alternativas, créditos curiosos y preguntas frecuentes.
+- **Ficha de persona:** citas, salarios, familia y otras obras.
 - **Tráileres:** reproducción directa de los vídeos de IMDb (`video:<id>`).
 - **Dónde ver** y **Cines** (según código postal y país).
 
@@ -16,8 +19,8 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 
 ## Instalación
 
-1. Genera el paquete: `npm install && npm run pack` → `dist/imdb-1.0.8.kinoplugin`.
-2. En Kino: Ajustes > Plugins > Agregar > **Importar plugin desde un archivo** y elige `dist/imdb-1.0.8.kinoplugin`.
+1. Genera el paquete: `npm install && npm run pack` → `dist/imdb-1.1.0.kinoplugin`.
+2. En Kino: Ajustes > Plugins > Agregar > **Importar plugin desde un archivo** y elige `dist/imdb-1.1.0.kinoplugin`.
 
 ## Ajustes
 
@@ -31,12 +34,12 @@ Los datos de IMDb para otros plugins (fichas, tráileres, imágenes, actores) lo
 
 **API KIMDb se instala desde GitHub** (`kinotvapp/kino-plugin-imdb-api`): importado desde un archivo `.kinoplugin`, los demás plugins no lo encuentran (reciben `provider_missing`). El `.kinoplugin` de `dist/` es solo para desarrollo local.
 
-Se regenera con `npm run build:api` y se empaqueta con `node tools/pack.mjs api` → `dist/imdbapi-1.0.0.kinoplugin`.
+Se regenera con `npm run build:api` y se empaqueta con `node tools/pack.mjs api` → `dist/imdbapi-1.1.0.kinoplugin`.
 
 ## Desarrollo
 
 - `npm test` — pruebas con fixtures grabadas (sin red).
-- `npm run build` — empaqueta `src/` en `plugin.js`.
+- `npm run build` — empaqueta `src/` en `plugin.js`, solo con las consultas GraphQL que el código usa.
 - `node sdk/validate.mjs .` y `node sdk/run.mjs . <home|meta|resolve|screen> [args] [--device tv]` — validación y ejecución real contra IMDb.
 - **Regenerar datos:** `npm run sync` (lee desde `C:/Users/User/Downloads/imdb_client`).
 - **Regenerar fixtures:** `KINO_RECORD=1 node --test test/<archivo>.test.mjs`, archivo por archivo.
