@@ -86,6 +86,21 @@ test("titleCast de Breaking Bad: 'more' dos veces crece sin pasar 12 KB; botón 
   assert.ok(epBtn, "Episodios button in a row");
   const b = epBtn.children.find((c) => c.type === "Button");
   assert.equal(JSON.parse(b.onPressed.arg).route, "titlePersonEpisodes");
+  // TV: a tappable node is one focus stop, so the Episodios button must not hang under any node with its own onTap.
+  for (const t of check("titleCast", vm)) {
+    let found = 0;
+    const visit = (n, tapped) => {
+      if (!n || typeof n !== "object") return;
+      if (Array.isArray(n)) return n.forEach((x) => visit(x, tapped));
+      if (n.type === "Button" && /^Episodios/.test(n.labelText || "")) { found++; assert.ok(!tapped, "Episodios under a tappable node"); }
+      for (const v of Object.values(n)) visit(v, tapped || n.onTap !== undefined);
+    };
+    visit(t, false);
+    assert.ok(found > 0);
+  }
+  // keep paging until it stops: the tree stays within 600 nodes (check) in all three contexts
+  for (let i = 0; i < 10 && vm.next; i++) { vm = await T.titleCast.more(vm, P, {}); check("titleCast", vm); }
+  assert.ok(!vm.next || vm.items.length > n0);
 });
 
 test("titlePersonEpisodes de Bryan Cranston lista episodios", async () => {
@@ -154,4 +169,18 @@ test("titleCast carga aunque falle la consulta del nombre", async () => {
     assert.ok(vm.items.length > 0);
     assert.equal(vm.name, "");
   } finally { globalThis.kino = real; }
+});
+
+test("titleSynopsis de Matrix: Continuar lleva a la segunda parte, con el final, y el vm cabe en 12 KB", async () => {
+  const { vm, trees } = await all("titleSynopsis", MATRIX);
+  assert.equal(vm.p, 0);
+  assert.ok(vm.parts >= 2);
+  for (const t of trees) { assert.match(texts(t), /Parte 1 de/); assert.match(texts(t), /Continuar/); }
+  const v2 = await T.titleSynopsis.more(vm, MATRIX, {});
+  const trees2 = check("titleSynopsis", v2);
+  assert.equal(v2.p, 1);
+  assert.notEqual(v2.text, vm.text);
+  assert.ok(v2.text.length > 500);
+  for (const t of trees2) { assert.doesNotMatch(texts(t), /Continuar/); assert.match(texts(t), /Parte 2 de/); }
+  assert.equal((await T.titleSynopsis.more(v2, MATRIX, {})).p, 1);
 });

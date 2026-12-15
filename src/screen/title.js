@@ -76,7 +76,7 @@ function watchGroups(list) {
   for (const o of (list || []).slice(0, WATCH_MAX)) {
     let g = groups.find((x) => x.cat === o.category);
     if (!g) groups.push(g = { cat: o.category, opts: [] });
-    g.opts.push({ p: o.provider, ...(o.url ? { u: o.url } : {}), ...(o.logo ? { l: shortImg(o.logo) } : {}), ...(o.price ? { $: o.price } : {}) });
+    g.opts.push({ p: o.provider, ...(/^https:\/\//.test(o.url || "") && o.url.length <= 2048 ? { u: o.url } : {}), ...(o.logo ? { l: shortImg(o.logo) } : {}), ...(o.price ? { $: o.price } : {}) });
   }
   return groups;
 }

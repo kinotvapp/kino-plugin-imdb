@@ -8,7 +8,7 @@ import { slim, fat } from "./home.js";
 const T = 9000;
 const HOUR = 60 * 60 * 1000;
 const PAGE = 30;
-const CAP = 120; // paged lists stop here: ~110 bytes per slim title keeps the vm under 12 KB
+const CAP = 120; // paged lists stop here; the vm can reach ~13-20 KB, the real limit is the 64 KB screen state (pruned at 48 KB)
 const VCAP = 48; // videos weigh ~250 bytes each
 const PER_CAT = 8;
 

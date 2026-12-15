@@ -18,11 +18,13 @@ const notFound = () => kino.error("not_found", "title not found", { userMessage:
 // Titles whose query has no title text still get a header (one tiny extra request).
 const NAME_Q = `query($id: ID!) { title(id: $id) { ignoreUseGetUserPreferredTitleTxt: titleText{text} } }`;
 // The name is optional: a failed request leaves the header without it.
-const titleName = async (t, id) => nameOf(t) || nameOf((await gql(NAME_Q, { id }, { timeoutMs: T }).catch(() => ({}))).title);
+// Started in parallel with the main request so a route never chains two waits.
+const nameReq = (id) => gql(NAME_Q, { id }, { timeoutMs: T }).then((d) => nameOf(d?.title), () => "");
 
 // A page past the byte budget drops its tail and stops paging (the cursor would skip the dropped items).
-function fit(vm) {
-  while (vm.items.length > 1 && (vm.items.length > MAX_PAGED || JSON.stringify(vm).length > MAX_VM)) {
+// `heavy` (optional) adds a node budget: a screen tree over 600 nodes is cut by Kino.
+function fit(vm, heavy) {
+  while (vm.items.length > 1 && (vm.items.length > MAX_PAGED || JSON.stringify(vm).length > MAX_VM || heavy?.(vm))) {
     vm = { ...vm, items: vm.items.slice(0, -1) };
     delete vm.next;
   }
@@ -42,8 +44,8 @@ function paged(route, run, { conn, item, vars, es, en, none, body, size = 30, cu
   };
   return {
     async load({ id }) {
-      const p = await page(id);
-      return fit({ id, name: await titleName(p.t, id), total: p.total, items: p.items, ...(p.next ? { next: p.next } : {}) });
+      const [p, name] = await Promise.all([page(id), nameReq(id)]);
+      return fit({ id, name: nameOf(p.t) || name, total: p.total, items: p.items, ...(p.next ? { next: p.next } : {}) });
     },
     async more(vm, { id }) {
       if (!vm.next) return vm;
@@ -133,40 +135,67 @@ const titleConnections = paged("titleConnections", (v, o) => op("TitleConnection
   body: (vm) => entryList(vm.items.map((x) => ({ title: x.t, onTap: navTap("title", { id: x.id }) })), { key: "tc" }),
 });
 
-// The synopsis is long (up to ~17 KB): one plot, cut to what fits the vm; the spoiler warning goes first.
+// The synopsis is long (up to ~17 KB): shown in parts of ~9000 chars (cut at a line break); the vm keeps only the part number, "more" re-fetches.
+const PART = 9000;
+const parts = (text) => {
+  const out = [];
+  for (let o = 0; o < text.length;) {
+    let end = Math.min(text.length, o + PART);
+    if (end < text.length) { const nl = text.lastIndexOf("\n", end); if (nl > o + PART / 2) end = nl; }
+    out.push(text.slice(o, end).trim());
+    o = end;
+  }
+  return out;
+};
+const synopsis = async (id, p) => {
+  const [d, name] = await Promise.all([op("TitlePlotSynopsisQuery", { tconst: id, first: 1, after: "", contributionContext: { returnUrl: "" } }, { timeoutMs: T }), nameReq(id)]);
+  if (!d?.title) throw notFound();
+  const ps = parts(edges(d.title.plots)[0]?.plotText?.plainText || "");
+  const i = Math.min(p, Math.max(ps.length - 1, 0));
+  return { id, name: nameOf(d.title) || name, text: ps[i] || "", p: i, parts: ps.length };
+};
 const titleSynopsis = {
-  async load({ id }) {
-    const d = await op("TitlePlotSynopsisQuery", { tconst: id, first: 1, after: "", contributionContext: { returnUrl: "" } }, { timeoutMs: T });
-    if (!d?.title) throw notFound();
-    const text = edges(d.title.plots)[0]?.plotText?.plainText || "";
-    return { id, name: await titleName(d.title, id), text: cut(text, 9000) };
-  },
+  load: ({ id }) => synopsis(id, 0),
+  async more(vm, { id }) { return vm.p + 1 < vm.parts ? synopsis(id || vm.id, vm.p + 1) : vm; },
   view: (vm) => titled("Sinopsis completa", "Full synopsis", vm, vm.text ? [
     { type: "Card", variant: "outlined", key: "spoil", children: [txt("Esta sinopsis cuenta toda la trama, con spoilers.", "label", { textEn: "This synopsis tells the whole plot, spoilers included.", color: "warning" })] },
+    ...(vm.parts > 1 ? [txt(`Parte ${vm.p + 1} de ${vm.parts}`, "caption", { textEn: `Part ${vm.p + 1} of ${vm.parts}`, color: "muted" })] : []),
     ...vm.text.split(/\n\s*\n/).map((p, i) => ({ ...txt(p), key: "sy" + i })),
+    vm.p + 1 < vm.parts ? button(["Continuar", "Continue"], tap("more", { route: "titleSynopsis", params: { id: vm.id } })) : null,
   ] : [empty(["Sin sinopsis completa", "No full synopsis"])]),
 };
 
 // ---- full cast and crew: grouped by job, paged by IMDb cursor ----
 const mapCast = (p) => ({ p: p.id, n: p.name, ...(p.image ? { i: shortImg(p.image) } : {}), j: p.job, ...(p.character ? { c: cut(p.character, 60) } : {}), ...(p.episodes > 0 ? { e: p.episodes } : {}) });
-const castRow = (x, id, key) => ({
-  type: "Row", key, gap: 12, crossAxisAlignment: "center", onTap: navTap("person", { id: x.p }), children: [
+// A tappable node is one focus stop on TV: with an Episodios button the person tap goes on an inner row, the button is its sibling.
+const castRow = (x, id, key) => {
+  const who = [
     { type: "CircleAvatar", radius: 24, ...(x.i ? { image: fullImg(x.i) } : {}), text: x.n.slice(0, 2).toUpperCase(), labelText: x.n },
     { type: "Column", flex: 1, gap: 4, children: [txt(x.n, "h5", { maxLines: 1 }), ...(x.c ? [txt(x.c, "caption", { color: "muted", maxLines: 1 })] : [])] },
-    ...(x.e ? [button([`Episodios (${x.e})`, `Episodes (${x.e})`], navTap("titlePersonEpisodes", { id, nm: x.p }))] : []),
-  ],
-});
+  ];
+  const open = navTap("person", { id: x.p });
+  if (!x.e) return { type: "Row", key, gap: 12, crossAxisAlignment: "center", onTap: open, children: who };
+  return {
+    type: "Row", key, gap: 12, crossAxisAlignment: "center", children: [
+      { type: "Row", flex: 1, gap: 12, crossAxisAlignment: "center", onTap: open, children: who },
+      button([`Episodios (${x.e})`, `Episodes (${x.e})`], navTap("titlePersonEpisodes", { id, nm: x.p })),
+    ],
+  };
+};
+// Node estimate of the rendered cast (~7 per row, +3 with the button, +3 per job header) against Kino's 600 cut, with room for the frame.
+const castNodes = (vm) => vm.items.reduce((n, x, i) => n + 7 + (x.e ? 3 : 0) + (x.j !== vm.items[i - 1]?.j ? 3 : 0), 0);
+const castHeavy = (vm) => castNodes(vm) > 540;
 const titleCast = {
   async load({ id }) {
     const [p, name] = await Promise.all([fullCastPage(id, undefined, { first: 40, timeoutMs: T }), gql(NAME_Q, { id }, { timeoutMs: T }).catch(() => ({}))]);
     if (!p) throw notFound();
-    return fit({ id, name: nameOf(name.title), items: p.people.map(mapCast), ...(p.next ? { next: p.next } : {}) });
+    return fit({ id, name: nameOf(name.title), items: p.people.map(mapCast), ...(p.next ? { next: p.next } : {}) }, castHeavy);
   },
   async more(vm, { id }) {
     if (!vm.next) return vm;
     const p = await fullCastPage(id || vm.id, vm.next, { first: 40, timeoutMs: T });
     const { next, ...rest } = vm;
-    return fit({ ...rest, items: vm.items.concat((p?.people || []).map(mapCast)), ...(p?.next ? { next: p.next } : {}) });
+    return fit({ ...rest, items: vm.items.concat((p?.people || []).map(mapCast)), ...(p?.next ? { next: p.next } : {}) }, castHeavy);
   },
   view: (vm) => {
     const out = [];

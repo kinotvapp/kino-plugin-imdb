@@ -723,6 +723,10 @@ var scrollKey = (k) => {
   return c.slice(0, 118) + "~" + h.toString(36).slice(0, 9);
 };
 var scroll = (body, pad2, sk) => body.type === "ListView" || body.type === "SingleChildScrollView" ? { ...body, flex: 1, ...sk ? { key: scrollKey(sk) } : {} } : { type: "SingleChildScrollView", flex: 1, ...sk ? { key: scrollKey(sk) } : {}, children: [{ type: "Column", padding: pad2, gap: 16, children: [body] }] };
+var barTabs = (ts, currentTab) => {
+  const cur = ts.find((tb) => tb.id === currentTab);
+  return cur && !ts.slice(0, 5).includes(cur) ? [...ts.slice(0, 4), cur] : ts.slice(0, 5);
+};
 var navBar = (nav, currentTab) => ({
   type: "NavigationBar",
   value: nav.some((tb) => tb.id === currentTab) ? currentTab : nav[0].id,
@@ -734,7 +738,7 @@ function scaffold(ctx, { title, body, tabs: tabs13, currentTab, back, scrollId, 
   const searchBtn = { type: "IconButton", icon: "search", ...lbl("Buscar", "Search"), onPressed: navTap("search") };
   const name = title || "KIMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
-    const nav = ts.slice(0, 5);
+    const nav = barTabs(ts, currentTab);
     return {
       type: "Scaffold",
       immersive: true,
@@ -770,7 +774,7 @@ function scaffold(ctx, { title, body, tabs: tabs13, currentTab, back, scrollId, 
     body: main.type === "ListView" ? { type: "Column", flex: 1, background: "surface", children: [main] } : { ...main, background: "surface" },
     // System Back on a tab other than Inicio goes to Inicio; on Inicio it closes as usual.
     ...cur ? { onBack: toHome } : {},
-    ...!back && !tv && ts.slice(0, 5).length >= 2 ? { bottomNavigationBar: navBar(ts.slice(0, 5), currentTab) } : {}
+    ...!back && !tv && ts.slice(0, 5).length >= 2 ? { bottomNavigationBar: navBar(barTabs(ts, currentTab), currentTab) } : {}
   };
 }
 
@@ -1847,7 +1851,7 @@ function watchGroups(list2) {
   for (const o of (list2 || []).slice(0, WATCH_MAX)) {
     let g = groups.find((x) => x.cat === o.category);
     if (!g) groups.push(g = { cat: o.category, opts: [] });
-    g.opts.push({ p: o.provider, ...o.url ? { u: o.url } : {}, ...o.logo ? { l: shortImg(o.logo) } : {}, ...o.price ? { $: o.price } : {} });
+    g.opts.push({ p: o.provider, .../^https:\/\//.test(o.url || "") && o.url.length <= 2048 ? { u: o.url } : {}, ...o.logo ? { l: shortImg(o.logo) } : {}, ...o.price ? { $: o.price } : {} });
   }
   return groups;
 }
@@ -2288,9 +2292,9 @@ var titled2 = (es, en, vm, children) => ({
 });
 var notFound3 = () => kino.error("not_found", "title not found", { userMessage: "No encontramos ese t\xEDtulo en IMDb." });
 var NAME_Q = `query($id: ID!) { title(id: $id) { ignoreUseGetUserPreferredTitleTxt: titleText{text} } }`;
-var titleName = async (t2, id) => nameOf2(t2) || nameOf2((await gql(NAME_Q, { id }, { timeoutMs: T3 }).catch(() => ({}))).title);
-function fit(vm) {
-  while (vm.items.length > 1 && (vm.items.length > MAX_PAGED || JSON.stringify(vm).length > MAX_VM)) {
+var nameReq = (id) => gql(NAME_Q, { id }, { timeoutMs: T3 }).then((d) => nameOf2(d?.title), () => "");
+function fit(vm, heavy) {
+  while (vm.items.length > 1 && (vm.items.length > MAX_PAGED || JSON.stringify(vm).length > MAX_VM || heavy?.(vm))) {
     vm = { ...vm, items: vm.items.slice(0, -1) };
     delete vm.next;
   }
@@ -2308,8 +2312,8 @@ function paged2(route, run3, { conn, item, vars, es, en, none, body, size = 30, 
   };
   return {
     async load({ id }) {
-      const p = await page(id);
-      return fit({ id, name: await titleName(p.t, id), total: p.total, items: p.items, ...p.next ? { next: p.next } : {} });
+      const [p, name] = await Promise.all([page(id), nameReq(id)]);
+      return fit({ id, name: nameOf2(p.t) || name, total: p.total, items: p.items, ...p.next ? { next: p.next } : {} });
     },
     async more(vm, { id }) {
       if (!vm.next) return vm;
@@ -2412,42 +2416,71 @@ var titleConnections = paged2("titleConnections", (v, o) => op("TitleConnections
   item: (n) => n.associatedTitle?.id && nameOf2(n.associatedTitle) && { id: n.associatedTitle.id, t: cut(nameOf2(n.associatedTitle), 100) },
   body: (vm) => entryList(vm.items.map((x) => ({ title: x.t, onTap: navTap("title", { id: x.id }) })), { key: "tc" })
 });
+var PART = 9e3;
+var parts = (text2) => {
+  const out = [];
+  for (let o = 0; o < text2.length; ) {
+    let end = Math.min(text2.length, o + PART);
+    if (end < text2.length) {
+      const nl = text2.lastIndexOf("\n", end);
+      if (nl > o + PART / 2) end = nl;
+    }
+    out.push(text2.slice(o, end).trim());
+    o = end;
+  }
+  return out;
+};
+var synopsis = async (id, p) => {
+  const [d, name] = await Promise.all([op("TitlePlotSynopsisQuery", { tconst: id, first: 1, after: "", contributionContext: { returnUrl: "" } }, { timeoutMs: T3 }), nameReq(id)]);
+  if (!d?.title) throw notFound3();
+  const ps = parts(edges(d.title.plots)[0]?.plotText?.plainText || "");
+  const i = Math.min(p, Math.max(ps.length - 1, 0));
+  return { id, name: nameOf2(d.title) || name, text: ps[i] || "", p: i, parts: ps.length };
+};
 var titleSynopsis = {
-  async load({ id }) {
-    const d = await op("TitlePlotSynopsisQuery", { tconst: id, first: 1, after: "", contributionContext: { returnUrl: "" } }, { timeoutMs: T3 });
-    if (!d?.title) throw notFound3();
-    const text2 = edges(d.title.plots)[0]?.plotText?.plainText || "";
-    return { id, name: await titleName(d.title, id), text: cut(text2, 9e3) };
+  load: ({ id }) => synopsis(id, 0),
+  async more(vm, { id }) {
+    return vm.p + 1 < vm.parts ? synopsis(id || vm.id, vm.p + 1) : vm;
   },
   view: (vm) => titled2("Sinopsis completa", "Full synopsis", vm, vm.text ? [
     { type: "Card", variant: "outlined", key: "spoil", children: [txt2("Esta sinopsis cuenta toda la trama, con spoilers.", "label", { textEn: "This synopsis tells the whole plot, spoilers included.", color: "warning" })] },
-    ...vm.text.split(/\n\s*\n/).map((p, i) => ({ ...txt2(p), key: "sy" + i }))
+    ...vm.parts > 1 ? [txt2(`Parte ${vm.p + 1} de ${vm.parts}`, "caption", { textEn: `Part ${vm.p + 1} of ${vm.parts}`, color: "muted" })] : [],
+    ...vm.text.split(/\n\s*\n/).map((p, i) => ({ ...txt2(p), key: "sy" + i })),
+    vm.p + 1 < vm.parts ? button(["Continuar", "Continue"], tap("more", { route: "titleSynopsis", params: { id: vm.id } })) : null
   ] : [empty(["Sin sinopsis completa", "No full synopsis"])])
 };
 var mapCast = (p) => ({ p: p.id, n: p.name, ...p.image ? { i: shortImg(p.image) } : {}, j: p.job, ...p.character ? { c: cut(p.character, 60) } : {}, ...p.episodes > 0 ? { e: p.episodes } : {} });
-var castRow = (x, id, key) => ({
-  type: "Row",
-  key,
-  gap: 12,
-  crossAxisAlignment: "center",
-  onTap: navTap("person", { id: x.p }),
-  children: [
+var castRow = (x, id, key) => {
+  const who = [
     { type: "CircleAvatar", radius: 24, ...x.i ? { image: fullImg(x.i) } : {}, text: x.n.slice(0, 2).toUpperCase(), labelText: x.n },
-    { type: "Column", flex: 1, gap: 4, children: [txt2(x.n, "h5", { maxLines: 1 }), ...x.c ? [txt2(x.c, "caption", { color: "muted", maxLines: 1 })] : []] },
-    ...x.e ? [button([`Episodios (${x.e})`, `Episodes (${x.e})`], navTap("titlePersonEpisodes", { id, nm: x.p }))] : []
-  ]
-});
+    { type: "Column", flex: 1, gap: 4, children: [txt2(x.n, "h5", { maxLines: 1 }), ...x.c ? [txt2(x.c, "caption", { color: "muted", maxLines: 1 })] : []] }
+  ];
+  const open = navTap("person", { id: x.p });
+  if (!x.e) return { type: "Row", key, gap: 12, crossAxisAlignment: "center", onTap: open, children: who };
+  return {
+    type: "Row",
+    key,
+    gap: 12,
+    crossAxisAlignment: "center",
+    children: [
+      { type: "Row", flex: 1, gap: 12, crossAxisAlignment: "center", onTap: open, children: who },
+      button([`Episodios (${x.e})`, `Episodes (${x.e})`], navTap("titlePersonEpisodes", { id, nm: x.p }))
+    ]
+  };
+};
+var castNodes = (vm) => vm.items.reduce((n, x, i) => n + 7 + (x.e ? 3 : 0) + (x.j !== vm.items[i - 1]?.j ? 3 : 0), 0);
+var castHeavy = (vm) => castNodes(vm) > 540;
 var titleCast = {
   async load({ id }) {
     const [p, name] = await Promise.all([fullCastPage(id, void 0, { first: 40, timeoutMs: T3 }), gql(NAME_Q, { id }, { timeoutMs: T3 }).catch(() => ({}))]);
     if (!p) throw notFound3();
-    return fit({ id, name: nameOf2(name.title), items: p.people.map(mapCast), ...p.next ? { next: p.next } : {} });
+    return fit({ id, name: nameOf2(name.title), items: p.people.map(mapCast), ...p.next ? { next: p.next } : {} }, castHeavy);
   },
   async more(vm, { id }) {
     if (!vm.next) return vm;
     const p = await fullCastPage(id || vm.id, vm.next, { first: 40, timeoutMs: T3 });
     const { next, ...rest } = vm;
-    return fit({ ...rest, items: vm.items.concat((p?.people || []).map(mapCast)), ...p?.next ? { next: p.next } : {} });
+    return fit({ ...rest, items: vm.items.concat((p?.people || []).map(mapCast)), ...p?.next ? { next: p.next } : {} }, castHeavy);
   },
   view: (vm) => {
     const out = [];

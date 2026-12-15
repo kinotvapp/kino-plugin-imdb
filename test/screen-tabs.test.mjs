@@ -152,6 +152,18 @@ test("phone: every root tab uses the same bottom NavigationBar, never a TabBar i
   }
 });
 
+test("phone: on Buscar (6th tab) the bar's 5th slot is Buscar, selected, and Inicio stays", async () => {
+  for (const caps of [[], ["immersive"]]) {
+    const ctx = { ...base, device: "phone", caps, insets: { top: 24, bottom: 16 } };
+    const state = { ...(await open("home", ctx)), tab: "search" };
+    const nav = (await screen({ ...ctx, state })).bottomNavigationBar;
+    assert.equal(nav.value, "search");
+    assert.equal(nav.items.length, 5);
+    assert.equal(nav.items[0].key, "home");
+    assert.equal(nav.items[4].key, "search");
+  }
+});
+
 test("pushed routes keep no tab bar; TV keeps its TabBar when not immersive", async () => {
   const state = await open("home", ctxs[0]);
   const nav = await screenEvent({ name: "nav", arg: JSON.stringify({ route: "grid", params: { rowId: "popularmovies" } }), ...ctxs[0], state });
