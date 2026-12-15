@@ -150,3 +150,46 @@ test("timeouts <= 4500", async () => {
     assert.ok(s.fetches > 0 && s.timeouts.every((t) => t <= 4500), `${name}: ${s.timeouts}`);
   }
 });
+
+test("watch de Matrix", async () => {
+  const w = await check("watch", { id: "tt0133093" });
+  assert.ok(w.length > 0 && w.every((o) => o.provider && o.category));
+});
+
+test("watch con país inválido o id inválido lanza", async () => {
+  await assert.rejects(d.proto_imdb_watch({ id: "tt0133093", country: "XX" }), { code: "not_found" });
+  await assert.rejects(d.proto_imdb_watch({ id: "603" }), { code: "not_found" });
+});
+
+test("fullCast de Matrix pagina", async () => {
+  const p1 = await check("fullCast", { id: "tt0133093" });
+  assert.equal(p1.people.length, 50);
+  assert.ok(p1.next);
+  const p2 = await check("fullCast", { id: "tt0133093", after: p1.next });
+  assert.ok(p2.people.length > 0);
+});
+
+test("fullCast inválido lanza; desconocido es vacío", async () => {
+  await assert.rejects(d.proto_imdb_fullCast({ id: "nm0000206" }), { code: "not_found" });
+  assert.deepEqual(await check("fullCast", { id: "tt99999999" }), { people: [] });
+});
+
+test("fromTmdb usa kino.meta y cachea el tt", async () => {
+  const real = globalThis.kino;
+  let n = 0;
+  globalThis.kino = { ...real, meta: async () => { n++; return { ids: { imdb: "tt0133093", tmdb: 603 } }; } };
+  try {
+    assert.deepEqual(await check("fromTmdb", { tmdb: 603, kind: "movie" }), { id: "tt0133093" });
+    assert.deepEqual(await check("fromTmdb", { tmdb: 603, kind: "movie" }), { id: "tt0133093" });
+    assert.equal(n, 1);
+  } finally { globalThis.kino = real; }
+});
+
+test("fromTmdb desconocido es null y kind inválido lanza", async () => {
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, meta: async () => null };
+  try { assert.equal(await check("fromTmdb", { tmdb: 999001, kind: "movie" }), null); } finally { globalThis.kino = real; }
+  globalThis.kino = { ...real, meta: undefined };
+  try { assert.equal(await check("fromTmdb", { tmdb: 999002, kind: "series" }), null); } finally { globalThis.kino = real; }
+  await assert.rejects(d.proto_imdb_fromTmdb({ tmdb: 603, kind: "anime" }), { code: "not_found" });
+});

@@ -4,10 +4,10 @@ import { copyFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const API_OPS = ["NameOverviewQuery", "TitleImagesQuery", "NameImagesQuery", "VideoPlaybackQuery"];
+export const API_OPS = ["NameOverviewQuery", "TitleImagesQuery", "NameImagesQuery", "VideoPlaybackQuery", "TitleWatchOptionsByCategoryQuery", "FullCastAndCrewQuery"];
 const root = resolve(import.meta.dirname, "..");
 const door = resolve(root, "src/door.js").replace(/\\/g, "/");
-const six = ["search", "title", "cast", "trailer", "images", "person"].map((n) => "proto_imdb_" + n);
+const six = ["search", "title", "cast", "trailer", "images", "person", "watch", "fullCast", "fromTmdb"].map((n) => "proto_imdb_" + n);
 const tables = {
   [resolve(root, "src/data/operations.js")]: "src/data/operations.js",
   [resolve(root, "src/data/examples.js")]: "src/data/examples.js",

@@ -3,6 +3,8 @@ import { gql, op, cached, suggest } from "./net.js";
 import { imageUrl, edges, titleItem } from "./parse.js";
 import { resolve, trailerRef } from "./video.js";
 import { pageImages } from "./screen/media.js";
+import { watchOptions } from "./watch.js";
+import { fullCastPage } from "./credits.js";
 
 const HALF_DAY = 12 * 3600 * 1000;
 const TIMEOUT = 4500; // the door has 10 s in total
@@ -142,4 +144,29 @@ export async function proto_imdb_person({ id }) {
       knownFor,
     });
   });
+}
+
+const COUNTRIES = ["US", "CA", "GB", "ES", "MX"];
+const DAY30 = 30 * 24 * 3600 * 1000;
+
+export async function proto_imdb_watch({ id, country }) {
+  assertId(id, /^tt\d+$/);
+  if (country != null && !COUNTRIES.includes(country)) throw kino.error("not_found", `bad country ${country}`, { userMessage: "Ese país no está disponible." });
+  return watchOptions(id, { country, timeoutMs: TIMEOUT });
+}
+
+export async function proto_imdb_fullCast({ id, after }) {
+  assertId(id, /^tt\d+$/);
+  return (await fullCastPage(id, after, { timeoutMs: TIMEOUT })) || { people: [] };
+}
+
+// A throw from kino.meta is a real failure and propagates; only "unknown" is null.
+export async function proto_imdb_fromTmdb({ tmdb, kind }) {
+  if (kind !== "movie" && kind !== "series") throw kino.error("not_found", `bad kind ${kind}`, { userMessage: "Tipo no válido." });
+  if (typeof kino.meta !== "function") return null;
+  const tt = await cached(`imdb.door.tmdb.${kind}.${tmdb}`, DAY30, async () => {
+    const m = await kino.meta({ type: kind, ids: { tmdb } });
+    return m?.ids?.imdb || undefined; // undefined: not cached, so a later Kino may know it
+  });
+  return tt ? { id: tt } : null;
 }

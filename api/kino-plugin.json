@@ -58,6 +58,30 @@
             "id": "string"
           },
           "out": "PersonDetail?"
+        },
+        "watch": {
+          "in": {
+            "id": "string",
+            "country": "string?"
+          },
+          "out": "WatchOption[]"
+        },
+        "fullCast": {
+          "in": {
+            "id": "string",
+            "after": "string?"
+          },
+          "out": {
+            "people": "CastMember[]",
+            "next": "string?"
+          }
+        },
+        "fromTmdb": {
+          "in": {
+            "tmdb": "number",
+            "kind": "string"
+          },
+          "out": "TitleRef?"
         }
       },
       "types": {
@@ -106,6 +130,24 @@
         "Image": {
           "url": "string",
           "caption": "string?"
+        },
+        "TitleRef": {
+          "id": "string"
+        },
+        "WatchOption": {
+          "provider": "string",
+          "category": "string",
+          "url": "string?",
+          "logo": "string?",
+          "price": "string?"
+        },
+        "CastMember": {
+          "id": "string",
+          "name": "string",
+          "image": "string?",
+          "job": "string",
+          "character": "string?",
+          "episodes": "number?"
         }
       }
     }

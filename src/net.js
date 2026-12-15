@@ -25,12 +25,12 @@ export function dataLang() {
   return String(kino.lang || "es").toLowerCase().startsWith("en") ? "en" : "es";
 }
 
-export function headers() {
+export function headers(country) {
   return {
     "x-imdb-client-name": "imdb-app-android",
     "x-imdb-client-version": APP_VERSION,
     "x-imdb-user-language": dataLang() === "en" ? "en-US" : "es-ES",
-    "x-imdb-user-country": kino.config.get("country") || "US",
+    "x-imdb-user-country": country || kino.config.get("country") || "US",
     "content-type": "application/json",
     "x-amzn-sessionid": sessionId(),
   };
@@ -50,8 +50,8 @@ async function getJson(url, init) {
 }
 
 // opts.timeoutMs caps one request (default 15 s): callers chaining requests inside a 20 s budget pass less.
-export async function gql(query, variables = {}, { timeoutMs } = {}) {
-  const json = await getJson(GRAPHQL, { method: "POST", headers: headers(), body: { json: { query, variables } }, ...(timeoutMs ? { timeoutMs } : {}) });
+export async function gql(query, variables = {}, { timeoutMs, country } = {}) {
+  const json = await getJson(GRAPHQL, { method: "POST", headers: headers(country), body: { json: { query, variables } }, ...(timeoutMs ? { timeoutMs } : {}) });
   if (json && json.errors) kino.log("imdb graphql errors", JSON.stringify(json.errors).slice(0, 500));
   if (!json || !json.data) throw unavailable("no data");
   return json.data;
@@ -73,8 +73,9 @@ export async function suggest(q, opts = {}) {
 }
 
 // The key carries the data language and country: both change what IMDb answers.
-export async function cached(key, ttlMs, fn) {
-  key = `${key}|${dataLang()}|${kino.config.get("country") || "US"}`;
+// country (optional) overrides the configured one, in the key too.
+export async function cached(key, ttlMs, fn, country) {
+  key = `${key}|${dataLang()}|${country || kino.config.get("country") || "US"}`;
   const hit = kino.storage.get(key);
   if (hit != null) { try { return JSON.parse(hit); } catch (_) { /* refetch */ } }
   const value = await fn();
