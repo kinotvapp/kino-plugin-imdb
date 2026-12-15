@@ -160,3 +160,29 @@ test("pushed routes keep no tab bar; TV keeps its TabBar when not immersive", as
   const tv = await screen({ ...base, device: "tv", caps: [], state });
   assert.ok(JSON.stringify(tv.appBar).includes("TabBar"));
 });
+
+test("phone root tabs: Inicio has Close, the others show their name with Back that switches to Inicio", async () => {
+  const labels = { rankings: "Rankings", news: "Noticias", cinemas: "Cines", search: "Buscar" };
+  for (const caps of [[], ["immersive"]]) {
+    const ctx = { ...base, device: "phone", caps };
+    const homeState = await open("home", ctx);
+    const home = await screen({ ...ctx, state: homeState });
+    ok(home);
+    assert.equal(home.immersive, undefined);
+    assert.equal(home.appBar.mergeWithKinoBar, true);
+    assert.equal(home.appBar.title, "IMDb");
+    assert.deepEqual(home.appBar.leading.onPressed, { close: true });
+    assert.equal(home.onBack, undefined);
+    for (const [id, label] of Object.entries(labels)) {
+      const state = { ...homeState, tab: id };
+      const t = await screen({ ...ctx, state });
+      ok(t);
+      assert.equal(t.appBar.title, label);
+      assert.equal(t.appBar.leading.icon, "arrow_back");
+      assert.deepEqual(t.appBar.leading.onPressed, { event: "tab", arg: "home" });
+      assert.deepEqual(t.onBack, t.appBar.leading.onPressed);
+      const back = await screenEvent({ name: "tab", arg: t.appBar.leading.onPressed.arg, ...ctx, state });
+      assert.equal(back.state.tab, "home");
+    }
+  }
+});

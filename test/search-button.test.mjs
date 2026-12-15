@@ -48,14 +48,16 @@ for (const [name, ctx] of layouts) {
           assert.equal(b[0].labelText, "Buscar");
           assert.equal(b[0].labelTextEn, "Search");
         }
-        if (name === "phone immersive" && view === heroView) {
-          const rowOf = (t) => { let row; walk(t, (n) => n.key === "hero-top" && (row = n.children[1])); return row; };
-          assert.deepEqual(rowOf(root).children.map((c) => c.icon), ["search"], "alone at the start on the root");
-          assert.deepEqual(rowOf(deep).children.map((c) => c.icon), ["arrow_back", "search"], "next to Back on pushed routes");
-          assert.equal(rowOf(root).height, 48);
-          walk(root, (n) => assert.ok(n.type !== "IconButton" || !n.positioned));
+        if (name !== "tv") {
+          for (const t of [root, deep]) {
+            assert.equal(t.immersive, undefined, "no immersive Scaffold on phone");
+            assert.equal(t.appBar.mergeWithKinoBar, true);
+            assert.deepEqual(t.appBar.actions, [found(t)[0]], "search only in the AppBar actions (end)");
+          }
+          assert.equal(root.appBar.leading.icon, "close");
+          assert.equal(deep.appBar.leading.icon, "arrow_back");
         }
-        if (name === "phone") assert.deepEqual(root.appBar.actions, [found(root)[0]]);
+        
         if (name === "phone immersive" && view === heroView) {
           const playing = await screen({ ...ctx, state: { vm: { [vmKey("deep", {})]: { playing: true } } }, route: { name: "deep", params: {} } });
           ok(playing);

@@ -27,61 +27,41 @@ const find = (t, p) => { const o = []; walk(t, (n, path) => p(n) && o.push({ n, 
 const vm = await T.title.load({ id: "tt0133093" }, {});
 const titleTree = (ctx) => ok(ui.scaffold(ctx, { body: T.title.view(vm, ctx), back: true }));
 
-test("title on phone with immersive cap: solid top band, 16:9 picture, info below, Back at the start, top-end free", () => {
+test("title on phone with immersive cap: merged AppBar (Back start, Search end), unpadded 16:9 hero, info below", () => {
   const t = titleTree(imm);
   assert.equal(t.type, "Scaffold");
-  assert.equal(t.immersive, true);
-  assert.equal(t.appBar, undefined);
+  assert.equal(t.immersive, undefined, "no immersive Scaffold on phone");
+  assert.equal(t.appBar.mergeWithKinoBar, true);
+  assert.equal(t.appBar.leading.onPressed, "back");
+  assert.deepEqual(t.appBar.actions.map((a) => a.icon), ["search"]);
   const [img] = find(t, (n) => n.type === "Image" && n.fit === "cover");
   assert.ok(img, "hero image");
   assert.equal(img.n.aspect, "16:9");
   for (const a of img.path) assert.ok(!a.padding, "no padding above the hero image: " + a.type);
-  // No scrims: nothing translucent, nothing positioned but the centred play control.
+  // No scrims or bands: nothing translucent, nothing positioned but the centred play control; controls live in the AppBar.
   assert.equal(find(t, (n) => n.opacity != null).length, 0, "no opacity scrims");
+  assert.equal(find(t, (n) => n.key === "hero-top").length, 0);
   assert.deepEqual(find(t, (n) => n.positioned).map((x) => x.n.positioned), [{ left: 0, right: 0, top: 0, bottom: 0 }]);
-  const [band] = find(t, (n) => n.key === "hero-top");
-  assert.equal(band.n.background, "surface");
-  assert.equal(band.n.opacity, undefined);
-  assert.ok(band.n.children[0].type === "SizedBox" && band.n.children[0].height >= insets.top, "band height uses insets.top");
-  const row = band.n.children[1];
-  assert.equal(row.height, 48);
-  assert.equal(row.children[0].onPressed, "back", "Back first, at the start");
-  assert.equal(row.children[1].icon, "search");
-  assert.ok(row.children.every((c) => c.type === "IconButton"));
-  assert.equal(find(t, (n) => n.type === "IconButton" && n.positioned?.right != null).length, 0);
-  assert.equal(find(t, (n) => n.onPressed?.close).length, 0);
-  // The picture comes right after the band; title and meta live below it, clipped by lines, never by characters.
+  assert.equal(find(t, (n) => n.type === "SizedBox").length, 0, "no inset spacers");
   const [hero] = find(t, (n) => n.key === "hero-edge");
-  assert.equal(hero.n.children[0].key, "hero-top");
   const kids = hero.n.children;
-  assert.ok(find(kids[1], (n) => n.type === "Image").length === 1);
-  const info = kids[2];
+  assert.ok(find(kids[0], (n) => n.type === "Image").length === 1);
+  const info = kids[1];
   assert.equal(info.padding, 16);
-  const title = info.children[0];
-  assert.equal(title.style, "h2");
-  assert.equal(title.maxLines, 2);
+  assert.equal(info.children[0].style, "h2");
+  assert.equal(info.children[0].maxLines, 2);
   assert.equal(info.children[1].color, "muted");
   assert.ok(find(t, (n) => n.padding === 16).length, "body sections keep 16 dp");
 });
 
-test("immersive hero: playing swaps the picture for a 16:9 video in the same slot; close control at the start", () => {
+test("immersive hero: playing swaps the picture for a 16:9 video; close-video at the start of the video, AppBar unchanged", () => {
   const ctx = imm;
   const playing = ok(ui.scaffold(ctx, { body: T.title.view({ ...vm, playing: true }, ctx), back: true }));
   assert.equal(find(playing, (n) => n.type === "video" && n.aspect === "16:9").length, 1);
   assert.equal(find(playing, (n) => n.type === "Image" && n.fit === "cover").length, 0);
-  const [band] = find(playing, (n) => n.key === "hero-top");
-  const icons = band.n.children[1].children.map((c) => c.icon);
-  assert.deepEqual(icons, ["arrow_back", "search", "close"]);
-});
-
-test("home trending hero on immersive phone uses the same structure", () => {
-  const hv = { hero: { id: "tt1", title: "H", year: 2025, text: "x".repeat(300), vid: "vi1", image: "https://x.test/h.jpg" }, rows: [], born: [], news: [] };
-  const t = ok(ui.scaffold(imm, { body: home.view(hv, imm), tabs: [{ id: "a", label: ["A", "A"] }, { id: "b", label: ["B", "B"] }], currentTab: "a" }));
-  const [img] = find(t, (n) => n.type === "Image" && n.fit === "cover");
-  assert.equal(img.n.aspect, "16:9");
-  assert.equal(find(t, (n) => n.opacity != null).length, 0);
-  const [tx] = find(t, (n) => n.type === "Text" && n.text === "x".repeat(300));
-  assert.equal(tx.n.maxLines, 3, "synopsis clipped by lines, not characters");
+  const [bar] = find(playing, (n) => n.key === "hero-bar");
+  assert.deepEqual(bar.n.children.map((c) => c.icon), ["close"]);
+  assert.deepEqual(playing.appBar.actions.map((a) => a.icon), ["search"]);
 });
 
 test("title without the cap keeps heroCard under an AppBar", () => {
@@ -97,13 +77,29 @@ test("TV path unchanged", () => {
   assert.equal(find(t, (n) => n.type === "heroCard" || n.key === "hero-edge").length, 0);
 });
 
-test("home root in immersive phone keeps all 5 tabs", () => {
+test("home root on phone: merged AppBar with Close, search at the end, bottom NavigationBar with all 5 tabs", () => {
   const hv = { hero: { id: "tt1", title: "H", year: 2025, text: "x", vid: "vi1", image: "https://x.test/h.jpg" }, rows: [], born: [], news: [] };
   const tabs = [1, 2, 3, 4, 5].map((i) => ({ id: "t" + i, label: ["T" + i, "T" + i], icon: "home" }));
   const t = ok(ui.scaffold(imm, { body: home.view(hv, imm), tabs, currentTab: "t1" }));
-  assert.equal(t.immersive, true);
+  assert.equal(t.immersive, undefined);
   assert.equal(t.bottomNavigationBar.items.length, 5);
-  assert.deepEqual(find(t, (n) => n.type === "IconButton").map((x) => x.n.icon), ["search"], "root has no Back, only search");
+  assert.equal(t.appBar.title, "IMDb");
+  assert.deepEqual(t.appBar.leading.onPressed, { close: true });
+  assert.deepEqual(t.appBar.actions.map((a) => a.icon), ["search"]);
+  assert.equal(t.onBack, undefined, "system Back closes on Inicio");
+});
+
+test("other root tab: bar shows the tab's name with Back to Inicio (button and system Back)", () => {
+  const tabs = [{ id: "home", label: ["Inicio", "Home"] }, { id: "rankings", label: ["Rankings", "Rankings"] }, { id: "news", label: ["Noticias", "News"] }];
+  for (const ctx of [plain, imm]) {
+    const t = ok(ui.scaffold(ctx, { body: ui.textBlock(null, "x"), tabs, currentTab: "news" }));
+    assert.equal(t.appBar.title, "Noticias");
+    assert.equal(t.appBar.titleEn, "News");
+    assert.equal(t.appBar.leading.icon, "arrow_back");
+    assert.deepEqual(t.appBar.leading.onPressed, { event: "tab", arg: "home" });
+    assert.deepEqual(t.onBack, { event: "tab", arg: "home" });
+    assert.equal(t.bottomNavigationBar.value, "news");
+  }
 });
 
 test("body scroll key is per route: same route same key, different routes differ", () => {

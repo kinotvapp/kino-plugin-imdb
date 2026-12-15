@@ -87,7 +87,6 @@ export function personRow(title, people, { key } = {}) {
   return { type: "Column", gap: 8, children: [header(title), hscroll(tiles)] };
 }
 
-const SIZES = [16, 24, 32, 40, 48]; // height scale, to clear insets.bottom
 const EDGE = "hero-edge";
 const edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
 const VIDEO = (ref) => ({ type: "video", key: "hero-video", source: { ref }, aspect: "16:9" });
@@ -101,9 +100,9 @@ const info = ({ title, subtitle, text: body, chips, buttons }) => [
 const playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tráiler", "Watch trailer"), onPressed: play });
 const stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
 
-// Full-bleed phone hero (heroCard has no edge-to-edge option), no overlays: [top band slot] + 16:9 picture (or the inline
-// video in the same slot) + the info below it with 16 dp sides. scaffold() fills the band slot (solid, insets.top + one
-// 48 dp row of start-side controls); `hero-bar` holds the close-video control while playing.
+// Full-bleed phone hero (heroCard has no edge-to-edge option), no overlays: 16:9 picture (or the inline video in the same
+// slot) + the info below it with 16 dp sides. While the video plays, a `hero-bar` row above it holds the close-video control.
+// scaffold() puts this block unpadded in the scroll; the AppBar above it carries Close/Back and Search.
 function edgeHero({ image, play, stop, video, ...o }) {
   const media = video ? VIDEO(video) : {
     type: "Stack", key: "hero-media", children: [
@@ -112,7 +111,7 @@ function edgeHero({ image, play, stop, video, ...o }) {
     ],
   };
   return { type: "Column", key: EDGE, gap: 0, children: [
-    { type: "Row", key: "hero-bar", gap: 8, children: video ? [stopBtn(stop)] : [] }, media, { type: "Column", gap: 8, padding: 16, children: info(o) },
+    ...(video ? [{ type: "Row", key: "hero-bar", gap: 8, children: [stopBtn(stop)] }] : []), media, { type: "Column", gap: 8, padding: 16, children: info(o) },
   ] };
 }
 
@@ -224,37 +223,33 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId, s
       } : {}),
     };
   }
+  // Phone: the plugin's own merged bar for every screen: Close (or Back) at the start, Search at the end.
+  const tv = isTv(ctx);
+  const home = ts[0]?.id;
+  const away = !tv && !back && ts.length >= 2 && currentTab && currentTab !== home; // a root tab other than Inicio
+  const cur = away ? ts.find((x) => x.id === currentTab) : null;
+  const toHome = { event: "tab", arg: String(home) };
   const first = body.type === "Column" && body.children?.[0];
-  if (edgeOk(ctx) && first?.key === EDGE) {
-    // Phone edge to edge: the hero has no side padding, the rest keeps 16. Back floats top-start over the picture, below the status bar.
-    const inset = ctx.insets?.top || 0;
-    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" };
-    // Solid band under the status bar with the start-side controls only: Kino's Close floats over its end.
-    const [slot, ...rest] = first.children;
-    const band = { type: "Column", key: "hero-top", background: "surface", children: [
-      { type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 },
-      { ...slot, height: 48, crossAxisAlignment: "center", children: [...(back ? [backBtn] : []), ...(search ? [searchBtn] : []), ...slot.children] },
-    ] };
-    const hero = { ...first, children: [band, ...rest] };
-    const nav = back ? [] : ts.slice(0, 5);
-    return {
-      type: "Scaffold", immersive: true,
-      body: { type: "SingleChildScrollView", flex: 1, ...(scrollId ? { key: scrollKey(scrollId) } : {}), children: [{ type: "Column", gap: 16, children: [hero, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
-      ...(nav.length >= 2 ? { bottomNavigationBar: navBar(nav, currentTab) } : {}),
-    };
-  }
+  // The edge hero keeps its full width; the rest of the page keeps 16 dp. The Scaffold handles the insets.
+  const edge = !tv && edgeOk(ctx) && first?.key === EDGE;
+  const main = edge
+    ? { type: "SingleChildScrollView", flex: 1, ...(scrollId ? { key: scrollKey(scrollId) } : {}), children: [{ type: "Column", gap: 16, children: [first, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }] }] }
+    : scroll(body, 16, scrollId);
   return {
     type: "Scaffold",
     appBar: {
-      type: "AppBar", mergeWithKinoBar: true, dense: true, ...loc("title", name),
+      type: "AppBar", mergeWithKinoBar: true, dense: true, ...loc("title", cur ? cur.label : name),
       leading: back
         ? { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" }
+        : cur ? { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: toHome }
         : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...(search ? { actions: [searchBtn] } : {}),
-      // Phone roots always navigate with the bottom NavigationBar (same as the immersive ones); only the TV keeps the TabBar here.
-      ...(ts.length >= 2 && !back && isTv(ctx) ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}),
+      // The TV keeps the TabBar here; phones navigate with the bottom NavigationBar.
+      ...(ts.length >= 2 && !back && tv ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}),
     },
-    body: scroll(body, 16, scrollId),
-    ...(!back && !isTv(ctx) && ts.slice(0, 5).length >= 2 ? { bottomNavigationBar: navBar(ts.slice(0, 5), currentTab) } : {}),
+    body: main,
+    // System Back on a tab other than Inicio goes to Inicio; on Inicio it closes as usual.
+    ...(cur ? { onBack: toHome } : {}),
+    ...(!back && !tv && ts.slice(0, 5).length >= 2 ? { bottomNavigationBar: navBar(ts.slice(0, 5), currentTab) } : {}),
   };
 }
