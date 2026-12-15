@@ -100,7 +100,7 @@ Tráileres en tendencia (`TrendingTrailersQuery`, 30 KB / 5), Recientes (`Recent
 (`VerticalVideoFeedQuery`, 35 KB / 5). Son pesadas: consultas propias con solo `id`, nombre, miniatura, duración y título
 asociado. Tocar un video abre la ruta `trailer {videoId}` que ya existe (reproductor de `screen/media.js`).
 
-### 4. Puerta de API KIMDb: dos llamadas nuevas
+### 4. Puerta de API KIMDb: tres llamadas nuevas
 
 Solo se agregan (no rompe a nadie; ver «Cambiar una puerta» del protocolo):
 
@@ -121,7 +121,14 @@ Solo se agregan (no rompe a nadie; ver «Cambiar una puerta» del protocolo):
   llamadas no cambia `apiVersion` ni rompe a nadie. KIMDb no lleva `provides`. Las exporta `src/door.js` como
   `proto_imdb_watch` / `proto_imdb_fullCast`; `tools/build-api.mjs` las agrega a la entrada y sus consultas a la tabla.
 
-El README de `api/` documenta las dos. API KIMDb sube a 1.1.0 y su build agrega las consultas nuevas a su tabla.
+- `fromTmdb { tmdb: number, kind: string }` (`kind` `movie` | `series`) → `{ id: string }?`: el `tt…` de un título de
+  TMDB, o `null` si Kino no lo conoce. Usa `kino.meta({ type, ids: { tmdb } })` (no `kino.tmdb`): Kino responde desde la
+  misma caché que llena al mostrar la ficha, así que casi nunca sale una petición nueva a TMDB, y si sale va con la llave
+  y los límites de Kino. Se guarda `tmdb → tt` 30 días (el vínculo no cambia); solo se guarda el id, nunca la respuesta
+  de `kino.meta` (en series trae los episodios). Sin `kino.meta` (Kino viejo) → `null`. Aprobado por el dueño frente a
+  aceptar `tmdb` en cada llamada (cambiaría la entrada de las 8).
+
+El README de `api/` documenta las tres. API KIMDb sube a 1.1.0 y su build agrega las consultas nuevas a su tabla.
 
 ### 5. Recorte del KIMDb completo
 
