@@ -64,9 +64,9 @@ export async function op(name, variables = {}, opts) {
   return gql(OPERATIONS[name], variables, opts);
 }
 
-export async function suggest(q) {
+export async function suggest(q, opts = {}) {
   const url = `https://v3.sg.media-imdb.com/suggestion/a/${encodeURIComponent(String(q).trim())}.json?showOriginalTitles=0`;
-  const json = await getJson(url, { headers: headers() });
+  const json = await getJson(url, { headers: headers(), ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}) });
   return ((json && json.d) || []).map((d) => ({
     id: d.id, title: d.l, year: d.y, kind: d.qid, image: d.i && d.i.imageUrl, stars: d.s,
   }));
