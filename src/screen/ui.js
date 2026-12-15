@@ -1,1 +1,175 @@
-export {};
+// Pure node builders shared by every screen module. No network, no state: each returns a Kino screen node.
+const MAX_ROW = 60; // titles drawn all at once inside a scroll
+const MAX_LIST = 500;
+const KINO_ITEM = ["id", "ref", "title", "kind", "poster", "backdrop", "year", "rating", "badges", "progress", "adult"];
+
+const str = (v) => (v == null ? "" : String(v));
+// A label is a string or an [es, en] pair; returns the es/en fields under `field` ("text" -> text/textEn).
+const loc = (field, v) => {
+  if (Array.isArray(v)) return { [field]: str(v[0]), [field + "En"]: str(v[1] ?? v[0]) };
+  return { [field]: str(v) };
+};
+const lbl = (es, en) => ({ labelText: es, labelTextEn: en });
+const isTv = (ctx) => ctx?.device === "tv";
+const text = (label, extra) => ({ type: "Text", ...loc("text", label), ...extra });
+
+// An event arg is a string in Kino (screens.en.md:398), so objects travel as JSON; screenEvent parses them back once.
+export const tap = (event, arg) => (arg === undefined ? { event } : { event, arg: JSON.stringify(arg) });
+export const navTap = (route, params) => tap("nav", { route, params: params || {} });
+
+const kinoItem = (it) => {
+  const o = {};
+  for (const k of KINO_ITEM) if (it[k] != null) o[k] = it[k];
+  if (!o.ref) o.ref = "title:" + o.id;
+  if (!o.kind) o.kind = "movie";
+  return o;
+};
+
+// One native card whose tap goes to the plugin's own title screen. focusData feeds a TV hero's slots.
+const card = (it, size) => {
+  const item = kinoItem(it);
+  const fd = { title: str(item.title), ref: item.ref, kind: item.kind, id: str(item.id) };
+  const bg = str(item.backdrop || item.poster);
+  if (bg.startsWith("https://")) fd.backdrop = bg;
+  if (item.year != null) fd.subtitle = str(item.year);
+  return { type: "titleCard", key: "c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
+};
+
+const cards = (items, max, size) => (items || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size));
+
+export function button(label, onPressed, { primary = false } = {}) {
+  return primary
+    ? { type: "ElevatedButton", ...loc("labelText", label), onPressed }
+    : { type: "Button", variant: "secondary", ...loc("labelText", label), onPressed };
+}
+
+export const watchButton = (imdbId, kind) =>
+  button(["Dónde verlo", "Where to watch"], { go: { titleByIds: { imdb: imdbId, kind: kind === "series" ? "series" : "movie" } } }, { primary: true });
+
+const header = (title, more) => ({
+  type: "Row", gap: 8, children: [
+    { ...text(title, { style: "h3" }), flex: 1 },
+    ...(more ? [{ type: "TextButton", ...lbl("Ver más", "More"), onPressed: more }] : []),
+  ],
+});
+
+const hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 12, children }] });
+
+// title: [es, en]; more: an action (e.g. {event:"more", arg}) shown as a "Ver más" button.
+export function titleRow(title, items, { more } = {}) {
+  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items, MAX_ROW, "small"))] };
+}
+
+// ListView with columns: lazy, so it may hold more than 60 cards and supports onEndReached.
+export function titleGridView(items, { onEndReached, done, loadingMore } = {}) {
+  return {
+    type: "ListView", key: "grid", columns: { compact: 3, medium: 4, expanded: 6 }, items: cards(items, MAX_LIST, "small"),
+    ...(onEndReached ? { onEndReached } : {}), ...(done ? { done: true } : {}), ...(loadingMore ? { loadingMore: true } : {}),
+    empty: empty(["Sin resultados", "No results"]),
+  };
+}
+
+export function personRow(title, people) {
+  const tiles = (people || []).filter((p) => p && p.id != null).slice(0, MAX_ROW).map((p) => ({
+    type: "Column", key: "p" + str(p.id), gap: 8, width: 96, crossAxisAlignment: "center", onTap: navTap("person", { id: str(p.id) }),
+    children: [
+      { type: "CircleAvatar", radius: 40, ...(p.image ? { image: p.image } : {}), text: str(p.name).slice(0, 2).toUpperCase(), labelText: str(p.name) },
+      { type: "Text", text: str(p.name), style: "caption", maxLines: 2 },
+      ...(p.subtitle ? [{ type: "Text", text: str(p.subtitle), style: "caption", maxLines: 2 }] : []),
+    ],
+  }));
+  return { type: "Column", gap: 8, children: [header(title), hscroll(tiles)] };
+}
+
+export function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
+  const btns = (buttons || []).slice(0, 2);
+  if (!isTv(ctx)) {
+    return { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(btns.length ? { buttons: btns } : {}) };
+  }
+  // TV: header driven by focus when Kino supports it (caps), else fixed. The first button carries the initial focusData.
+  const slots = ctx.caps?.includes("focusDetails");
+  const s = (name) => (slots ? { focusSlot: name } : {});
+  const fd = { title: str(title), ...(subtitle ? { subtitle: str(subtitle) } : {}), ...(str(image).startsWith("https://") ? { backdrop: image } : {}) };
+  return {
+    type: "Column", gap: 12, children: [
+      ...(image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s("backdrop") }] : []),
+      { type: "Text", text: str(title), style: "h1", ...s("title") },
+      ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s("subtitle") }] : []),
+      ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
+      ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
+      ...(btns.length ? [{ type: "Row", gap: 8, children: slots ? btns.map((b, i) => (i === 0 ? { ...b, focusData: fd } : b)) : btns }] : []),
+    ],
+  };
+}
+
+export function chipsBar(options, value, event) {
+  return {
+    type: "Chips", key: "chips-" + event, value, onChanged: event,
+    options: (options || []).map((o) => ({ value: str(o.id), ...loc("label", o.label) })),
+  };
+}
+
+export function entryList(entries) {
+  return {
+    type: "Column", children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
+      type: "ListTile", key: "e" + i, ...loc("title", e.title), ...(e.subtitle ? loc("subtitle", e.subtitle) : {}), onTap: e.onTap,
+    })),
+  };
+}
+
+export const textBlock = (title, body) => ({
+  type: "Column", gap: 8, children: [...(title ? [text(title, { style: "h4" })] : []), { type: "Text", text: str(body) }],
+});
+
+export const skeleton = () => ({
+  type: "Column", gap: 12, padding: 16, children: [
+    { type: "Skeleton", shape: "block", height: 160 },
+    { type: "Skeleton", shape: "line", lines: 3 },
+    { type: "Row", gap: 12, children: [1, 2, 3].map(() => ({ type: "Skeleton", shape: "card", width: 120 })) },
+  ],
+});
+
+export const empty = (msg) => ({ type: "emptyState", ...loc("title", msg) });
+
+export const errorView = (msg) => ({
+  type: "Column", gap: 12, crossAxisAlignment: "center", children: [
+    { type: "errorState", ...loc("title", msg) },
+    button(["Reintentar", "Retry"], "retry", { primary: true }),
+  ],
+});
+
+const TAB_ICONS = ["home", "star", "search", "list", "tv"];
+// A ListView/scroll body scrolls itself (keeps lazy loading); anything else goes in one vertical scroll.
+const scroll = (body, pad) => (body.type === "ListView" || body.type === "SingleChildScrollView"
+  ? { ...body, flex: 1 }
+  : { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] });
+
+// tabs: [{id, label:[es,en], icon?}]. back: true on pushed routes (leading pops), else leading closes the screen.
+export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
+  const ts = tabs || [];
+  const name = title || "IMDb";
+  if (isTv(ctx) && ctx.caps?.includes("immersive")) {
+    const nav = ts.slice(0, 5);
+    return {
+      type: "Scaffold", immersive: true,
+      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0)] },
+      ...(nav.length >= 2 ? {
+        bottomNavigationBar: {
+          type: "NavigationBar", value: currentTab || nav[0].id, onChanged: "tab",
+          items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) })),
+        },
+      } : {}),
+    };
+  }
+  return {
+    type: "Scaffold",
+    appBar: {
+      type: "AppBar", mergeWithKinoBar: true, dense: true, ...loc("title", name),
+      leading: back
+        ? { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" }
+        : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
+      ...(ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}),
+    },
+    body: scroll(body, 16),
+  };
+}
