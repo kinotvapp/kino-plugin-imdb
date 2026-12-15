@@ -228,7 +228,7 @@ Run: `node sdk/validate.mjs .`, `node sdk/validate.mjs api`, `npm test` → limp
 - [ ] **Step 5: Commit**
 
 ```bash
-git add api/README.md README.md kino-plugin.json package.json plugin.js api/plugin.js tools/pack.mjs dist/imdb-1.0.8.kinoplugin dist/imdbapi-1.0.0.kinoplugin
+git add api/README.md README.md kino-plugin.json package.json plugin.js api/plugin.js tools/pack.mjs
 git commit -m "KIMDb 1.0.8 y API KIMDb 1.0.0: READMEs, builds y paquetes"
 ```
 
