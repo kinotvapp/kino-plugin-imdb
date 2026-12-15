@@ -1,0 +1,80 @@
+import OPERATIONS from "./data/operations.js";
+import EXAMPLES from "./data/examples.js";
+
+export { OPERATIONS, EXAMPLES };
+
+const GRAPHQL = "https://caching.graphql.imdb.com/";
+const APP_VERSION = "9.3.8.109380300";
+const UNAVAILABLE = "IMDb no respondió. Prueba de nuevo en un momento.";
+
+const unavailable = (detail) => kino.error("unavailable", detail, { userMessage: UNAVAILABLE });
+const digits = (n) => String(Math.floor(Math.random() * 9 * 10 ** (n - 1)) + 10 ** (n - 1));
+
+export function sessionId() {
+  let id = kino.storage.get("imdb.sessionId");
+  if (!id) {
+    id = `${digits(3)}-${digits(7)}-${digits(7)}`;
+    kino.storage.set("imdb.sessionId", id);
+  }
+  return id;
+}
+
+export function dataLang() {
+  const l = kino.config.get("language");
+  if (l === "es" || l === "en") return l;
+  return String(kino.lang || "es").toLowerCase().startsWith("en") ? "en" : "es";
+}
+
+export function headers() {
+  return {
+    "x-imdb-client-name": "imdb-app-android",
+    "x-imdb-client-version": APP_VERSION,
+    "x-imdb-user-language": dataLang() === "en" ? "en-US" : "es-ES",
+    "x-imdb-user-country": kino.config.get("country") || "US",
+    "content-type": "application/json",
+    "x-amzn-sessionid": sessionId(),
+  };
+}
+
+async function getJson(url, init) {
+  let res;
+  try {
+    res = await kino.fetch(url, { timeoutMs: 15000, ...init });
+  } catch (e) {
+    throw unavailable(`fetch failed: ${e && e.message}`);
+  }
+  let json = null;
+  try { json = res.json(); } catch (_) { /* not JSON */ }
+  if (!res.ok && !(json && json.data)) throw unavailable(`HTTP ${res.status}`);
+  return json;
+}
+
+export async function gql(query, variables = {}) {
+  const json = await getJson(GRAPHQL, { method: "POST", headers: headers(), body: { json: { query, variables } } });
+  if (json && json.errors) kino.log("imdb graphql errors", JSON.stringify(json.errors).slice(0, 500));
+  if (!json || !json.data) throw unavailable("no data");
+  return json.data;
+}
+
+export async function op(name, variables = {}) {
+  if (!Object.prototype.hasOwnProperty.call(OPERATIONS, name)) {
+    throw kino.error("not_found", `unknown operation ${name}`, { userMessage: "Esa consulta no existe." });
+  }
+  return gql(OPERATIONS[name], variables);
+}
+
+export async function suggest(q) {
+  const url = `https://v3.sg.media-imdb.com/suggestion/a/${encodeURIComponent(String(q).trim())}.json?showOriginalTitles=0`;
+  const json = await getJson(url, { headers: headers() });
+  return ((json && json.d) || []).map((d) => ({
+    id: d.id, title: d.l, year: d.y, kind: d.qid, image: d.i && d.i.imageUrl, stars: d.s,
+  }));
+}
+
+export async function cached(key, ttlMs, fn) {
+  const hit = kino.storage.get(key);
+  if (hit != null) { try { return JSON.parse(hit); } catch (_) { /* refetch */ } }
+  const value = await fn();
+  if (value !== undefined) kino.storage.set(key, JSON.stringify(value), { ttlMs });
+  return value;
+}
