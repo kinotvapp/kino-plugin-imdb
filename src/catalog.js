@@ -34,26 +34,26 @@ const chart = (type) => paged(`chart.${type}`, async () => items(edges((await op
 const nextOf = (conn) => (conn?.pageInfo?.hasNextPage ? { next: conn.pageInfo.endCursor } : {});
 
 export const ROWS = {
-  popular: { title: ["Populares", "Popular"], fetch: meter("ALL") },
-  popularmovies: { title: ["Películas populares", "Popular movies"], fetch: meter("MOVIE") },
-  populartv: { title: ["Series populares", "Popular series"], fetch: meter("TV") },
+  popular: { title: ["Populares", "Popular"], load: meter("ALL") },
+  popularmovies: { title: ["Películas populares", "Popular movies"], load: meter("MOVIE") },
+  populartv: { title: ["Series populares", "Popular series"], load: meter("TV") },
   boxoffice: {
     title: ["Taquilla", "Box office"],
-    fetch: paged("boxoffice", async () => {
+    load: paged("boxoffice", async () => {
       const d = await op("TopGrossingReleasesQuery", { first: 10 });
       return items(edges(d.topGrossingReleases).flatMap((n) => (n.release?.titles || []).slice(0, 1)));
     }),
   },
   trailers: {
     title: ["Tráilers", "Trailers"],
-    async fetch(cursor) {
+    async load(cursor) {
       const conn = (await op("TopTrendingVideoTrailersQuery", { first: 25, after: cursor || null })).topTrendingTitles;
       return { items: items(edges(conn).map((n) => n.item?.latestTrailer?.primaryTitle)), ...nextOf(conn) };
     },
   },
   comingsoon: {
     title: ["Próximamente", "Coming soon"],
-    async fetch(cursor) {
+    async load(cursor) {
       const conn = (await op("ComingSoonQuery", {
         limit: 25, after: cursor || null, afterDate: dayIso(), beforeDate: dayIso(120), comingSoonType: "MOVIE",
       })).comingSoon;
@@ -62,10 +62,10 @@ export const ROWS = {
   },
   fanfavorites: {
     title: ["Favoritas de los fans", "Fan favorites"],
-    fetch: paged("fanfavorites", async () => hydrate(edges((await op("FanFavoritesQuery", { first: PAGE })).fanPicksTitles).map((n) => n.id))),
+    load: paged("fanfavorites", async () => hydrate(edges((await op("FanFavoritesQuery", { first: PAGE })).fanPicksTitles).map((n) => n.id))),
   },
-  top250movies: { title: ["Top 250 películas", "Top 250 movies"], fetch: chart("TOP_250") },
-  top250tv: { title: ["Top 250 series", "Top 250 series"], fetch: chart("TOP_250_TV") },
+  top250movies: { title: ["Top 250 películas", "Top 250 movies"], load: chart("TOP_250") },
+  top250tv: { title: ["Top 250 series", "Top 250 series"], load: chart("TOP_250_TV") },
 };
 
 export const GENRES = {
@@ -84,7 +84,7 @@ function dynamicRow(rowId) {
   if (kind === "genre" && GENRES[arg]) {
     return {
       title: GENRES[arg],
-      async fetch(cursor) {
+      async load(cursor) {
         const conn = (await op("AdvancedTitleSearchQuery", {
           limit: PAGE, includeReleaseDates: false, after: cursor || null,
           sort: { sortBy: "POPULARITY", sortOrder: "ASC" },
@@ -98,7 +98,7 @@ function dynamicRow(rowId) {
   if (kind === "streaming" && arg) {
     return {
       title: ["En streaming", "Streaming"],
-      fetch: paged(`streaming.${arg}`, async () => {
+      load: paged(`streaming.${arg}`, async () => {
         const d = await op("StreamingPicksQuery", { limit: PAGE, providerIds: [arg] });
         return hydrate(edges(d.streamingTitles?.[0]?.titles).map((n) => n.title?.id).filter(Boolean));
       }),
@@ -111,7 +111,7 @@ export async function fetchRow(rowId, cursor) {
   const row = ROWS[rowId] || dynamicRow(String(rowId));
   if (!row) throw kino.error("not_found", `unknown row ${rowId}`, { userMessage: "Esa lista no existe." });
   const page = await cached(`imdb.row.${rowId}.${cursor ? hash(String(cursor)) : ""}`, TTL, async () => {
-    const r = await row.fetch(cursor);
+    const r = await row.load(cursor);
     return { items: r.items.map(withOpen), ...(r.next ? { next: r.next } : {}) };
   });
   return { title: row.title, ...page };

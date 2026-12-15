@@ -1,6 +1,19 @@
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { checkOutput } from "../sdk/contract.mjs";
 import { setupKino } from "./helpers.mjs";
+
+// Date-dependent queries (seasons, coming soon) must hit the same tape entries every day.
+const RealDate = Date;
+const FIXED = RealDate.parse("2026-12-15T12:00:00Z");
+globalThis.Date = class extends RealDate {
+  constructor(...a) { a.length ? super(...a) : super(FIXED); }
+  static now() { return FIXED; }
+};
+after(() => { globalThis.Date = RealDate; });
+
+const manifest = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
 
 await setupKino({ fixture: "catalog" });
 const C = await import("../src/catalog.js");
@@ -110,4 +123,15 @@ test("seasonsOf: ignora temporadas nulas y limita a 50", async () => {
     assert.equal(s.length, 50);
     assert.ok(!s.includes("undefined") && !s.includes("null"));
   } finally { globalThis.kino = real; }
+});
+
+test("checkOutput de Kino conserva los ítems de widget, browse y home (hosts de pósters declarados)", async () => {
+  const w = checkOutput("widget", await C.widget(), manifest);
+  assert.deepEqual(w.drops, []);
+  assert.equal(w.value.items.length, 6);
+  const b = checkOutput("browse", await C.browse("row:popular"), manifest);
+  assert.deepEqual(b.drops, []);
+  assert.ok(b.value.items.length >= 20);
+  const h = checkOutput("home", await C.home(), manifest);
+  assert.deepEqual(h.drops, []);
 });
