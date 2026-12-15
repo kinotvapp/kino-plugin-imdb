@@ -31,9 +31,9 @@ function fit(vm) {
 const moreBtn = (route, vm) => (vm.next ? button(["Más", "More"], tap("more", { route, params: { id: vm.id } })) : null);
 
 // conn(t): the paged connection; item(node): compact item or null; vars(id, after): variables; cursor:false when the query has no `after`.
-function paged(route, opName, { conn, item, vars, es, en, none, body, size = 30, cursor = true }) {
+function paged(route, run, { conn, item, vars, es, en, none, body, size = 30, cursor = true }) {
   const page = async (id, after) => {
-    const d = await op(opName, vars(id, after || "", size), { timeoutMs: T });
+    const d = await run(vars(id, after || "", size), { timeoutMs: T });
     const t = d?.title;
     if (!t) throw notFound();
     const c = conn(t) || {};
@@ -60,7 +60,7 @@ const dateOf = (r, lang) => (r.m && r.d ? fmtDate(`${r.y}-${pad(r.m)}-${pad(r.d)
 const rows = (key, make) => (vm, ctx) => dataTable(vm.items.map((x) => make(x, langOf(ctx))), { key });
 const cards = (key, make) => (vm) => ({ type: "Column", gap: 8, children: vm.items.map((x, i) => make(x, key + i)) });
 
-const titleReleases = paged("titleReleases", "TitleReleaseDatesQuery", {
+const titleReleases = paged("titleReleases", (v, o) => op("TitleReleaseDatesQuery", v, o), {
   es: "Estrenos por país", en: "Release dates", none: ["Sin estrenos", "No release dates"],
   vars: (id, after, first) => ({ tconst: id, first, after }),
   conn: (t) => t.releaseDates,
@@ -68,7 +68,7 @@ const titleReleases = paged("titleReleases", "TitleReleaseDatesQuery", {
   body: rows("rel", (x, lang) => [x.c, [dateOf(x, lang), x.a].filter(Boolean).join(" · ")]),
 });
 
-const titleAkas = paged("titleAkas", "TitleAkasQuery", {
+const titleAkas = paged("titleAkas", (v, o) => op("TitleAkasQuery", v, o), {
   es: "Títulos en otros países", en: "Also known as", none: ["Sin otros títulos", "No other titles"],
   vars: (id, after, limit) => ({ id, limit, ...(after ? { after } : {}) }),
   conn: (t) => t.akas,
@@ -76,7 +76,7 @@ const titleAkas = paged("titleAkas", "TitleAkasQuery", {
   body: rows("aka", (x) => [x.c || "—", x.t]),
 });
 
-const titleLocations = paged("titleLocations", "TitleFilmingLocationsQuery", {
+const titleLocations = paged("titleLocations", (v, o) => op("TitleFilmingLocationsQuery", v, o), {
   es: "Locaciones", en: "Filming locations", none: ["Sin locaciones", "No filming locations"],
   vars: (id, after, limit) => ({ tconst: id, limit, after }),
   conn: (t) => t.filmingLocations,
@@ -85,7 +85,7 @@ const titleLocations = paged("titleLocations", "TitleFilmingLocationsQuery", {
 });
 
 // Taglines and alternate versions have no cursor: one bigger page.
-const titleTaglines = paged("titleTaglines", "TitleTaglinesQuery", {
+const titleTaglines = paged("titleTaglines", (v, o) => op("TitleTaglinesQuery", v, o), {
   es: "Lemas", en: "Taglines", none: ["Sin lemas", "No taglines"], cursor: false, size: 25,
   vars: (id, _after, number) => ({ id, number }),
   conn: (t) => t.taglines,
@@ -93,7 +93,7 @@ const titleTaglines = paged("titleTaglines", "TitleTaglinesQuery", {
   body: cards("tt", (x, key) => factCard(x.t, key)),
 });
 
-const titleVersions = paged("titleVersions", "TitleAlternateVersionsQuery", {
+const titleVersions = paged("titleVersions", (v, o) => op("TitleAlternateVersionsQuery", v, o), {
   es: "Versiones alternativas", en: "Alternate versions", none: ["Sin versiones alternativas", "No alternate versions"], cursor: false, size: 12,
   vars: (id, _after, number) => ({ id, number }),
   conn: (t) => t.alternateVersions,
@@ -101,7 +101,7 @@ const titleVersions = paged("titleVersions", "TitleAlternateVersionsQuery", {
   body: cards("tv", (x, key) => factCard(x.t, key)),
 });
 
-const titleCrazyCredits = paged("titleCrazyCredits", "TitleCrazyCreditsQuery", {
+const titleCrazyCredits = paged("titleCrazyCredits", (v, o) => op("TitleCrazyCreditsQuery", v, o), {
   es: "Créditos curiosos", en: "Crazy credits", none: ["Sin créditos curiosos", "No crazy credits"], size: 12,
   vars: (id, after, limit) => ({ tconst: id, limit, after }),
   conn: (t) => t.crazyCredits,
@@ -109,7 +109,7 @@ const titleCrazyCredits = paged("titleCrazyCredits", "TitleCrazyCreditsQuery", {
   body: cards("tz", (x, key) => factCard(x.t, key)),
 });
 
-const titleFaq = paged("titleFaq", "TitleFaqQuery", {
+const titleFaq = paged("titleFaq", (v, o) => op("TitleFaqQuery", v, o), {
   es: "Preguntas frecuentes", en: "FAQ", none: ["Sin preguntas frecuentes", "No FAQ"], size: 8,
   vars: (id, after, limit) => ({ tconst: id, limit, after }),
   conn: (t) => t.faqs,
@@ -125,7 +125,7 @@ const titleFaq = paged("titleFaq", "TitleFaqQuery", {
   })),
 });
 
-const titleConnections = paged("titleConnections", "TitleConnectionsQuery", {
+const titleConnections = paged("titleConnections", (v, o) => op("TitleConnectionsQuery", v, o), {
   es: "Conexiones", en: "Connections", none: ["Sin conexiones", "No connections"],
   vars: (id, after, first) => ({ id, first, ...(after ? { after } : {}) }),
   conn: (t) => t.connections,

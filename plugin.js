@@ -5,10 +5,10 @@ var __export = (target, all) => {
 };
 
 // src/data/operations.js
-var operations_default = { "AdvancedTitleSearchQuery": "query AdvancedTitleSearchQuery($limit: Int!, $includeReleaseDates: Boolean!, $after: String, $sort: AdvancedTitleSearchSort, $award: AwardSearchConstraint, $certificate: CertificateSearchConstraint, $creditedCompanies: CreditedCompanySearchConstraint, $creditedNames: CreditedNameConstraint, $genre: GenreSearchConstraint, $interest: InterestSearchConstraint, $keyword: KeywordSearchConstraint, $language: LanguageSearchConstraint, $list: ListSearchConstraint, $myRating: MyRatingSearchConstraint, $originCountry: OriginCountrySearchConstraint, $releaseDate: ReleaseDateSearchConstraint, $runtime: RuntimeSearchConstraint, $titleMeter: TitleMeterSearchConstraint, $titleText: TitleTextSearchConstraint, $titleType: TitleTypeSearchConstraint, $userRatings: UserRatingsSearchConstraint, $watchOptions: WatchOptionsSearchConstraint, $inTheaters: InTheatersSearchConstraint) { advancedTitleSearch(first: $limit, after: $after, sort: $sort, constraints: { awardConstraint: $award certificateConstraint: $certificate creditedCompanyConstraint: $creditedCompanies creditedNameConstraint: $creditedNames genreConstraint: $genre interestConstraint: $interest keywordConstraint: $keyword languageConstraint: $language listConstraint: $list myRatingConstraint: $myRating originCountryConstraint: $originCountry releaseDateConstraint: $releaseDate runtimeConstraint: $runtime titleMeterConstraint: $titleMeter titleTextConstraint: $titleText titleTypeConstraint: $titleType userRatingsConstraint: $userRatings watchOptionsConstraint: $watchOptions inTheatersConstraint: $inTheaters } ) { edges { node { title { __typename id ...LocalizedWideReleaseDateMinimalFragment @include(if: $includeReleaseDates) } } } total pageInfo { __typename ...PageInfo } } }  fragment LocalizedWideReleaseDateMinimalFragment on Title { releaseDate { month day year } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "BornTodayQuery": "query BornTodayQuery($today: MonthDay!, $limit: Int!) { bornToday(today: $today, first: $limit) { edges { node { id } } } }", "ComingSoonQuery": "query ComingSoonQuery($limit: Int!, $after: ID, $afterDate: Date!, $beforeDate: Date!, $comingSoonType: ComingSoonType!) { comingSoon(first: $limit, after: $after, releasingOnOrAfter: $afterDate, releasingOnOrBefore: $beforeDate, comingSoonType: $comingSoonType, sort: [{ sortBy: RELEASE_DATE sortOrder: ASC } ]) { edges { node { id } } pageInfo { __typename ...PageInfo } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "EpisodeRatingsSpotlightEpisodesQuery": "query EpisodeRatingsSpotlightEpisodesQuery($tConst: ID!, $season: String!, $first: Int!) { title(id: $tConst) { id episodes { episodes(first: $first, sort: { by: EPISODE_THEN_RELEASE order: ASC } , filter: { includeSeasons: [$season] } ) { total edges { node { id titleText { text } ratingsSummary { aggregateRating voteCount } canRate { isRatable } series { displayableEpisodeNumber { episodeNumber { episodeNumber } } } primaryImage { url width height } releaseDate { day month year } runtime { seconds } certificate { rating } plot { plotText { plainText } } } } } } } }", "EpisodeRatingsSpotlightSeasonsQuery": 'query EpisodeRatingsSpotlightSeasonsQuery($tConst: ID!, $first: Int!, $nowDay: Int!, $nowMonth: Int!, $nowYear: Int!) { title(id: $tConst) { id ratingsSummary { voteCount } episodes { totalEpisodes: episodes(first: 0) { total } displayableSeasons(first: $first) { total edges { node { season text } } } latestReleasedEpisodes: episodes(first: 50, sort: { by: RELEASE_DATE order: DESC } , filter: { releasedOnOrBefore: { day: $nowDay month: $nowMonth year: $nowYear }  excludeSeasons: ["unknown"] } ) { edges { node { series { displayableEpisodeNumber { displayableSeason { season } } } } } } } } }', "FanFavoritesQuery": "query FanFavoritesQuery($first: Int!) { fanPicksTitles(first: $first) { edges { node { id } } } }", "FullCastAndCrewQuery": "query FullCastAndCrewQuery($id: ID!, $limit: Int!, $after: ID, $labelLimit: Int = 5 ) { title(id: $id) { credits(first: $limit, after: $after) { pageInfo { __typename ...PageInfo } total edges { node { __typename category { id text } name { __typename ...NameBase } title { __typename ...TitleBase } ... on Cast { attributes { id text } characters(limit: $labelLimit) { name } episodeCredits(first: $labelLimit) { yearRange { __typename ...YearRangeFragment } total } } ... on Crew { attributes { id text } jobs { id text } episodeCredits(first: $labelLimit) { yearRange { __typename ...YearRangeFragment } total } } } } } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }", "MainSearchQuery": 'query MainSearchQuery($first: Int!, $after: String, $options: MainSearchOptions!, $knownForLimit: Int!, $creditedRoleLimit: Int! = 3 ) { mainSearch(first: $first, after: $after, options: $options) { edges { node { entity { __typename ... on Title { __typename ...TitleBase episodes { episodes(first: 0) { total } } series { __typename series { __typename ...TitleBase } ...DisplayableEpisodeNumberFragment } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 3) { name { __typename ...NameBase } } } } ... on Name { __typename ...NameBase ...NameKnownForV2Fragment } ... on Interest { __typename ...Interest } ... on Company { __typename ...CompanyBase } } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment DisplayableEpisodeNumberFragment on Series { displayableEpisodeNumber { displayableSeason { text } episodeNumber { text } } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }  fragment EpisodeCreditsFragment on EpisodeCreditConnection { total yearRange { __typename ...YearRangeFragment } }  fragment CreditCategoryFragment on CreditedRole { category { id categoryId text } }  fragment NameCreditV2Fragment on CreditV2 { title { __typename ...TitleBase ratingsSummary { aggregateRating } productionStatus { __typename ...TitleProductionStatus } } episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } creditedRoles(first: $creditedRoleLimit) { edges { node { __typename text attributes { text } ...CreditCategoryFragment episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } characters(first: 3) { total edges { node { name } } } } } } }  fragment KnownForV2Fragment on KnownForV2 { credits { __typename ...NameCreditV2Fragment } }  fragment NameKnownForV2Fragment on Name { knownForV2(limit: $knownForLimit, modePreset: KNOWN_FOR_WITH_CATEGORY_AGGREGATION) { __typename ...KnownForV2Fragment } }  fragment ImageFull on Image { __typename ...ImageBase type caption { plainText } copyright createdBy source { text attributionUrl banner { imageUrl url width height attributionUrl } } names { __typename ...NameBase akas(first: 25) { edges { node { text } } } } titles { __typename ...TitleBase } countries { id text } languages { id text } }  fragment LocalizedDisplayableConcept on LocalizedDisplayableConcept { id text }  fragment InterestCategory on InterestCategory { id text }  fragment Interest on Interest { id primaryImage { __typename ...ImageFull } description { value { plainText } } primaryText { __typename ...LocalizedDisplayableConcept } secondaryText { __typename ...LocalizedDisplayableConcept } category { __typename ...InterestCategory } }  fragment ContactDetails on ContactDetails { emailAddress faxNumber { value } phoneNumbers { value } website { label url } }  fragment CompanyContactDetails on CompanyContactDetails { __typename ...ContactDetails physicalAddress { text } }  fragment CompanyBranch on CompanyBranch { id name { value } directContact { __typename ...CompanyContactDetails } }  fragment CompanyBase on Company { id companyText { text } companyTypes { id text } branches(first: 1) { edges { node { __typename ...CompanyBranch } } } primaryImage { __typename ...ImageBase } }', "NameAwardsQuery": "query NameAwardsQuery($nConst: ID!, $limit: Int!, $after: ID!) { name(id: $nConst) { id awardNominations(first: $limit, after: $after) { total edges { node { __typename ...AwardNominationFragment } } pageInfo { __typename ...PageInfo } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment HasDisplayablePropertyPlainText on HasDisplayableProperty { displayableProperty { __typename ...DisplayablePlainText } }  fragment AwardName on AwardName { __typename name { __typename ...NameBase } note { plainText } ...HasDisplayablePropertyPlainText }  fragment AwardCompany on AwardCompany { __typename company { companyText { text } } note { plainText } ...HasDisplayablePropertyPlainText }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment AwardTitle on AwardTitle { __typename title { __typename ...TitleBase } note { plainText } ...HasDisplayablePropertyPlainText }  fragment AwardNominationFragment on AwardNomination { id isWinner winningRank category { text } notes { plainText } award { id eventEdition { id year instanceWithinYear event { id text } } awardName: text } awardedEntities { __typename ... on AwardedNames { awardNames { __typename ...AwardName } secondaryAwardCompanies { __typename ...AwardCompany } secondaryAwardTitles { __typename ...AwardTitle } } ... on AwardedTitles { awardTitles { __typename ...AwardTitle } secondaryAwardCompanies { __typename ...AwardCompany } secondaryAwardNames { __typename ...AwardName } } } forEpisodes { __typename ...TitleBase } forSongTitles }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "NameAwardsSummaryQuery": "query NameAwardsSummaryQuery($nconst: ID!) { name(id: $nconst) { prestigiousAwardSummary { __typename ...PrestigiousAwardSummaryFragment } totalWins: awardNominations(first: 1, filter: { wins: WINS_ONLY } ) { total } totalNominations: awardNominations(first: 1, filter: { wins: EXCLUDE_WINS } ) { total } } }  fragment PrestigiousAwardSummaryFragment on PrestigiousAwardSummary { awardNomination { award { eventEdition { event { id } } text } } wins nominations }", "NameImagesQuery": "query NameImagesQuery($id: ID!, $limit: Int!, $after: ID, $filter: NameImagesFilter) { name(id: $id) { id images(first: $limit, after: $after, filter: $filter) { __typename ...Images } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment ImageFull on Image { __typename ...ImageBase type caption { plainText } copyright createdBy source { text attributionUrl banner { imageUrl url width height attributionUrl } } names { __typename ...NameBase akas(first: 25) { edges { node { text } } } } titles { __typename ...TitleBase } countries { id text } languages { id text } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment Images on ImageConnection { total edges { position node { __typename ...ImageFull } } isPaginationDirty pageInfo { __typename ...PageInfo } }", "NameOverviewQuery": 'query NameOverviewQuery($nConst: ID!, $limit: Int!, $professionsLimit: Int! = 3 , $knownForLimit: Int! = 1 , $creditedRoleLimit: Int! = 3 , $isRedux: Boolean! = false ) { name(id: $nConst) { __typename ...NameBase ...NameKnownForV1V2Fragment professions(limit: $professionsLimit) { __typename ...NameProfessionFragment } primaryProfessions @include(if: $isRedux) { __typename ...Profession } height { measurement { value unit } displayableProperty { value { plainText } } } bio { id text { plainText } } akas(first: 1) { total edges { node { text } } } birthDate { __typename ...DisplayableDate } birthLocation { __typename ...DisplayableLocation } birthName { text } children: relations(first: 1, filter: { relationshipTypes: [CHILDREN] } ) { edges { node { __typename ...NameRelationFragment } } } deathStatus deathDate { __typename ...DisplayableDate } deathLocation { __typename ...DisplayableLocation } deathCause { __typename text ...HasDisplayablePropertyPlainText } spouses { __typename ...Spouse } officialLinks: externalLinks(first: $limit, filter: { categories: ["official"] } ) { edges { node { __typename ...OfficialLinkFragment } } } parents: relations(first: 1, filter: { relationshipTypes: [PARENTS] } ) { edges { node { __typename ...NameRelationFragment } } } relatives: relations(first: 1, filter: { relationshipTypes: [OTHERS] } ) { edges { node { __typename ...NameRelationFragment } } } otherWorks(first: 1) { edges { node { text { plainText } } } } publicityListings(first: 0) { total } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCharacterFragment on Character { name }  fragment NameKnownForFragment on NameKnownForConnection { edges { node { title { __typename ...TitleBase ratingsSummary { aggregateRating } } credit { __typename category { id text } ... on Cast { characters { __typename ...TitleCharacterFragment } } } } } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }  fragment EpisodeCreditsFragment on EpisodeCreditConnection { total yearRange { __typename ...YearRangeFragment } }  fragment CreditCategoryFragment on CreditedRole { category { id categoryId text } }  fragment NameCreditV2Fragment on CreditV2 { title { __typename ...TitleBase ratingsSummary { aggregateRating } productionStatus { __typename ...TitleProductionStatus } } episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } creditedRoles(first: $creditedRoleLimit) { edges { node { __typename text attributes { text } ...CreditCategoryFragment episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } characters(first: 3) { total edges { node { name } } } } } } }  fragment KnownForV2Fragment on KnownForV2 { credits { __typename ...NameCreditV2Fragment } }  fragment NameKnownForV2Fragment on Name { knownForV2(limit: $knownForLimit, modePreset: KNOWN_FOR_WITH_CATEGORY_AGGREGATION) { __typename ...KnownForV2Fragment } }  fragment NameKnownForV1V2Fragment on Name { __typename knownFor(first: $knownForLimit) @include(if: $isRedux) { __typename ...NameKnownForFragment } ...NameKnownForV2Fragment }  fragment NameProfessionFragment on NameProfession { id profession { id text } }  fragment Profession on PrimaryProfession { category { id text } profession { id text } }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment HasDisplayablePropertyPlainText on HasDisplayableProperty { displayableProperty { __typename ...DisplayablePlainText } }  fragment DisplayableDate on DisplayableDate { __typename date dateComponents { year partialYear month day isBCE isApproximate } ...HasDisplayablePropertyPlainText }  fragment DisplayableLocation on DisplayableLocation { __typename text ...HasDisplayablePropertyPlainText }  fragment NameRelationFragment on NameRelation { relationName { nameText name { __typename ...NameBase } } relationshipType { id text } }  fragment LocalizedDisplayableConcept on LocalizedDisplayableConcept { id text }  fragment DisplayableDateMinimal on DisplayableDate { displayableProperty { __typename ...DisplayablePlainText } }  fragment Spouse on NameSpouse { spouse { asMarkdown { plainText } name { __typename ...NameBase } } attributes { __typename ...LocalizedDisplayableConcept } current timeRange { fromDate { __typename ...DisplayableDateMinimal } toDate { __typename ...DisplayableDateMinimal } displayableProperty { __typename ...DisplayablePlainText } } }  fragment DisplayableCountry on DisplayableCountry { id text }  fragment OfficialLinkFragment on ExternalLink { url label externalLinkRegion { __typename ...DisplayableCountry } }', "NameTriviaQuery": "query NameTriviaQuery($id: ID!, $limit: Int!, $after: ID!) { name(id: $id) { id trivia(first: $limit, after: $after) { __typename pageInfo { __typename ...PageInfo } ...NameTriviaFragment total } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment InterestScore on InterestScore { usersInterested usersVoted }  fragment NameTriviaFragment on NameTriviaConnection { edges { node { id text { plainText expandedMarkdown } interestScore { __typename ...InterestScore } } position } }", "NameVideosQuery": 'query NameVideosQuery($id: ID!, $first: Int!, $after: ID, $sort: VideoSort) { name(id: $id) { id videos(first: $first, after: $after, sort: $sort) { __typename ...VideoConnectionFragment } } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment VideoConnectionFragment on VideoConnection { edges { node { __typename ...VideoBaseFragment } } total pageInfo { __typename ...PageInfo } }', "NamesMetadataQuery": "query NamesMetadataQuery($ids: [ID!]!, $knownForLimit: Int!, $creditedRoleLimit: Int! = 3 ) { names(ids: $ids) { __typename ...NameBase birthDate { __typename ...DisplayableDate } deathStatus deathDate { __typename ...DisplayableDate } ...NameKnownForV2Fragment meterRank { __typename ...MeterRankingFragment } height { measurement { value unit } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment HasDisplayablePropertyPlainText on HasDisplayableProperty { displayableProperty { __typename ...DisplayablePlainText } }  fragment DisplayableDate on DisplayableDate { __typename date dateComponents { year partialYear month day isBCE isApproximate } ...HasDisplayablePropertyPlainText }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }  fragment EpisodeCreditsFragment on EpisodeCreditConnection { total yearRange { __typename ...YearRangeFragment } }  fragment CreditCategoryFragment on CreditedRole { category { id categoryId text } }  fragment NameCreditV2Fragment on CreditV2 { title { __typename ...TitleBase ratingsSummary { aggregateRating } productionStatus { __typename ...TitleProductionStatus } } episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } creditedRoles(first: $creditedRoleLimit) { edges { node { __typename text attributes { text } ...CreditCategoryFragment episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } characters(first: 3) { total edges { node { name } } } } } } }  fragment KnownForV2Fragment on KnownForV2 { credits { __typename ...NameCreditV2Fragment } }  fragment NameKnownForV2Fragment on Name { knownForV2(limit: $knownForLimit, modePreset: KNOWN_FOR_WITH_CATEGORY_AGGREGATION) { __typename ...KnownForV2Fragment } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "NearbyTheatersQuery": "query NearbyTheatersQuery($filter: NearbyCinemasFilter!, $location: ShowtimesLocation!, $limit: Int!) { nearbyCinemas(first: $limit, filter: $filter) { edges { node { __typename ...ShowtimesCinema } } } }  fragment ShowtimesCinema on Cinema { distanceToCinema(location: $location) { distanceInMeters } id name { text } accessibility { audioAccessibility { hasHearingDevices } wheelchairAccessibility { hasWheelchairAccess } } contactDetails { phoneNumber } location { text } }", "NewsArticleQuery": "query NewsArticleQuery($niconst: ID!) { newsArticle(id: $niconst) { __typename ...NewsFragment } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NewsFragment on News { id byline date externalUrl articleTitle { plainText } image { __typename ...ImageBase } text { plainText expandedMarkdown } source { homepage { url label } description icon { url height width } } }", "NewsByCategoryQuery": "query NewsByCategoryQuery($category: NewsCategory!, $first: Int!, $after: String) { news(category: $category, first: $first, after: $after) { __typename ...NewsConnectionFragment } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NewsFragment on News { id byline date externalUrl articleTitle { plainText } image { __typename ...ImageBase } text { plainText expandedMarkdown } source { homepage { url label } description icon { url height width } } }  fragment NewsPageInfo on NewsPageInfo { hasNextPage endCursor }  fragment NewsConnectionFragment on NewsConnection { edges { node { __typename ...NewsFragment similarNewsItems { __typename ...NewsFragment } } } pageInfo { __typename ...NewsPageInfo } }", "ShowtimesByTheaterQuery": "query ShowtimesByTheaterQuery($cinemaId: ID!, $startTime: DateTime!, $endTime: DateTime!, $location: ShowtimesLocation!, $first: Int!, $fetchCinema: Boolean!, $isLoggedIn: Boolean!) { cinema(id: $cinemaId) @include(if: $fetchCinema) { __typename ...ShowtimesCinema } advancedTitleSearch(first: $first, sort: { sortBy: POPULARITY sortOrder: ASC } , constraints: { inTheatersConstraint: { dateTimeRange: { start: $startTime end: $endTime }  anyCinemaIds: [$cinemaId] }  } ) { total edges { node { title { __typename ...ShowtimesTitle cinemaShowtimesByScreeningType(first: $first, filter: { dateRange: { startTime: $startTime endTime: $endTime }  anyCinemaIds: [$cinemaId] } ) { edges { node { showtimesByScreeningType { __typename ...ShowtimesByScreeningType } } } } } } } } }  fragment ShowtimesCinema on Cinema { distanceToCinema(location: $location) { distanceInMeters } id name { text } accessibility { audioAccessibility { hasHearingDevices } wheelchairAccessibility { hasWheelchairAccess } } contactDetails { phoneNumber } location { text } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment SeenStatusFields on WatchedStatus { firstWatched isWatched remainingWatchedSourceTypes }  fragment ShowtimesTitle on Title { __typename id ...TitleTextDataFragment runtime { displayableProperty { value { plainText } } } metacritic { metascore { score } } primaryImage { url } ratingsSummary { aggregateRating } certificate { rating } releaseYear { year } userWatchedStatus @include(if: $isLoggedIn) { __typename ...SeenStatusFields } }  fragment ShowtimesByScreeningType on ShowtimesByScreeningType { screeningType { text } showtimes { screeningStart { dateTime text } primaryTicketing { link } } }", "ShowtimesByTitleQuery": "query ShowtimesByTitleQuery($titleId: ID!, $startTime: DateTime!, $endTime: DateTime!, $location: ShowtimesLocation!, $first: Int!, $fetchTitle: Boolean!, $isLoggedIn: Boolean!) { title(id: $titleId) { __typename cinemaShowtimesByScreeningType(first: $first, fallback: NEXT_AVAILABLE_DATE, filter: { dateRange: { startTime: $startTime endTime: $endTime }  location: $location } ) { fallback { fallbackDate } edges { node { id cinema { __typename ...ShowtimesCinema } showtimesByScreeningType { __typename ...ShowtimesByScreeningType } } } } ...ShowtimesTitle @include(if: $fetchTitle) } }  fragment ShowtimesCinema on Cinema { distanceToCinema(location: $location) { distanceInMeters } id name { text } accessibility { audioAccessibility { hasHearingDevices } wheelchairAccessibility { hasWheelchairAccess } } contactDetails { phoneNumber } location { text } }  fragment ShowtimesByScreeningType on ShowtimesByScreeningType { screeningType { text } showtimes { screeningStart { dateTime text } primaryTicketing { link } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment SeenStatusFields on WatchedStatus { firstWatched isWatched remainingWatchedSourceTypes }  fragment ShowtimesTitle on Title { __typename id ...TitleTextDataFragment runtime { displayableProperty { value { plainText } } } metacritic { metascore { score } } primaryImage { url } ratingsSummary { aggregateRating } certificate { rating } releaseYear { year } userWatchedStatus @include(if: $isLoggedIn) { __typename ...SeenStatusFields } }", "StreamingPicksQuery": "query StreamingPicksQuery($limit: Int!, $providerIds: [ID!], $after: ID) { streamingTitles(filter: { providers: $providerIds } ) { titles(first: $limit, after: $after) { edges { node { title { id } } } } } }", "TitleChartRankingsQuery": "query TitleChartRankingsQuery($first: Int!, $input: TitleChartRankingsInput!, $includeUserRating: Boolean = false , $after: ID) { titleChartRankings(first: $first, input: $input, after: $after) { edges { node { item { __typename ...TitleBase ...TitleRatingsFragment } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleRatingsFragment on Title { canRate { isRatable } ratingsSummary { voteCount aggregateRating topRanking { rank } } userRating @include(if: $includeUserRating) { date value } }", "TitleImagesQuery": "query TitleImagesQuery($tConst: ID!, $limit: Int!, $after: ID, $filter: ImagesFilter) { title(id: $tConst) { id images(first: $limit, after: $after, filter: $filter) { __typename ...Images } isAdult productionStatus { __typename ...TitleProductionStatus } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment ImageFull on Image { __typename ...ImageBase type caption { plainText } copyright createdBy source { text attributionUrl banner { imageUrl url width height attributionUrl } } names { __typename ...NameBase akas(first: 25) { edges { node { text } } } } titles { __typename ...TitleBase } countries { id text } languages { id text } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment Images on ImageConnection { total edges { position node { __typename ...ImageFull } } isPaginationDirty pageInfo { __typename ...PageInfo } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }", "TitleVideosQuery": 'query TitleVideosQuery($id: ID!, $first: Int!, $after: ID, $sort: VideoSort) { title(id: $id) { id videoStrip(first: $first, after: $after, sort: $sort) { __typename ...VideoConnectionFragment } } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment VideoConnectionFragment on VideoConnection { edges { node { __typename ...VideoBaseFragment } } total pageInfo { __typename ...PageInfo } }', "TitleWatchOptionsByCategoryQuery": "query TitleWatchOptionsByCategoryQuery($tconst: ID!, $platformLinkFormatId: PlatformLinkFormatId!, $platformId: PlatformId!, $watchLocation: WatchOptionsLocation) { title(id: $tconst) { __typename ...TitleBase ...WatchOptionsByCategoryFragment } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment MediaServiceImageBase on MediaServiceImage { url height width }  fragment WatchProviderFragment on WatchProvider { id watchOptionCategoryType description { value } name { value } refTagFragment logos { icon { __typename ...MediaServiceImageBase } slate { __typename ...MediaServiceImageBase } } isPopular isSupported(platform: $platformId) }  fragment WatchOptionFragment on WatchOption { provider { __typename ...WatchProviderFragment } title { value } link(platform: $platformLinkFormatId) description { value } shortDescription { value } }  fragment WatchOptionsByCategoryFragment on Title { watchOptionsByCategory(location: $watchLocation) { categorizedWatchOptionsList { categoryName { value } watchOptions { __typename ...WatchOptionFragment } } } }", "TitlesPersistedMetadataQuery": "query TitlesPersistedMetadataQuery($tconsts: [ID!]!, $platformLinkFormatId: PlatformLinkFormatId!, $filter: TitleReleaseDatesFilter, $watchLocation: WatchOptionsLocation, $includeWatchOptions: Boolean!, $platformId: PlatformId!, $numReleaseDates: Int!) { titles(ids: $tconsts) { __typename ...TitleBase ...WatchOptionsByCategoryFragment @include(if: $includeWatchOptions) series { __typename ...TitleSeriesFragment } episodes { episodes(first: 0) { total } } titleGenres { __typename ...TitleGenres } certificate { __typename ...TitleCertificate } metacritic { metascore { score } } meterRank { __typename ...MeterRankingFragment } runtime { seconds } releaseDates(first: $numReleaseDates, filter: $filter) { edges { node { __typename ...TitleReleaseDate } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment MediaServiceImageBase on MediaServiceImage { url height width }  fragment WatchProviderFragment on WatchProvider { id watchOptionCategoryType description { value } name { value } refTagFragment logos { icon { __typename ...MediaServiceImageBase } slate { __typename ...MediaServiceImageBase } } isPopular isSupported(platform: $platformId) }  fragment WatchOptionFragment on WatchOption { provider { __typename ...WatchProviderFragment } title { value } link(platform: $platformLinkFormatId) description { value } shortDescription { value } }  fragment WatchOptionsByCategoryFragment on Title { watchOptionsByCategory(location: $watchLocation) { categorizedWatchOptionsList { categoryName { value } watchOptions { __typename ...WatchOptionFragment } } } }  fragment DisplayableEpisodeNumberFragment on Series { displayableEpisodeNumber { displayableSeason { text } episodeNumber { text } } }  fragment TitleSeriesFragment on Series { __typename series { __typename ...TitleBase } ...DisplayableEpisodeNumberFragment nextEpisode { id } previousEpisode { id } }  fragment TitleGenres on TitleGenres { genres { genre { genreId text } } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "TopGrossingReleasesQuery": 'query TopGrossingReleasesQuery($first: Int!) { topGrossingReleases(first: $first, filter: { topGrossingReleasesArea: { country: "US" }  timeWindow: { timeWindowPeriod: LATEST_WEEKEND }  } ) { timeWindowStartDate timeWindowEndDate edges { node { gross { total { amount currency } } release { weeksRunning titles { __typename ...BoxOfficeTitleFragment } } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment BoxOfficeTitleFragment on Title { __typename ...TitleBase lifetimeGross(boxOfficeArea: DOMESTIC) { total { amount currency } } }', "TopMeterNamesQuery": "query TopMeterNamesQuery($first: Int!) { topMeterNames(first: $first) { edges { node { __typename id ...NameBase meterRank { __typename ...MeterRankingFragment } } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "TopMeterTitlesQuery": "query TopMeterTitlesQuery($first: Int!, $filter: TopMeterTitlesFilter!) { topMeterTitles(first: $first, filter: $filter) { edges { node { __typename id ...TitleBase meterRank { __typename ...MeterRankingFragment } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "TopTrendingVideoTrailersQuery": 'query TopTrendingVideoTrailersQuery($first: Int!, $after: ID) { topTrendingTitles(first: $first, after: $after, input: { dataWindow: HOURS trafficSource: XWW } ) { edges { node { item { latestTrailer { __typename ...TrailerVideoBaseFragment } } } } pageInfo { __typename ...PageInfo } } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment TrailerVideoBaseFragment on Video { __typename ...VideoBaseFragment primaryTitle { titleGenres { genres { genre { genreId } } } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }', "VideoPlaybackQuery": 'query VideoPlaybackQuery($id: ID!, $videoAdParametersApp: VideoAdParametersApp!, $showPreRoll: Boolean!, $includeCaptions: Boolean!, $includeRelatedNames: Boolean = false ) { video(id: $id) { __typename ...VideoPlaybackFragment } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment VideoRelatedNamesFragment on Video { relatedNames(first: 4) @include(if: $includeRelatedNames) { edges { node { __typename ...NameBase } } } }  fragment VideoPlaybackFragment on Video { __typename ...VideoBaseFragment ...VideoRelatedNamesFragment appVideoAdRequest(adParameters: $videoAdParametersApp) @include(if: $showPreRoll) { requestBody requestUrl } timedTextTracks @include(if: $includeCaptions) { url language displayName { __typename ...LocalizedStringFragment } refTagFragment } }' };
+var operations_default = { "AdvancedTitleSearchQuery": "query AdvancedTitleSearchQuery($limit: Int!, $includeReleaseDates: Boolean!, $after: String, $sort: AdvancedTitleSearchSort, $award: AwardSearchConstraint, $certificate: CertificateSearchConstraint, $creditedCompanies: CreditedCompanySearchConstraint, $creditedNames: CreditedNameConstraint, $genre: GenreSearchConstraint, $interest: InterestSearchConstraint, $keyword: KeywordSearchConstraint, $language: LanguageSearchConstraint, $list: ListSearchConstraint, $myRating: MyRatingSearchConstraint, $originCountry: OriginCountrySearchConstraint, $releaseDate: ReleaseDateSearchConstraint, $runtime: RuntimeSearchConstraint, $titleMeter: TitleMeterSearchConstraint, $titleText: TitleTextSearchConstraint, $titleType: TitleTypeSearchConstraint, $userRatings: UserRatingsSearchConstraint, $watchOptions: WatchOptionsSearchConstraint, $inTheaters: InTheatersSearchConstraint) { advancedTitleSearch(first: $limit, after: $after, sort: $sort, constraints: { awardConstraint: $award certificateConstraint: $certificate creditedCompanyConstraint: $creditedCompanies creditedNameConstraint: $creditedNames genreConstraint: $genre interestConstraint: $interest keywordConstraint: $keyword languageConstraint: $language listConstraint: $list myRatingConstraint: $myRating originCountryConstraint: $originCountry releaseDateConstraint: $releaseDate runtimeConstraint: $runtime titleMeterConstraint: $titleMeter titleTextConstraint: $titleText titleTypeConstraint: $titleType userRatingsConstraint: $userRatings watchOptionsConstraint: $watchOptions inTheatersConstraint: $inTheaters } ) { edges { node { title { __typename id ...LocalizedWideReleaseDateMinimalFragment @include(if: $includeReleaseDates) } } } total pageInfo { __typename ...PageInfo } } }  fragment LocalizedWideReleaseDateMinimalFragment on Title { releaseDate { month day year } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "BornTodayQuery": "query BornTodayQuery($today: MonthDay!, $limit: Int!) { bornToday(today: $today, first: $limit) { edges { node { id } } } }", "ComingSoonQuery": "query ComingSoonQuery($limit: Int!, $after: ID, $afterDate: Date!, $beforeDate: Date!, $comingSoonType: ComingSoonType!) { comingSoon(first: $limit, after: $after, releasingOnOrAfter: $afterDate, releasingOnOrBefore: $beforeDate, comingSoonType: $comingSoonType, sort: [{ sortBy: RELEASE_DATE sortOrder: ASC } ]) { edges { node { id } } pageInfo { __typename ...PageInfo } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "EpisodeRatingsSpotlightEpisodesQuery": "query EpisodeRatingsSpotlightEpisodesQuery($tConst: ID!, $season: String!, $first: Int!) { title(id: $tConst) { id episodes { episodes(first: $first, sort: { by: EPISODE_THEN_RELEASE order: ASC } , filter: { includeSeasons: [$season] } ) { total edges { node { id titleText { text } ratingsSummary { aggregateRating voteCount } canRate { isRatable } series { displayableEpisodeNumber { episodeNumber { episodeNumber } } } primaryImage { url width height } releaseDate { day month year } runtime { seconds } certificate { rating } plot { plotText { plainText } } } } } } } }", "EpisodeRatingsSpotlightSeasonsQuery": 'query EpisodeRatingsSpotlightSeasonsQuery($tConst: ID!, $first: Int!, $nowDay: Int!, $nowMonth: Int!, $nowYear: Int!) { title(id: $tConst) { id ratingsSummary { voteCount } episodes { totalEpisodes: episodes(first: 0) { total } displayableSeasons(first: $first) { total edges { node { season text } } } latestReleasedEpisodes: episodes(first: 50, sort: { by: RELEASE_DATE order: DESC } , filter: { releasedOnOrBefore: { day: $nowDay month: $nowMonth year: $nowYear }  excludeSeasons: ["unknown"] } ) { edges { node { series { displayableEpisodeNumber { displayableSeason { season } } } } } } } } }', "EpisodesByNameForSeasonViaTitleQuery": "query EpisodesByNameForSeasonViaTitleQuery($tConst: ID!, $nConst: ID!, $first: Int!, $after: ID, $titleEpisodeCreditsFilter: TitleEpisodeCreditsFilter!) { title(id: $tConst) { episodeCredits(first: $first, after: $after, nameId: $nConst, filter: $titleEpisodeCreditsFilter) { __typename ...EpisodesByNameEpisodeCreditConnectionForNameEpisodesFragment } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment DisplayableEpisodeNumberFragment on Series { displayableEpisodeNumber { displayableSeason { text } episodeNumber { text } } }  fragment EpisodesByNameEpisodeCreditConnectionForNameEpisodesFragment on EpisodeCreditConnection { pageInfo { __typename ...PageInfo } edges { node { title { __typename ...TitleBase series { __typename ...DisplayableEpisodeNumberFragment } } } } }", "EpisodesByNameOverviewViaTitleQuery": "query EpisodesByNameOverviewViaTitleQuery($nConst: ID!, $tConst: ID!, $titleCreditsV2Filter: TitleCreditsV2Filter!, $titleEpisodeCreditsFilter: TitleEpisodeCreditsFilter!) { title(id: $tConst) { __typename ...TitleBase } name(id: $nConst) { __typename ...NameBase } credits: title(id: $tConst) { creditsV2(first: 1, filter: $titleCreditsV2Filter) { __typename ...EpisodesByNameOverviewCreditsV2Fragment } episodeCredits(first: 0, nameId: $nConst, filter: $titleEpisodeCreditsFilter) { __typename ...EpisodesByNameOverviewEpisodeCreditsFragment } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment EpisodesByNameOverviewCreditsV2Fragment on CreditV2Connection { edges { node { creditedRoles(first: 1) { edges { node { characters(first: 1) { total edges { node { name } } } } } } } } }  fragment EpisodesByNameOverviewEpisodeCreditsFragment on EpisodeCreditConnection { total yearRange { __typename ...YearRangeFragment } }", "EventLiveResultsQuery": "query EventLiveResultsQuery($limit: Int, $override: EventLiveResultsOverrideInput) { eventLiveResults(override: $override) { displayDescription { value } displayTitle { value } eventPageUrl noWinnersBlurb { value } eventEditionAward { id awardName winners(limit: $limit) { __typename ...AwardNominationFragment } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment HasDisplayablePropertyPlainText on HasDisplayableProperty { displayableProperty { __typename ...DisplayablePlainText } }  fragment AwardName on AwardName { __typename name { __typename ...NameBase } note { plainText } ...HasDisplayablePropertyPlainText }  fragment AwardCompany on AwardCompany { __typename company { companyText { text } } note { plainText } ...HasDisplayablePropertyPlainText }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment AwardTitle on AwardTitle { __typename title { __typename ...TitleBase } note { plainText } ...HasDisplayablePropertyPlainText }  fragment AwardNominationFragment on AwardNomination { id isWinner winningRank category { text } notes { plainText } award { id eventEdition { id year instanceWithinYear event { id text } } awardName: text } awardedEntities { __typename ... on AwardedNames { awardNames { __typename ...AwardName } secondaryAwardCompanies { __typename ...AwardCompany } secondaryAwardTitles { __typename ...AwardTitle } } ... on AwardedTitles { awardTitles { __typename ...AwardTitle } secondaryAwardCompanies { __typename ...AwardCompany } secondaryAwardNames { __typename ...AwardName } } } forEpisodes { __typename ...TitleBase } forSongTitles }", "FanFavoritesQuery": "query FanFavoritesQuery($first: Int!) { fanPicksTitles(first: $first) { edges { node { id } } } }", "FullCastAndCrewQuery": "query FullCastAndCrewQuery($id: ID!, $limit: Int!, $after: ID, $labelLimit: Int = 5 ) { title(id: $id) { credits(first: $limit, after: $after) { pageInfo { __typename ...PageInfo } total edges { node { __typename category { id text } name { __typename ...NameBase } title { __typename ...TitleBase } ... on Cast { attributes { id text } characters(limit: $labelLimit) { name } episodeCredits(first: $labelLimit) { yearRange { __typename ...YearRangeFragment } total } } ... on Crew { attributes { id text } jobs { id text } episodeCredits(first: $labelLimit) { yearRange { __typename ...YearRangeFragment } total } } } } } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }", "InterestQuery": "query InterestQuery($id: ID!) { interest(id: $id) { __typename ...Interest } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment ImageFull on Image { __typename ...ImageBase type caption { plainText } copyright createdBy source { text attributionUrl banner { imageUrl url width height attributionUrl } } names { __typename ...NameBase akas(first: 25) { edges { node { text } } } } titles { __typename ...TitleBase } countries { id text } languages { id text } }  fragment LocalizedDisplayableConcept on LocalizedDisplayableConcept { id text }  fragment InterestCategory on InterestCategory { id text }  fragment Interest on Interest { id primaryImage { __typename ...ImageFull } description { value { plainText } } primaryText { __typename ...LocalizedDisplayableConcept } secondaryText { __typename ...LocalizedDisplayableConcept } category { __typename ...InterestCategory } }", "MainSearchQuery": 'query MainSearchQuery($first: Int!, $after: String, $options: MainSearchOptions!, $knownForLimit: Int!, $creditedRoleLimit: Int! = 3 ) { mainSearch(first: $first, after: $after, options: $options) { edges { node { entity { __typename ... on Title { __typename ...TitleBase episodes { episodes(first: 0) { total } } series { __typename series { __typename ...TitleBase } ...DisplayableEpisodeNumberFragment } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 3) { name { __typename ...NameBase } } } } ... on Name { __typename ...NameBase ...NameKnownForV2Fragment } ... on Interest { __typename ...Interest } ... on Company { __typename ...CompanyBase } } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment DisplayableEpisodeNumberFragment on Series { displayableEpisodeNumber { displayableSeason { text } episodeNumber { text } } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }  fragment EpisodeCreditsFragment on EpisodeCreditConnection { total yearRange { __typename ...YearRangeFragment } }  fragment CreditCategoryFragment on CreditedRole { category { id categoryId text } }  fragment NameCreditV2Fragment on CreditV2 { title { __typename ...TitleBase ratingsSummary { aggregateRating } productionStatus { __typename ...TitleProductionStatus } } episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } creditedRoles(first: $creditedRoleLimit) { edges { node { __typename text attributes { text } ...CreditCategoryFragment episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } characters(first: 3) { total edges { node { name } } } } } } }  fragment KnownForV2Fragment on KnownForV2 { credits { __typename ...NameCreditV2Fragment } }  fragment NameKnownForV2Fragment on Name { knownForV2(limit: $knownForLimit, modePreset: KNOWN_FOR_WITH_CATEGORY_AGGREGATION) { __typename ...KnownForV2Fragment } }  fragment ImageFull on Image { __typename ...ImageBase type caption { plainText } copyright createdBy source { text attributionUrl banner { imageUrl url width height attributionUrl } } names { __typename ...NameBase akas(first: 25) { edges { node { text } } } } titles { __typename ...TitleBase } countries { id text } languages { id text } }  fragment LocalizedDisplayableConcept on LocalizedDisplayableConcept { id text }  fragment InterestCategory on InterestCategory { id text }  fragment Interest on Interest { id primaryImage { __typename ...ImageFull } description { value { plainText } } primaryText { __typename ...LocalizedDisplayableConcept } secondaryText { __typename ...LocalizedDisplayableConcept } category { __typename ...InterestCategory } }  fragment ContactDetails on ContactDetails { emailAddress faxNumber { value } phoneNumbers { value } website { label url } }  fragment CompanyContactDetails on CompanyContactDetails { __typename ...ContactDetails physicalAddress { text } }  fragment CompanyBranch on CompanyBranch { id name { value } directContact { __typename ...CompanyContactDetails } }  fragment CompanyBase on Company { id companyText { text } companyTypes { id text } branches(first: 1) { edges { node { __typename ...CompanyBranch } } } primaryImage { __typename ...ImageBase } }', "NameAwardsQuery": "query NameAwardsQuery($nConst: ID!, $limit: Int!, $after: ID!) { name(id: $nConst) { id awardNominations(first: $limit, after: $after) { total edges { node { __typename ...AwardNominationFragment } } pageInfo { __typename ...PageInfo } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment HasDisplayablePropertyPlainText on HasDisplayableProperty { displayableProperty { __typename ...DisplayablePlainText } }  fragment AwardName on AwardName { __typename name { __typename ...NameBase } note { plainText } ...HasDisplayablePropertyPlainText }  fragment AwardCompany on AwardCompany { __typename company { companyText { text } } note { plainText } ...HasDisplayablePropertyPlainText }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment AwardTitle on AwardTitle { __typename title { __typename ...TitleBase } note { plainText } ...HasDisplayablePropertyPlainText }  fragment AwardNominationFragment on AwardNomination { id isWinner winningRank category { text } notes { plainText } award { id eventEdition { id year instanceWithinYear event { id text } } awardName: text } awardedEntities { __typename ... on AwardedNames { awardNames { __typename ...AwardName } secondaryAwardCompanies { __typename ...AwardCompany } secondaryAwardTitles { __typename ...AwardTitle } } ... on AwardedTitles { awardTitles { __typename ...AwardTitle } secondaryAwardCompanies { __typename ...AwardCompany } secondaryAwardNames { __typename ...AwardName } } } forEpisodes { __typename ...TitleBase } forSongTitles }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "NameAwardsSummaryQuery": "query NameAwardsSummaryQuery($nconst: ID!) { name(id: $nconst) { prestigiousAwardSummary { __typename ...PrestigiousAwardSummaryFragment } totalWins: awardNominations(first: 1, filter: { wins: WINS_ONLY } ) { total } totalNominations: awardNominations(first: 1, filter: { wins: EXCLUDE_WINS } ) { total } } }  fragment PrestigiousAwardSummaryFragment on PrestigiousAwardSummary { awardNomination { award { eventEdition { event { id } } text } } wins nominations }", "NameImagesQuery": "query NameImagesQuery($id: ID!, $limit: Int!, $after: ID, $filter: NameImagesFilter) { name(id: $id) { id images(first: $limit, after: $after, filter: $filter) { __typename ...Images } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment ImageFull on Image { __typename ...ImageBase type caption { plainText } copyright createdBy source { text attributionUrl banner { imageUrl url width height attributionUrl } } names { __typename ...NameBase akas(first: 25) { edges { node { text } } } } titles { __typename ...TitleBase } countries { id text } languages { id text } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment Images on ImageConnection { total edges { position node { __typename ...ImageFull } } isPaginationDirty pageInfo { __typename ...PageInfo } }", "NameOtherWorksQuery": "query NameOtherWorksQuery($id: ID!, $first: Int!, $after: ID) { name(id: $id) { otherWorks(first: $first, after: $after) { pageInfo { __typename ...PageInfo } edges { node { text { expandedMarkdown } } } } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "NameOverviewQuery": 'query NameOverviewQuery($nConst: ID!, $limit: Int!, $professionsLimit: Int! = 3 , $knownForLimit: Int! = 1 , $creditedRoleLimit: Int! = 3 , $isRedux: Boolean! = false ) { name(id: $nConst) { __typename ...NameBase ...NameKnownForV1V2Fragment professions(limit: $professionsLimit) { __typename ...NameProfessionFragment } primaryProfessions @include(if: $isRedux) { __typename ...Profession } height { measurement { value unit } displayableProperty { value { plainText } } } bio { id text { plainText } } akas(first: 1) { total edges { node { text } } } birthDate { __typename ...DisplayableDate } birthLocation { __typename ...DisplayableLocation } birthName { text } children: relations(first: 1, filter: { relationshipTypes: [CHILDREN] } ) { edges { node { __typename ...NameRelationFragment } } } deathStatus deathDate { __typename ...DisplayableDate } deathLocation { __typename ...DisplayableLocation } deathCause { __typename text ...HasDisplayablePropertyPlainText } spouses { __typename ...Spouse } officialLinks: externalLinks(first: $limit, filter: { categories: ["official"] } ) { edges { node { __typename ...OfficialLinkFragment } } } parents: relations(first: 1, filter: { relationshipTypes: [PARENTS] } ) { edges { node { __typename ...NameRelationFragment } } } relatives: relations(first: 1, filter: { relationshipTypes: [OTHERS] } ) { edges { node { __typename ...NameRelationFragment } } } otherWorks(first: 1) { edges { node { text { plainText } } } } publicityListings(first: 0) { total } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCharacterFragment on Character { name }  fragment NameKnownForFragment on NameKnownForConnection { edges { node { title { __typename ...TitleBase ratingsSummary { aggregateRating } } credit { __typename category { id text } ... on Cast { characters { __typename ...TitleCharacterFragment } } } } } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }  fragment EpisodeCreditsFragment on EpisodeCreditConnection { total yearRange { __typename ...YearRangeFragment } }  fragment CreditCategoryFragment on CreditedRole { category { id categoryId text } }  fragment NameCreditV2Fragment on CreditV2 { title { __typename ...TitleBase ratingsSummary { aggregateRating } productionStatus { __typename ...TitleProductionStatus } } episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } creditedRoles(first: $creditedRoleLimit) { edges { node { __typename text attributes { text } ...CreditCategoryFragment episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } characters(first: 3) { total edges { node { name } } } } } } }  fragment KnownForV2Fragment on KnownForV2 { credits { __typename ...NameCreditV2Fragment } }  fragment NameKnownForV2Fragment on Name { knownForV2(limit: $knownForLimit, modePreset: KNOWN_FOR_WITH_CATEGORY_AGGREGATION) { __typename ...KnownForV2Fragment } }  fragment NameKnownForV1V2Fragment on Name { __typename knownFor(first: $knownForLimit) @include(if: $isRedux) { __typename ...NameKnownForFragment } ...NameKnownForV2Fragment }  fragment NameProfessionFragment on NameProfession { id profession { id text } }  fragment Profession on PrimaryProfession { category { id text } profession { id text } }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment HasDisplayablePropertyPlainText on HasDisplayableProperty { displayableProperty { __typename ...DisplayablePlainText } }  fragment DisplayableDate on DisplayableDate { __typename date dateComponents { year partialYear month day isBCE isApproximate } ...HasDisplayablePropertyPlainText }  fragment DisplayableLocation on DisplayableLocation { __typename text ...HasDisplayablePropertyPlainText }  fragment NameRelationFragment on NameRelation { relationName { nameText name { __typename ...NameBase } } relationshipType { id text } }  fragment LocalizedDisplayableConcept on LocalizedDisplayableConcept { id text }  fragment DisplayableDateMinimal on DisplayableDate { displayableProperty { __typename ...DisplayablePlainText } }  fragment Spouse on NameSpouse { spouse { asMarkdown { plainText } name { __typename ...NameBase } } attributes { __typename ...LocalizedDisplayableConcept } current timeRange { fromDate { __typename ...DisplayableDateMinimal } toDate { __typename ...DisplayableDateMinimal } displayableProperty { __typename ...DisplayablePlainText } } }  fragment DisplayableCountry on DisplayableCountry { id text }  fragment OfficialLinkFragment on ExternalLink { url label externalLinkRegion { __typename ...DisplayableCountry } }', "NameQuotesQuery": "query NameQuotesQuery($nconst: ID!, $limit: Int!, $after: ID!) { name(id: $nconst) { id quotes(first: $limit, after: $after) { edges { node { id text { plainText } } } total pageInfo { __typename ...PageInfo } } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "NameRelationsQuery": "query NameRelationsQuery($id: ID!, $first: Int!, $relationshipTypes: RelationshipTypeFilter!, $after: ID) { name(id: $id) { __typename ...NameBase relations(first: $first, after: $after, filter: { relationshipTypes: [$relationshipTypes] } ) { pageInfo { __typename ...PageInfo } edges { node { __typename ...NameRelationFragment } } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment NameRelationFragment on NameRelation { relationName { nameText name { __typename ...NameBase } } relationshipType { id text } }", "NameSalariesQuery": "query NameSalariesQuery($nconst: ID!, $first: Int!, $after: ID) { name(id: $nconst) { titleSalaries(first: $first, after: $after) { pageInfo { __typename ...PageInfo } edges { node { __typename ...NameTitleSalaryFragment } } } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment NameTitleSalaryFragment on Salary { displayableProperty { key { expandedMarkdown } value { plainText } } }", "NameTriviaQuery": "query NameTriviaQuery($id: ID!, $limit: Int!, $after: ID!) { name(id: $id) { id trivia(first: $limit, after: $after) { __typename pageInfo { __typename ...PageInfo } ...NameTriviaFragment total } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment InterestScore on InterestScore { usersInterested usersVoted }  fragment NameTriviaFragment on NameTriviaConnection { edges { node { id text { plainText expandedMarkdown } interestScore { __typename ...InterestScore } } position } }", "NameVideosQuery": 'query NameVideosQuery($id: ID!, $first: Int!, $after: ID, $sort: VideoSort) { name(id: $id) { id videos(first: $first, after: $after, sort: $sort) { __typename ...VideoConnectionFragment } } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment VideoConnectionFragment on VideoConnection { edges { node { __typename ...VideoBaseFragment } } total pageInfo { __typename ...PageInfo } }', "NamesMetadataQuery": "query NamesMetadataQuery($ids: [ID!]!, $knownForLimit: Int!, $creditedRoleLimit: Int! = 3 ) { names(ids: $ids) { __typename ...NameBase birthDate { __typename ...DisplayableDate } deathStatus deathDate { __typename ...DisplayableDate } ...NameKnownForV2Fragment meterRank { __typename ...MeterRankingFragment } height { measurement { value unit } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment HasDisplayablePropertyPlainText on HasDisplayableProperty { displayableProperty { __typename ...DisplayablePlainText } }  fragment DisplayableDate on DisplayableDate { __typename date dateComponents { year partialYear month day isBCE isApproximate } ...HasDisplayablePropertyPlainText }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }  fragment EpisodeCreditsFragment on EpisodeCreditConnection { total yearRange { __typename ...YearRangeFragment } }  fragment CreditCategoryFragment on CreditedRole { category { id categoryId text } }  fragment NameCreditV2Fragment on CreditV2 { title { __typename ...TitleBase ratingsSummary { aggregateRating } productionStatus { __typename ...TitleProductionStatus } } episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } creditedRoles(first: $creditedRoleLimit) { edges { node { __typename text attributes { text } ...CreditCategoryFragment episodeCredits(first: 0) { __typename ...EpisodeCreditsFragment } characters(first: 3) { total edges { node { name } } } } } } }  fragment KnownForV2Fragment on KnownForV2 { credits { __typename ...NameCreditV2Fragment } }  fragment NameKnownForV2Fragment on Name { knownForV2(limit: $knownForLimit, modePreset: KNOWN_FOR_WITH_CATEGORY_AGGREGATION) { __typename ...KnownForV2Fragment } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "NearbyTheatersQuery": "query NearbyTheatersQuery($filter: NearbyCinemasFilter!, $location: ShowtimesLocation!, $limit: Int!) { nearbyCinemas(first: $limit, filter: $filter) { edges { node { __typename ...ShowtimesCinema } } } }  fragment ShowtimesCinema on Cinema { distanceToCinema(location: $location) { distanceInMeters } id name { text } accessibility { audioAccessibility { hasHearingDevices } wheelchairAccessibility { hasWheelchairAccess } } contactDetails { phoneNumber } location { text } }", "NewsArticleQuery": "query NewsArticleQuery($niconst: ID!) { newsArticle(id: $niconst) { __typename ...NewsFragment } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NewsFragment on News { id byline date externalUrl articleTitle { plainText } image { __typename ...ImageBase } text { plainText expandedMarkdown } source { homepage { url label } description icon { url height width } } }", "NewsByCategoryQuery": "query NewsByCategoryQuery($category: NewsCategory!, $first: Int!, $after: String) { news(category: $category, first: $first, after: $after) { __typename ...NewsConnectionFragment } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NewsFragment on News { id byline date externalUrl articleTitle { plainText } image { __typename ...ImageBase } text { plainText expandedMarkdown } source { homepage { url label } description icon { url height width } } }  fragment NewsPageInfo on NewsPageInfo { hasNextPage endCursor }  fragment NewsConnectionFragment on NewsConnection { edges { node { __typename ...NewsFragment similarNewsItems { __typename ...NewsFragment } } } pageInfo { __typename ...NewsPageInfo } }", "ShowtimesByTheaterQuery": "query ShowtimesByTheaterQuery($cinemaId: ID!, $startTime: DateTime!, $endTime: DateTime!, $location: ShowtimesLocation!, $first: Int!, $fetchCinema: Boolean!, $isLoggedIn: Boolean!) { cinema(id: $cinemaId) @include(if: $fetchCinema) { __typename ...ShowtimesCinema } advancedTitleSearch(first: $first, sort: { sortBy: POPULARITY sortOrder: ASC } , constraints: { inTheatersConstraint: { dateTimeRange: { start: $startTime end: $endTime }  anyCinemaIds: [$cinemaId] }  } ) { total edges { node { title { __typename ...ShowtimesTitle cinemaShowtimesByScreeningType(first: $first, filter: { dateRange: { startTime: $startTime endTime: $endTime }  anyCinemaIds: [$cinemaId] } ) { edges { node { showtimesByScreeningType { __typename ...ShowtimesByScreeningType } } } } } } } } }  fragment ShowtimesCinema on Cinema { distanceToCinema(location: $location) { distanceInMeters } id name { text } accessibility { audioAccessibility { hasHearingDevices } wheelchairAccessibility { hasWheelchairAccess } } contactDetails { phoneNumber } location { text } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment SeenStatusFields on WatchedStatus { firstWatched isWatched remainingWatchedSourceTypes }  fragment ShowtimesTitle on Title { __typename id ...TitleTextDataFragment runtime { displayableProperty { value { plainText } } } metacritic { metascore { score } } primaryImage { url } ratingsSummary { aggregateRating } certificate { rating } releaseYear { year } userWatchedStatus @include(if: $isLoggedIn) { __typename ...SeenStatusFields } }  fragment ShowtimesByScreeningType on ShowtimesByScreeningType { screeningType { text } showtimes { screeningStart { dateTime text } primaryTicketing { link } } }", "ShowtimesByTitleQuery": "query ShowtimesByTitleQuery($titleId: ID!, $startTime: DateTime!, $endTime: DateTime!, $location: ShowtimesLocation!, $first: Int!, $fetchTitle: Boolean!, $isLoggedIn: Boolean!) { title(id: $titleId) { __typename cinemaShowtimesByScreeningType(first: $first, fallback: NEXT_AVAILABLE_DATE, filter: { dateRange: { startTime: $startTime endTime: $endTime }  location: $location } ) { fallback { fallbackDate } edges { node { id cinema { __typename ...ShowtimesCinema } showtimesByScreeningType { __typename ...ShowtimesByScreeningType } } } } ...ShowtimesTitle @include(if: $fetchTitle) } }  fragment ShowtimesCinema on Cinema { distanceToCinema(location: $location) { distanceInMeters } id name { text } accessibility { audioAccessibility { hasHearingDevices } wheelchairAccessibility { hasWheelchairAccess } } contactDetails { phoneNumber } location { text } }  fragment ShowtimesByScreeningType on ShowtimesByScreeningType { screeningType { text } showtimes { screeningStart { dateTime text } primaryTicketing { link } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment SeenStatusFields on WatchedStatus { firstWatched isWatched remainingWatchedSourceTypes }  fragment ShowtimesTitle on Title { __typename id ...TitleTextDataFragment runtime { displayableProperty { value { plainText } } } metacritic { metascore { score } } primaryImage { url } ratingsSummary { aggregateRating } certificate { rating } releaseYear { year } userWatchedStatus @include(if: $isLoggedIn) { __typename ...SeenStatusFields } }", "StreamingPicksQuery": "query StreamingPicksQuery($limit: Int!, $providerIds: [ID!], $after: ID) { streamingTitles(filter: { providers: $providerIds } ) { titles(first: $limit, after: $after) { edges { node { title { id } } } } } }", "TitleAkasQuery": "query TitleAkasQuery($id: ID!, $limit: Int!, $filter: AkaFilter, $after: ID) { title(id: $id) { __typename ...TitleTextDataFragment akas(first: $limit, filter: $filter, after: $after) { __typename ...TitleAkas } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment DisplayableCountry on DisplayableCountry { id text }  fragment DisplayableLanguage on DisplayableLanguage { id text }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment TitleAkas on AkaConnection { edges { node { attributes { id text } country { __typename ...DisplayableCountry } language { __typename ...DisplayableLanguage } displayableProperty { __typename ...DisplayablePlainText } } } pageInfo { __typename ...PageInfo } total }", "TitleAlternateVersionsQuery": "query TitleAlternateVersionsQuery($id: ID!, $number: Int!) { title(id: $id) { alternateVersions(first: $number) { __typename ...TitleAlternateVersions } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment TitleAlternateVersions on AlternateVersionConnection { edges { node { text { plainText } } } total pageInfo { __typename ...PageInfo } }", "TitleChartRankingsQuery": "query TitleChartRankingsQuery($first: Int!, $input: TitleChartRankingsInput!, $includeUserRating: Boolean = false , $after: ID) { titleChartRankings(first: $first, input: $input, after: $after) { edges { node { item { __typename ...TitleBase ...TitleRatingsFragment } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleRatingsFragment on Title { canRate { isRatable } ratingsSummary { voteCount aggregateRating topRanking { rank } } userRating @include(if: $includeUserRating) { date value } }", "TitleConnectionsQuery": "query TitleConnectionsQuery($id: ID!, $first: Int!, $after: ID, $filter: ConnectionsFilter) { title(id: $id) { connections(first: $first, after: $after, filter: $filter) { edges { node { associatedTitle { __typename id ...TitleTextDataFragment } } } pageInfo { __typename ...PageInfo } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "TitleCrazyCreditsQuery": "query TitleCrazyCreditsQuery($tconst: ID!, $limit: Int!, $after: ID!) { title(id: $tconst) { __typename ...TitleBase crazyCredits(first: $limit, after: $after) { edges { node { __typename ...TitleCrazyCredit } } total pageInfo { __typename ...PageInfo } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment InterestScore on InterestScore { usersInterested usersVoted }  fragment TitleCrazyCredit on CrazyCredit { id interestScore { __typename ...InterestScore } text { plainText expandedMarkdown } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "TitleFaqQuery": "query TitleFaqQuery($tconst: ID!, $limit: Int!, $after: ID!) { title(id: $tconst) { __typename ...TitleBase faqs(first: $limit, after: $after, filter: { hasAnswer: true } ) { edges { position node { __typename ...TitleFaq } } total pageInfo { __typename ...PageInfo } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleFaq on Faq { id isSpoiler question { plainText expandedMarkdown } answer { expandedMarkdown } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "TitleFilmingLocationsQuery": "query TitleFilmingLocationsQuery($tconst: ID!, $limit: Int!, $after: ID!) { title(id: $tconst) { __typename ...TitleBase filmingLocations(first: $limit, after: $after) { __typename ...TitleFilmingLocations } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment DisplayablePlainText on DisplayableProperty { value { id: plainText plainText } }  fragment InterestScore on InterestScore { usersInterested usersVoted }  fragment TitleFilmingLocations on FilmingLocationConnection { pageInfo { __typename ...PageInfo } total edges { node { id displayableProperty { __typename ...DisplayablePlainText } attributes { text } interestScore { __typename ...InterestScore } } } }", "TitleImagesQuery": "query TitleImagesQuery($tConst: ID!, $limit: Int!, $after: ID, $filter: ImagesFilter) { title(id: $tConst) { id images(first: $limit, after: $after, filter: $filter) { __typename ...Images } isAdult productionStatus { __typename ...TitleProductionStatus } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment ImageFull on Image { __typename ...ImageBase type caption { plainText } copyright createdBy source { text attributionUrl banner { imageUrl url width height attributionUrl } } names { __typename ...NameBase akas(first: 25) { edges { node { text } } } } titles { __typename ...TitleBase } countries { id text } languages { id text } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment Images on ImageConnection { total edges { position node { __typename ...ImageFull } } isPaginationDirty pageInfo { __typename ...PageInfo } }  fragment TitleProductionStatus on ProductionStatusDetails { announcements { comment { text } date } currentProductionStage { id text } productionStatusHistory { comment { text } date status { id text } } }", "TitlePlotSynopsisQuery": "query TitlePlotSynopsisQuery($tconst: ID!, $first: Int!, $after: ID!, $contributionContext: ContributionContext!) { title(id: $tconst) { __typename id ...TitleTextDataFragment releaseYear { year } plots(first: $first, after: $after, filter: { type: [SYNOPSIS] } ) { edges { __typename ... on PlotEdge { node { __typename ...TitlePlot } } } pageInfo { __typename ...PageInfo } total } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment LinkFragment on ContributionLink { url }  fragment TitlePlot on Plot { id author plotText { plainText } plotType correctionLink: correctionLink(contributionContext: $contributionContext) { __typename ...LinkFragment } reportingLink(contributionContext: $contributionContext) { __typename ...LinkFragment } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "TitleReleaseDatesQuery": "query TitleReleaseDatesQuery($tconst: ID!, $first: Int!, $after: ID!) { title(id: $tconst) { __typename id ...TitleTextDataFragment releaseDates(first: $first, after: $after) { edges { __typename ... on ReleaseDateEdge { node { __typename ...TitleReleaseDate } } } pageInfo { __typename ...PageInfo } total } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "TitleTaglinesQuery": "query TitleTaglinesQuery($id: ID!, $number: Int!) { title(id: $id) { __typename ...TitleBase taglines(first: $number) { __typename ... on TaglineConnection { edges { node { text } } total pageInfo { __typename ...PageInfo } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }", "TitleVideosQuery": 'query TitleVideosQuery($id: ID!, $first: Int!, $after: ID, $sort: VideoSort) { title(id: $id) { id videoStrip(first: $first, after: $after, sort: $sort) { __typename ...VideoConnectionFragment } } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }  fragment VideoConnectionFragment on VideoConnection { edges { node { __typename ...VideoBaseFragment } } total pageInfo { __typename ...PageInfo } }', "TitleWatchOptionsByCategoryQuery": "query TitleWatchOptionsByCategoryQuery($tconst: ID!, $platformLinkFormatId: PlatformLinkFormatId!, $platformId: PlatformId!, $watchLocation: WatchOptionsLocation) { title(id: $tconst) { __typename ...TitleBase ...WatchOptionsByCategoryFragment } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment MediaServiceImageBase on MediaServiceImage { url height width }  fragment WatchProviderFragment on WatchProvider { id watchOptionCategoryType description { value } name { value } refTagFragment logos { icon { __typename ...MediaServiceImageBase } slate { __typename ...MediaServiceImageBase } } isPopular isSupported(platform: $platformId) }  fragment WatchOptionFragment on WatchOption { provider { __typename ...WatchProviderFragment } title { value } link(platform: $platformLinkFormatId) description { value } shortDescription { value } }  fragment WatchOptionsByCategoryFragment on Title { watchOptionsByCategory(location: $watchLocation) { categorizedWatchOptionsList { categoryName { value } watchOptions { __typename ...WatchOptionFragment } } } }", "TitlesPersistedMetadataQuery": "query TitlesPersistedMetadataQuery($tconsts: [ID!]!, $platformLinkFormatId: PlatformLinkFormatId!, $filter: TitleReleaseDatesFilter, $watchLocation: WatchOptionsLocation, $includeWatchOptions: Boolean!, $platformId: PlatformId!, $numReleaseDates: Int!) { titles(ids: $tconsts) { __typename ...TitleBase ...WatchOptionsByCategoryFragment @include(if: $includeWatchOptions) series { __typename ...TitleSeriesFragment } episodes { episodes(first: 0) { total } } titleGenres { __typename ...TitleGenres } certificate { __typename ...TitleCertificate } metacritic { metascore { score } } meterRank { __typename ...MeterRankingFragment } runtime { seconds } releaseDates(first: $numReleaseDates, filter: $filter) { edges { node { __typename ...TitleReleaseDate } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment MediaServiceImageBase on MediaServiceImage { url height width }  fragment WatchProviderFragment on WatchProvider { id watchOptionCategoryType description { value } name { value } refTagFragment logos { icon { __typename ...MediaServiceImageBase } slate { __typename ...MediaServiceImageBase } } isPopular isSupported(platform: $platformId) }  fragment WatchOptionFragment on WatchOption { provider { __typename ...WatchProviderFragment } title { value } link(platform: $platformLinkFormatId) description { value } shortDescription { value } }  fragment WatchOptionsByCategoryFragment on Title { watchOptionsByCategory(location: $watchLocation) { categorizedWatchOptionsList { categoryName { value } watchOptions { __typename ...WatchOptionFragment } } } }  fragment DisplayableEpisodeNumberFragment on Series { displayableEpisodeNumber { displayableSeason { text } episodeNumber { text } } }  fragment TitleSeriesFragment on Series { __typename series { __typename ...TitleBase } ...DisplayableEpisodeNumberFragment nextEpisode { id } previousEpisode { id } }  fragment TitleGenres on TitleGenres { genres { genre { genreId text } } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "TopGrossingReleasesQuery": 'query TopGrossingReleasesQuery($first: Int!) { topGrossingReleases(first: $first, filter: { topGrossingReleasesArea: { country: "US" }  timeWindow: { timeWindowPeriod: LATEST_WEEKEND }  } ) { timeWindowStartDate timeWindowEndDate edges { node { gross { total { amount currency } } release { weeksRunning titles { __typename ...BoxOfficeTitleFragment } } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment BoxOfficeTitleFragment on Title { __typename ...TitleBase lifetimeGross(boxOfficeArea: DOMESTIC) { total { amount currency } } }', "TopMeterNamesQuery": "query TopMeterNamesQuery($first: Int!) { topMeterNames(first: $first) { edges { node { __typename id ...NameBase meterRank { __typename ...MeterRankingFragment } } } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "TopMeterTitlesQuery": "query TopMeterTitlesQuery($first: Int!, $filter: TopMeterTitlesFilter!) { topMeterTitles(first: $first, filter: $filter) { edges { node { __typename id ...TitleBase meterRank { __typename ...MeterRankingFragment } } } } }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment MeterRankingFragment on MeterRanking { currentRank rankChange { changeDirection difference } }", "TopTrendingVideoTrailersQuery": 'query TopTrendingVideoTrailersQuery($first: Int!, $after: ID) { topTrendingTitles(first: $first, after: $after, input: { dataWindow: HOURS trafficSource: XWW } ) { edges { node { item { latestTrailer { __typename ...TrailerVideoBaseFragment } } } } pageInfo { __typename ...PageInfo } } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment TrailerVideoBaseFragment on Video { __typename ...VideoBaseFragment primaryTitle { titleGenres { genres { genre { genreId } } } } }  fragment PageInfo on PageInfo { hasPreviousPage hasNextPage startCursor endCursor }', "VideoPlaybackQuery": 'query VideoPlaybackQuery($id: ID!, $videoAdParametersApp: VideoAdParametersApp!, $showPreRoll: Boolean!, $includeCaptions: Boolean!, $includeRelatedNames: Boolean = false ) { video(id: $id) { __typename ...VideoPlaybackFragment } }  fragment LocalizedStringFragment on LocalizedString { language value }  fragment TitleTextDataFragment on Title { ignoreUseGetUserPreferredTitleTxt: titleText { text isOriginalTitle } ignoreUseGetUserPreferredTitleOrig: originalTitleText { text isOriginalTitle } }  fragment YearRangeFragment on YearRange { startYear: year endYear }  fragment TitleReleaseDate on ReleaseDate { month day year country { id text } attributes { id text } displayableProperty { qualifiersInMarkdownList { expandedMarkdown } } }  fragment LocalizedWideReleaseDateFragment on Title { releaseDate { __typename ...TitleReleaseDate } }  fragment TitleTypeFragment on TitleType { id text categories { id text value } canHaveEpisodes isEpisode isSeries displayableProperty { value { plainText } } }  fragment ImageBase on Image { id url height width createdOn { date } }  fragment TitleBase on Title { __typename id ...TitleTextDataFragment releaseYear { __typename ...YearRangeFragment } ...LocalizedWideReleaseDateFragment titleType { __typename ...TitleTypeFragment } primaryImage { __typename ...ImageBase } }  fragment TitleCertificate on Certificate { id rating ratingsBody { id text } ratingReason country { id } }  fragment NameBase on Name { id nameText { text } primaryImage { __typename ...ImageBase } }  fragment VideoPlaybackURLFragment on PlaybackURL { url videoDefinition videoMimeType displayName { __typename ...LocalizedStringFragment } metricDimensions { name value } }  fragment ThumbnailBase on Thumbnail { url height width }  fragment VideoBaseFragment on Video { id name { language value } createdDate description { __typename ...LocalizedStringFragment } contentType { id displayName { __typename ...LocalizedStringFragment } } isMature primaryTitle { __typename ...TitleBase certificate { __typename ...TitleCertificate } ratingsSummary { aggregateRating } principalCreditsV2(filter: { mode: "TOP_CAST" } ) { credits(limit: 4) { name { __typename ...NameBase } } } } playbackURLs { __typename ...VideoPlaybackURLFragment } previewURLs { __typename ...VideoPlaybackURLFragment } runtime { value } thumbnail { __typename ...ThumbnailBase } videoDimensions { appearance aspectRatio } }  fragment VideoRelatedNamesFragment on Video { relatedNames(first: 4) @include(if: $includeRelatedNames) { edges { node { __typename ...NameBase } } } }  fragment VideoPlaybackFragment on Video { __typename ...VideoBaseFragment ...VideoRelatedNamesFragment appVideoAdRequest(adParameters: $videoAdParametersApp) @include(if: $showPreRoll) { requestBody requestUrl } timedTextTracks @include(if: $includeCaptions) { url language displayName { __typename ...LocalizedStringFragment } refTagFragment } }' };
 
 // src/data/examples.js
-var examples_default = { "AdvancedTitleSearchQuery": { "limit": 3, "includeReleaseDates": false, "sort": { "sortBy": "RELEASE_DATE", "sortOrder": "DESC" }, "award": { "allEventNominations": [{ "eventId": "ev0000003", "searchAwardCategoryId": "bestPicture", "winnerFilter": "WINNER_ONLY" }] } }, "BornTodayQuery": { "today": "--12-15", "limit": 5 }, "ComingSoonQuery": { "limit": 5, "afterDate": "{hoy}", "beforeDate": "{hoy}", "comingSoonType": "MOVIE" }, "EpisodeRatingsSpotlightEpisodesQuery": { "tConst": "tt0133093", "season": "1", "first": 5 }, "EpisodeRatingsSpotlightSeasonsQuery": { "tConst": "tt1160419", "first": 100, "nowDay": 15, "nowMonth": 12, "nowYear": 2026 }, "FanFavoritesQuery": { "first": 50 }, "FullCastAndCrewQuery": { "id": "tt0133093", "limit": 5 }, "MainSearchQuery": { "first": 5, "options": { "searchTerm": "matrix" }, "knownForLimit": 5 }, "NameAwardsQuery": { "nConst": "nm0000206", "limit": 5, "after": "nm0000206" }, "NameAwardsSummaryQuery": { "nconst": "nm0000206" }, "NameImagesQuery": { "id": "nm0000206", "limit": 5 }, "NameOverviewQuery": { "nConst": "nm0000206", "limit": 5 }, "NameTriviaQuery": { "id": "nm0000206", "limit": 5, "after": "nm0000206" }, "NameVideosQuery": { "id": "nm0000206", "first": 5 }, "NamesMetadataQuery": { "ids": ["nm0788218", "nm2654829", "nm2569832", "nm0000644", "nm0870204", "nm0443373", "nm6076229", "nm0697062", "nm0836176", "nm0497631", "nm0176792", "nm0322441", "nm2113191", "nm0736990", "nm7585878", "nm0003826", "nm0007182", "nm2425105", "nm0001996", "nm10897331"], "knownForLimit": 1 }, "NearbyTheatersQuery": { "filter": { "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 } }, "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 }, "limit": 3 }, "NewsArticleQuery": { "niconst": "ni66154343" }, "NewsByCategoryQuery": { "category": "TOP", "first": 1, "after": "" }, "ShowtimesByTheaterQuery": { "cinemaId": "ci0011588", "startTime": "{hoy}T00:00:00Z", "endTime": "{hoy+1}T00:00:00Z", "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 }, "first": 3, "fetchCinema": true, "isLoggedIn": false }, "ShowtimesByTitleQuery": { "titleId": "tt21357150", "startTime": "{hoy}T00:00:00Z", "endTime": "{hoy+7}T00:00:00Z", "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 }, "first": 3, "fetchTitle": true, "isLoggedIn": false }, "StreamingPicksQuery": { "limit": 25, "providerIds": ["amzn1.imdb.w2w.provider.prime_video.PRIME"] }, "TitleChartRankingsQuery": { "first": 5, "input": { "rankingsChartType": "BOTTOM_100" } }, "TitleImagesQuery": { "tConst": "tt1160419", "limit": 25 }, "TitleVideosQuery": { "id": "tt0133093", "first": 5 }, "TitleWatchOptionsByCategoryQuery": { "tconst": "tt0133093", "platformLinkFormatId": "ANDROID", "platformId": "ANDROID" }, "TitlesPersistedMetadataQuery": { "tconsts": ["tt34491649", "tt32558705", "tt34966140", "tt38077943", "tt38773219", "tt32432428", "tt33764258", "tt12042730", "tt11995650", "tt40564737"], "platformLinkFormatId": "ANDROID", "filter": { "countries": ["US"], "wideRelease": "WIDE_RELEASE_ONLY" }, "watchLocation": { "latLong": { "lat": "34.10", "long": "-118.33" } }, "includeWatchOptions": true, "platformId": "ANDROID", "numReleaseDates": 5 }, "TopGrossingReleasesQuery": { "first": 10 }, "TopMeterNamesQuery": { "first": 50 }, "TopMeterTitlesQuery": { "first": 100, "filter": { "topMeterTitlesType": "MOVIE" } }, "TopTrendingVideoTrailersQuery": { "first": 25 }, "VideoPlaybackQuery": { "id": "vi2555431705", "videoAdParametersApp": { "adParameters": {}, "deviceParameters": { "deviceInfo": { "make": "", "model": "", "os": "" } } }, "showPreRoll": false, "includeCaptions": false } };
+var examples_default = { "AdvancedTitleSearchQuery": { "limit": 3, "includeReleaseDates": false, "sort": { "sortBy": "RELEASE_DATE", "sortOrder": "DESC" }, "award": { "allEventNominations": [{ "eventId": "ev0000003", "searchAwardCategoryId": "bestPicture", "winnerFilter": "WINNER_ONLY" }] } }, "BornTodayQuery": { "today": "--12-15", "limit": 5 }, "ComingSoonQuery": { "limit": 5, "afterDate": "{hoy}", "beforeDate": "{hoy}", "comingSoonType": "MOVIE" }, "EpisodeRatingsSpotlightEpisodesQuery": { "tConst": "tt0133093", "season": "1", "first": 5 }, "EpisodeRatingsSpotlightSeasonsQuery": { "tConst": "tt1160419", "first": 100, "nowDay": 15, "nowMonth": 12, "nowYear": 2026 }, "EpisodesByNameForSeasonViaTitleQuery": { "tConst": "tt0133093", "nConst": "nm0000206", "first": 5, "titleEpisodeCreditsFilter": {} }, "EpisodesByNameOverviewViaTitleQuery": { "nConst": "nm0000206", "tConst": "tt0133093", "titleCreditsV2Filter": {}, "titleEpisodeCreditsFilter": {} }, "EventLiveResultsQuery": { "limit": 3 }, "FanFavoritesQuery": { "first": 50 }, "FullCastAndCrewQuery": { "id": "tt0133093", "limit": 5 }, "InterestQuery": { "id": "in0000015" }, "MainSearchQuery": { "first": 5, "options": { "searchTerm": "matrix" }, "knownForLimit": 5 }, "NameAwardsQuery": { "nConst": "nm0000206", "limit": 5, "after": "nm0000206" }, "NameAwardsSummaryQuery": { "nconst": "nm0000206" }, "NameImagesQuery": { "id": "nm0000206", "limit": 5 }, "NameOtherWorksQuery": { "id": "nm0000206", "first": 5 }, "NameOverviewQuery": { "nConst": "nm0000206", "limit": 5 }, "NameQuotesQuery": { "nconst": "nm0000206", "limit": 5, "after": "nm0000206" }, "NameRelationsQuery": { "id": "nm0000206", "first": 5, "relationshipTypes": "CHILDREN" }, "NameSalariesQuery": { "nconst": "nm0000206", "first": 5 }, "NameTriviaQuery": { "id": "nm0000206", "limit": 5, "after": "nm0000206" }, "NameVideosQuery": { "id": "nm0000206", "first": 5 }, "NamesMetadataQuery": { "ids": ["nm0788218", "nm2654829", "nm2569832", "nm0000644", "nm0870204", "nm0443373", "nm6076229", "nm0697062", "nm0836176", "nm0497631", "nm0176792", "nm0322441", "nm2113191", "nm0736990", "nm7585878", "nm0003826", "nm0007182", "nm2425105", "nm0001996", "nm10897331"], "knownForLimit": 1 }, "NearbyTheatersQuery": { "filter": { "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 } }, "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 }, "limit": 3 }, "NewsArticleQuery": { "niconst": "ni66154343" }, "NewsByCategoryQuery": { "category": "TOP", "first": 1, "after": "" }, "ShowtimesByTheaterQuery": { "cinemaId": "ci0011588", "startTime": "{hoy}T00:00:00Z", "endTime": "{hoy+1}T00:00:00Z", "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 }, "first": 3, "fetchCinema": true, "isLoggedIn": false }, "ShowtimesByTitleQuery": { "titleId": "tt21357150", "startTime": "{hoy}T00:00:00Z", "endTime": "{hoy+7}T00:00:00Z", "location": { "postalCode": { "postalCode": "10001", "country": "US" }, "radiusInMeters": 1e4 }, "first": 3, "fetchTitle": true, "isLoggedIn": false }, "StreamingPicksQuery": { "limit": 25, "providerIds": ["amzn1.imdb.w2w.provider.prime_video.PRIME"] }, "TitleAkasQuery": { "id": "tt0133093", "limit": 5 }, "TitleAlternateVersionsQuery": { "id": "tt0133093", "number": 5 }, "TitleChartRankingsQuery": { "first": 5, "input": { "rankingsChartType": "BOTTOM_100" } }, "TitleConnectionsQuery": { "id": "tt0133093", "first": 5 }, "TitleCrazyCreditsQuery": { "tconst": "tt0133093", "limit": 5, "after": "tt0133093" }, "TitleFaqQuery": { "tconst": "tt0133093", "limit": 5, "after": "tt0133093" }, "TitleFilmingLocationsQuery": { "tconst": "tt0133093", "limit": 5, "after": "tt0133093" }, "TitleImagesQuery": { "tConst": "tt1160419", "limit": 25 }, "TitlePlotSynopsisQuery": { "tconst": "tt0133093", "first": 5, "after": "tt0133093", "contributionContext": { "returnUrl": "" } }, "TitleReleaseDatesQuery": { "tconst": "tt0133093", "first": 5, "after": "tt0133093" }, "TitleTaglinesQuery": { "id": "tt0133093", "number": 5 }, "TitleVideosQuery": { "id": "tt0133093", "first": 5 }, "TitleWatchOptionsByCategoryQuery": { "tconst": "tt0133093", "platformLinkFormatId": "ANDROID", "platformId": "ANDROID" }, "TitlesPersistedMetadataQuery": { "tconsts": ["tt34491649", "tt32558705", "tt34966140", "tt38077943", "tt38773219", "tt32432428", "tt33764258", "tt12042730", "tt11995650", "tt40564737"], "platformLinkFormatId": "ANDROID", "filter": { "countries": ["US"], "wideRelease": "WIDE_RELEASE_ONLY" }, "watchLocation": { "latLong": { "lat": "34.10", "long": "-118.33" } }, "includeWatchOptions": true, "platformId": "ANDROID", "numReleaseDates": 5 }, "TopGrossingReleasesQuery": { "first": 10 }, "TopMeterNamesQuery": { "first": 50 }, "TopMeterTitlesQuery": { "first": 100, "filter": { "topMeterTitlesType": "MOVIE" } }, "TopTrendingVideoTrailersQuery": { "first": 25 }, "VideoPlaybackQuery": { "id": "vi2555431705", "videoAdParametersApp": { "adParameters": {}, "deviceParameters": { "deviceInfo": { "make": "", "model": "", "os": "" } } }, "showPreRoll": false, "includeCaptions": false } };
 
 // src/net.js
 var GRAPHQL = "https://caching.graphql.imdb.com/";
@@ -129,10 +129,10 @@ var MONTHS = {
   es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 };
-function fmtDate(iso2, lang2) {
+function fmtDate(iso2, lang3) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso2 || "");
   if (!m) return String(iso2 || "");
-  const es = lang2 !== "en";
+  const es = lang3 !== "en";
   const mon = MONTHS[es ? "es" : "en"][Number(m[2]) - 1];
   return es ? `${Number(m[3])} ${mon} ${m[1]}` : `${mon} ${Number(m[3])}, ${m[1]}`;
 }
@@ -677,7 +677,7 @@ function linkGrid(entries, { key } = {}) {
     type: "Row",
     wrap: true,
     gap: 8,
-    children: (entries || []).slice(0, 16).map((e, i) => ({
+    children: (entries || []).slice(0, 32).map((e, i) => ({
       type: "Button",
       variant: "secondary",
       key: `${key ?? "links"}-${i}`,
@@ -722,15 +722,15 @@ var scrollKey = (k) => {
   for (let i = 0; i < c.length; i++) h = (h * 33 ^ c.charCodeAt(i)) >>> 0;
   return c.slice(0, 118) + "~" + h.toString(36).slice(0, 9);
 };
-var scroll = (body, pad, sk) => body.type === "ListView" || body.type === "SingleChildScrollView" ? { ...body, flex: 1, ...sk ? { key: scrollKey(sk) } : {} } : { type: "SingleChildScrollView", flex: 1, ...sk ? { key: scrollKey(sk) } : {}, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] };
+var scroll = (body, pad2, sk) => body.type === "ListView" || body.type === "SingleChildScrollView" ? { ...body, flex: 1, ...sk ? { key: scrollKey(sk) } : {} } : { type: "SingleChildScrollView", flex: 1, ...sk ? { key: scrollKey(sk) } : {}, children: [{ type: "Column", padding: pad2, gap: 16, children: [body] }] };
 var navBar = (nav, currentTab) => ({
   type: "NavigationBar",
-  value: currentTab || nav[0].id,
+  value: nav.some((tb) => tb.id === currentTab) ? currentTab : nav[0].id,
   onChanged: "tab",
   items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) }))
 });
-function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, search: search2 = true } = {}) {
-  const ts = tabs10 || [];
+function scaffold(ctx, { title, body, tabs: tabs13, currentTab, back, scrollId, search: search2 = true } = {}) {
+  const ts = tabs13 || [];
   const searchBtn = { type: "IconButton", icon: "search", ...lbl("Buscar", "Search"), onPressed: navTap("search") };
   const name = title || "KIMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
@@ -823,12 +823,12 @@ async function latestNews() {
     src: n.source?.homepage?.label
   })).filter((n) => n.id && n.title);
 }
-function dedupe(rows) {
+function dedupe(rows2) {
   const seen = /* @__PURE__ */ new Set();
-  return rows.map((r) => ({ ...r, items: r.items.filter((i) => !seen.has(i.id) && seen.add(i.id)) })).filter((r) => r.items.length);
+  return rows2.map((r) => ({ ...r, items: r.items.filter((i) => !seen.has(i.id) && seen.add(i.id)) })).filter((r) => r.items.length);
 }
 async function load() {
-  const [h, born, news2, ...rows] = await Promise.allSettled([
+  const [h, born, news2, ...rows2] = await Promise.allSettled([
     heroTrailer(),
     bornToday(),
     latestNews(),
@@ -839,7 +839,7 @@ async function load() {
   ]);
   const vm = {
     hero: h.status === "fulfilled" ? h.value : null,
-    rows: dedupe(rows.filter((r) => r.status === "fulfilled").map((r) => r.value)).map((r) => ({ ...r, items: r.items.slice(0, PER_ROW) })),
+    rows: dedupe(rows2.filter((r) => r.status === "fulfilled").map((r) => r.value)).map((r) => ({ ...r, items: r.items.slice(0, PER_ROW) })),
     born: born.status === "fulfilled" ? born.value : [],
     news: news2.status === "fulfilled" ? news2.value : []
   };
@@ -847,7 +847,7 @@ async function load() {
   return vm;
 }
 function view(vm, ctx) {
-  const lang2 = ctx?.lang === "en" ? "en" : "es";
+  const lang3 = ctx?.lang === "en" ? "en" : "es";
   const out = [];
   if (vm.hero) {
     out.push(hero(ctx, {
@@ -866,7 +866,7 @@ function view(vm, ctx) {
       gap: 8,
       children: [
         { type: "Text", text: "\xDAltimas noticias", textEn: "Latest news", style: "h3" },
-        entryList(vm.news.map((n) => ({ title: n.title, subtitle: [n.src, fmtDate(n.date, lang2)].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: n.id }) })))
+        entryList(vm.news.map((n) => ({ title: n.title, subtitle: [n.src, fmtDate(n.date, lang3)].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: n.id }) })))
       ]
     });
   }
@@ -940,13 +940,298 @@ var events2 = {
   }
 };
 
+// src/screen/explore.js
+var explore_exports = {};
+__export(explore_exports, {
+  EVENTS: () => EVENTS,
+  events: () => events3,
+  routes: () => routes3,
+  tabs: () => tabs3
+});
+var T = 9e3;
+var HOUR = 60 * 60 * 1e3;
+var PAGE2 = 30;
+var CAP = 120;
+var VCAP = 48;
+var PER_CAT = 8;
+var CHIPS2 = [
+  { id: "interests", label: ["Subg\xE9neros", "Sub-genres"] },
+  { id: "awards", label: ["Premios", "Awards"] },
+  { id: "videos", label: ["Videos", "Videos"] }
+];
+var EVENTS = [
+  { id: "ev0000003", label: ["Premios \xD3scar", "Academy Awards"], cat: "bestPicture" },
+  { id: "ev0000292", label: ["Globos de Oro", "Golden Globes"] },
+  { id: "ev0000123", label: ["BAFTA", "BAFTA"] },
+  { id: "ev0000223", label: ["Premios Emmy", "Primetime Emmys"] },
+  { id: "ev0000147", label: ["Festival de Cannes", "Cannes Film Festival"] },
+  { id: "ev0000598", label: ["Premios del Sindicato de Actores", "Actor Awards (SAG)"] },
+  { id: "ev0000133", label: ["Critics' Choice", "Critics' Choice"] },
+  { id: "ev0000299", label: ["Premios Goya", "Goya Awards"] },
+  { id: "ev0000001", label: ["Premios Ariel", "Ariel Awards"] }
+];
+var eventOf = (id) => EVENTS.find((e) => e.id === id);
+var lang = (ctx) => ctx?.lang === "en" ? 1 : 0;
+var TITLE_FIELDS = "id titleText { text } titleType { id canHaveEpisodes } startYear: releaseYear { year } primaryImage { url } ratingsSummary { aggregateRating }";
+var toItems = (conn) => edges(conn).map((n) => titleItem(n.title && { ...n.title, releaseYear: { startYear: n.title.startYear?.year } })).filter(Boolean).map(slim);
+var pageOf = (d) => ({ items: toItems(d.advancedTitleSearch), next: d.advancedTitleSearch?.pageInfo?.hasNextPage ? d.advancedTitleSearch.pageInfo.endCursor : null, total: d.advancedTitleSearch?.total || 0 });
+var interestTitles = (id, after) => gql(
+  `query($i: InterestSearchConstraint, $n: Int!, $after: String) { advancedTitleSearch(first: $n, after: $after, constraints: { interestConstraint: $i }, sort: { sortBy: POPULARITY, sortOrder: ASC }) { total pageInfo { hasNextPage endCursor } edges { node { title { ${TITLE_FIELDS} } } } } }`,
+  { i: { allInterestIds: [id] }, n: PAGE2, ...after ? { after } : {} },
+  { timeoutMs: T }
+).then(pageOf);
+var awardTitles = (eventId, winners, cat, after) => gql(
+  `query($a: AwardSearchConstraint, $n: Int!, $after: String) { advancedTitleSearch(first: $n, after: $after, constraints: { awardConstraint: $a }, sort: { sortBy: RELEASE_DATE, sortOrder: DESC }) { total pageInfo { hasNextPage endCursor } edges { node { title { ${TITLE_FIELDS} } } } } }`,
+  { a: { allEventNominations: [{ eventId, ...winners ? { winnerFilter: "WINNER_ONLY" } : {}, ...cat ? { searchAwardCategoryId: cat } : {} }] }, n: PAGE2, ...after ? { after } : {} },
+  { timeoutMs: T }
+).then(pageOf);
+var loadCategories = () => cached("imdb.explore.cats", 6 * HOUR, async () => {
+  const d = await gql(`{ interestCategories(first: 30) { edges { node { text interests(first: ${PER_CAT}) { edges { node { id primaryText { text } } } } } } } }`, {}, { timeoutMs: T });
+  return edges(d.interestCategories).map((c) => ({ t: c.text, i: edges(c.interests).map((n) => [n.id, n.primaryText?.text]).filter((p) => p[0] && p[1]) })).filter((c) => c.t && c.i.length);
+});
+var VIDEO2 = "id name { value } thumbnail { url } runtime { value } primaryTitle { id titleText { text } }";
+var mapVideo = (n) => n?.id ? {
+  id: n.id,
+  t: n.name?.value || n.primaryTitle?.titleText?.text || "",
+  s: [n.primaryTitle?.titleText?.text, fmtRuntime(n.runtime?.value)].filter(Boolean).join(" \xB7 "),
+  th: n.thumbnail?.url ? imageUrl(n.thumbnail.url, 240) : ""
+} : null;
+var videoPage = (kind, n, after) => cached(`imdb.explore.vid.${kind}.${n}.${after || ""}`, 30 * 60 * 1e3, async () => {
+  if (kind === "trending") return { items: edges({ edges: (await gql(`query($n: Int!) { trendingTitles(limit: $n) { titles { latestTrailer { ${VIDEO2} } } } }`, { n }, { timeoutMs: T })).trendingTitles?.titles?.map((t2) => ({ node: t2.latestTrailer })) }).map(mapVideo).filter(Boolean), next: null };
+  if (kind === "recent") return { items: ((await gql(`query($n: Int!) { recentVideos(limit: $n) { videos { ${VIDEO2} } } }`, { n }, { timeoutMs: T })).recentVideos?.videos || []).map(mapVideo).filter(Boolean), next: null };
+  const c = (await gql(`query($n: Int!, $after: ID) { videoRecommendations(first: $n, after: $after, context: { displayType: PORTRAIT_ORIENTATION supportedAdTypes: [DISPLAY_AD] }) { edges { node { __typename ... on VideoRecommendationsVideoItem { video { ${VIDEO2} } } } } pageInfo { hasNextPage endCursor } } }`, { n, ...after ? { after } : {} }, { timeoutMs: T })).videoRecommendations;
+  return { items: edges(c).map((x) => mapVideo(x.video)).filter(Boolean), next: c?.pageInfo?.hasNextPage ? c.pageInfo.endCursor : null };
+});
+var KINDS = [
+  { id: "trending", label: ["Tr\xE1ileres en tendencia", "Trending trailers"] },
+  { id: "recent", label: ["Recientes", "Recent"] },
+  { id: "clips", label: ["Clips", "Clips"] }
+];
+var awardName = (w) => {
+  const e = w?.awardedEntities;
+  return e?.awardNames?.[0]?.name?.nameText?.text || e?.awardTitles?.[0]?.title?.ignoreUseGetUserPreferredTitleTxt?.text || "";
+};
+var liveResults = () => op("EventLiveResultsQuery", { limit: 3 }, { timeoutMs: 6e3 }).then((d) => {
+  const r = d?.eventLiveResults;
+  if (!r) return null;
+  const ws = r.eventEditionAward?.winners;
+  const list2 = (Array.isArray(ws) ? ws : edges(ws)).map((w) => [w.category?.text, awardName(w)].filter(Boolean).join(": ")).filter(Boolean).slice(0, 3);
+  const t2 = r.displayTitle?.value || r.eventEditionAward?.awardName || "";
+  return t2 ? { t: t2, d: r.displayDescription?.value || "", w: list2 } : null;
+}).catch(() => null);
+async function loadSel2(sel) {
+  if (sel === "awards") return { sel, live: await liveResults() };
+  if (sel === "videos") {
+    const rs = await Promise.allSettled(KINDS.map((k) => videoPage(k.id, 8)));
+    if (rs.every((r) => r.status === "rejected")) throw rs[0].reason;
+    return { sel, rows: KINDS.map((k, i) => ({ id: k.id, items: rs[i].status === "fulfilled" ? rs[i].value.items : [] })).filter((r) => r.items.length) };
+  }
+  return { sel: "interests", cats: await loadCategories() };
+}
+var sectionHead = (label, more) => ({
+  type: "Row",
+  gap: 8,
+  children: [
+    { type: "Text", text: label[0], textEn: label[1], style: "h3", flex: 1 },
+    ...more ? [{ type: "TextButton", labelText: "Ver todo", labelTextEn: "See all", onPressed: more }] : []
+  ]
+});
+var videoCard = (v, key) => ({
+  type: "Column",
+  key,
+  gap: 4,
+  width: 160,
+  onTap: navTap("trailer", { videoId: v.id }),
+  children: [
+    ...v.th ? [{ type: "Image", url: v.th, w: 160, h: 96, fit: "cover" }] : [],
+    { type: "Text", text: v.t, style: "caption", maxLines: 2 },
+    ...v.s ? [{ type: "Text", text: v.s, style: "caption", color: "muted", maxLines: 1 }] : []
+  ]
+});
+var banner = (live) => ({
+  type: "Card",
+  key: "live",
+  children: [{
+    type: "Column",
+    gap: 4,
+    padding: 12,
+    children: [
+      { type: "Text", text: live.t, style: "h4", maxLines: 2 },
+      ...live.d ? [{ type: "Text", text: live.d, style: "caption", maxLines: 2 }] : [],
+      ...live.w.map((w, i) => ({ type: "Text", key: "live-w" + i, text: w, maxLines: 2 }))
+    ]
+  }]
+});
+function view3(vm) {
+  const chips = chipsBar(CHIPS2, vm.sel, "explorePick");
+  let body;
+  if (vm.sel === "awards") {
+    body = {
+      type: "Column",
+      gap: 12,
+      children: [
+        ...vm.live ? [banner(vm.live)] : [],
+        entryList(EVENTS.map((e) => ({ title: e.label, onTap: navTap("awardEvent", { eventId: e.id }) })), { key: "event" })
+      ]
+    };
+  } else if (vm.sel === "videos") {
+    body = {
+      type: "Column",
+      gap: 16,
+      children: vm.rows.map((r) => ({
+        type: "Column",
+        key: "vrow-" + r.id,
+        gap: 8,
+        children: [
+          sectionHead(KINDS.find((k) => k.id === r.id).label, navTap("videoList", { kind: r.id })),
+          { type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 12, children: r.items.map((v) => videoCard(v, `v-${r.id}-${v.id}`)) }] }
+        ]
+      }))
+    };
+  } else {
+    body = {
+      type: "Column",
+      gap: 16,
+      children: vm.cats.map((c, ci) => ({
+        type: "Column",
+        key: "cat-" + ci,
+        gap: 8,
+        children: [
+          { type: "Text", text: c.t, style: "h3" },
+          { type: "Row", wrap: true, gap: 8, children: c.i.map(([id, name]) => ({ ...button(name, navTap("interest", { id })), key: `in-${ci}-${id}`, borderRadius: "full" })) }
+        ]
+      }))
+    };
+  }
+  return { type: "Column", gap: 16, children: [chips, body] };
+}
+var grid = (vm, route, params) => {
+  const more = tap("more", { route, params });
+  return [
+    titleGridView(vm.items.map(fat), { key: route + "-grid", padded: false, onEndReached: vm.next ? more : void 0, done: !vm.next }),
+    ...vm.next ? [button(["M\xE1s", "More"], more)] : []
+  ];
+};
+var interestRoute = {
+  async load({ id }) {
+    if (!/^in\d+$/.test(String(id))) throw kino.error("not_found", "invalid interest id", { userMessage: "Subg\xE9nero no disponible." });
+    const [info2, page] = await Promise.all([
+      cached("imdb.explore.interest." + id, 6 * HOUR, async () => {
+        const i = (await op("InterestQuery", { id }, { timeoutMs: T })).interest;
+        return { name: i?.primaryText?.text || "", kind: i?.secondaryText?.text || "", desc: i?.description?.value?.plainText || "", img: i?.primaryImage?.url ? imageUrl(i.primaryImage.url, 600) : "" };
+      }),
+      interestTitles(id)
+    ]);
+    if (!info2.name) throw kino.error("not_found", "interest not found", { userMessage: "Subg\xE9nero no disponible." });
+    return { id, ...info2, ...page };
+  },
+  async more(vm, { id }) {
+    if (!vm.next) return vm;
+    const page = await interestTitles(id, vm.next);
+    const { items: items2, capped } = appendUnique(vm.items, page.items, CAP);
+    return { ...vm, items: items2, next: page.next && !capped ? page.next : null };
+  },
+  title: (vm) => vm.name,
+  view: (vm, ctx) => ({
+    type: "Column",
+    gap: 12,
+    children: [
+      ...vm.img ? [{ type: "Image", url: vm.img, aspect: "16:9", fit: "cover" }] : [],
+      ...vm.kind ? [{ type: "Text", text: vm.kind, style: "caption", color: "muted" }] : [],
+      ...vm.desc ? [{ type: "Text", text: vm.desc, maxLines: 6 }] : [],
+      ...vm.items.length ? grid(vm, "interest", ctx?.route?.params || { id: vm.id }) : [empty(["Sin resultados", "No results"])]
+    ]
+  })
+};
+var loadAward = async (eventId, winners, cat) => ({ eventId, winners, cat, ...await awardTitles(eventId, winners, cat) });
+var awardRoute = {
+  async load({ eventId, winners }) {
+    const ev = eventOf(eventId);
+    if (!ev) throw kino.error("not_found", "unknown event", { userMessage: "Premio no disponible." });
+    return loadAward(eventId, winners !== false, ev.cat || "");
+  },
+  async more(vm) {
+    if (!vm.next) return vm;
+    const page = await awardTitles(vm.eventId, vm.winners, vm.cat, vm.next);
+    const { items: items2, capped } = appendUnique(vm.items, page.items, CAP);
+    return { ...vm, items: items2, next: page.next && !capped ? page.next : null };
+  },
+  title: (vm, ctx) => eventOf(vm.eventId)?.label[lang(ctx)] || "",
+  view(vm, ctx) {
+    const ev = eventOf(vm.eventId);
+    const picks = [
+      chipsBar([{ id: "winners", label: ["Ganadores", "Winners"] }, { id: "nominees", label: ["Nominados", "Nominees"] }], vm.winners ? "winners" : "nominees", "awardPick", { key: "chips-awardPick" }),
+      ...ev?.cat ? [chipsBar([{ id: ev.cat, label: ["Mejor pel\xEDcula", "Best picture"] }, { id: "all", label: ["Todas las categor\xEDas", "All categories"] }], vm.cat || "all", "awardCat", { key: "chips-awardCat" })] : []
+    ];
+    return {
+      type: "Column",
+      gap: 12,
+      children: [
+        ...picks,
+        ...vm.items.length ? grid(vm, "awardEvent", ctx?.route?.params || { eventId: vm.eventId }) : [empty(["Sin resultados", "No results"])]
+      ]
+    };
+  }
+};
+var videoListRoute = {
+  async load({ kind }) {
+    const k = KINDS.find((x) => x.id === kind);
+    if (!k) throw kino.error("not_found", "unknown video list", { userMessage: "Lista no disponible." });
+    return { kind, ...await videoPage(kind, 24) };
+  },
+  async more(vm) {
+    if (!vm.next) return vm;
+    const page = await videoPage(vm.kind, 24, vm.next);
+    const { items: items2, capped } = appendUnique(vm.items, page.items, VCAP);
+    return { ...vm, items: items2, next: page.next && !capped ? page.next : null };
+  },
+  title: (vm, ctx) => KINDS.find((k) => k.id === vm.kind)?.label[lang(ctx)] || "",
+  view: (vm, ctx) => !vm.items.length ? empty(["Sin videos", "No videos"]) : {
+    type: "Column",
+    children: [
+      ...vm.items.map((v) => ({
+        type: "ListTile",
+        key: "vl-" + v.id,
+        title: v.t,
+        ...v.s ? { subtitle: v.s } : {},
+        ...v.th ? { leading: { type: "Image", url: v.th, w: 96, h: 64, fit: "cover" } } : {},
+        onTap: navTap("trailer", { videoId: v.id })
+      })),
+      ...vm.next ? [button(["M\xE1s", "More"], tap("more", { route: "videoList", params: ctx?.route?.params || { kind: vm.kind } }))] : []
+    ]
+  }
+};
+var routes3 = { interest: interestRoute, awardEvent: awardRoute, videoList: videoListRoute };
+var pickAward = (change) => async (ev) => {
+  const r = ev.route;
+  const key = vmKey(r?.name, r?.params);
+  const vm = ev.state?.vm?.[key];
+  if (r?.name !== "awardEvent" || !vm) return null;
+  const next = change(vm, String(ev.value ?? ev.arg ?? ""));
+  if (!next) return null;
+  return { state: saveVm(ev.state, key, await loadAward(vm.eventId, next.winners, next.cat), [key]) };
+};
+var events3 = {
+  async explorePick(ev) {
+    const sel = String(ev.value ?? ev.arg ?? "");
+    if (!CHIPS2.some((c) => c.id === sel)) return null;
+    return { state: saveVm(ev.state, tabKey("explore"), await loadSel2(sel)) };
+  },
+  awardPick: pickAward((vm, v) => v === "winners" || v === "nominees" ? { winners: v === "winners", cat: vm.cat } : null),
+  awardCat: pickAward((vm, v) => {
+    const ev = eventOf(vm.eventId);
+    return ev?.cat && (v === ev.cat || v === "all") ? { winners: vm.winners, cat: v === "all" ? "" : v } : null;
+  })
+};
+var tabs3 = [{ id: "explore", label: ["Explorar", "Explore"], order: 3, icon: "movie", load: () => loadSel2("interests"), view: view3 }];
+
 // src/screen/search.js
 var search_exports = {};
 __export(search_exports, {
-  events: () => events3,
-  routes: () => routes3,
+  events: () => events4,
+  routes: () => routes4,
   splitSuggest: () => splitSuggest,
-  tabs: () => tabs3
+  tabs: () => tabs4
 });
 function splitSuggest(list2) {
   const titles = [];
@@ -975,7 +1260,7 @@ async function run(q) {
   return { q, titles: uniq([...titles, ...s3.titles]).slice(0, 40).map(slim), people: uniq([...people, ...s3.people]).slice(0, 20).map(slimPerson) };
 }
 var field = { type: "TextField", key: "q", labelText: "Buscar pel\xEDculas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit" };
-function view3(vm, ctx) {
+function view4(vm, ctx) {
   const f = ctx?.route?.name === "search" ? { ...field, autofocus: true } : field;
   const out = [vm.q ? { ...f, value: vm.q } : f];
   if (vm.q && !vm.titles.length && !vm.people.length) out.push(empty(["Sin resultados", "No results"]));
@@ -983,9 +1268,9 @@ function view3(vm, ctx) {
   if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat), { padded: false }));
   return { type: "Column", gap: 16, children: out };
 }
-var tabs3 = [{ id: "search", label: ["Buscar", "Search"], order: 5, icon: "search", load: async () => ({ q: "", titles: [], people: [] }), view: view3 }];
-var routes3 = { search: { load: async () => ({ q: "", titles: [], people: [] }), view: view3 } };
-var events3 = {
+var tabs4 = [{ id: "search", label: ["Buscar", "Search"], order: 6, icon: "search", load: async () => ({ q: "", titles: [], people: [] }), view: view4 }];
+var routes4 = { search: { load: async () => ({ q: "", titles: [], people: [] }), view: view4 } };
+var events4 = {
   async searchSubmit(ev) {
     const q = String(ev.value ?? ev.state?.inputs?.q ?? "").trim();
     if (q.length < 2) return null;
@@ -998,11 +1283,11 @@ var events3 = {
 // src/screen/news.js
 var news_exports = {};
 __export(news_exports, {
-  events: () => events4,
-  routes: () => routes4,
-  tabs: () => tabs4
+  events: () => events5,
+  routes: () => routes5,
+  tabs: () => tabs5
 });
-var PAGE2 = 20;
+var PAGE3 = 20;
 var MAX_ITEMS = 100;
 var MAX_TEXT = 12e3;
 var CATS = [["TOP", "Destacadas", "Top"], ["MOVIE", "Cine", "Movies"], ["TV", "TV", "TV"], ["CELEBRITY", "Celebridades", "Celebrities"], ["INDIE", "Indie", "Indie"]].map(([id, es, en]) => ({ id, label: [es, en] }));
@@ -1019,7 +1304,7 @@ function newsItem(n) {
   };
 }
 async function fetchPage(cat, after) {
-  const d = await op("NewsByCategoryQuery", { category: cat, first: PAGE2, after: after || null });
+  const d = await op("NewsByCategoryQuery", { category: cat, first: PAGE3, after: after || null });
   const conn = d?.news;
   const items2 = (conn?.edges || []).map((e) => newsItem(e?.node)).filter(Boolean);
   const pi = conn?.pageInfo || {};
@@ -1029,11 +1314,11 @@ var load3 = async (cat) => {
   const p = await fetchPage(cat);
   return { cat, items: p.items, after: p.after, done: !p.after };
 };
-function view4(vm, ctx) {
-  const lang2 = ctx?.lang;
+function view5(vm, ctx) {
+  const lang3 = ctx?.lang;
   const entries = vm.items.map((it) => ({
     title: it.title,
-    subtitle: [it.source, fmtDate(it.date, lang2)].filter(Boolean).join(" \xB7 "),
+    subtitle: [it.source, fmtDate(it.date, lang3)].filter(Boolean).join(" \xB7 "),
     onTap: navTap("article", { id: it.id })
   }));
   return {
@@ -1046,13 +1331,13 @@ function view4(vm, ctx) {
     ]
   };
 }
-var tabs4 = [{
+var tabs5 = [{
   id: "news",
   label: ["Noticias", "News"],
-  order: 3,
+  order: 4,
   icon: "list",
   load: () => load3("TOP"),
-  view: view4,
+  view: view5,
   more: async (vm) => {
     if (vm.done) return vm;
     const p = await fetchPage(vm.cat, vm.after);
@@ -1076,7 +1361,7 @@ function blocks(text2) {
   if (cur) out.push(cur);
   return out;
 }
-var routes4 = {
+var routes5 = {
   article: {
     load: async (params) => {
       const d = await op("NewsArticleQuery", { niconst: s(params.id) });
@@ -1104,7 +1389,7 @@ var routes4 = {
     })
   }
 };
-var events4 = {
+var events5 = {
   newsCategory: async (ev) => {
     const cat = CATS.some((c) => c.id === (ev.arg ?? ev.value)) ? ev.arg ?? ev.value : "TOP";
     return { state: saveVm(ev.state, tabKey("news"), await load3(cat)) };
@@ -1114,9 +1399,9 @@ var events4 = {
 // src/screen/cinemas.js
 var cinemas_exports = {};
 __export(cinemas_exports, {
-  events: () => events5,
-  routes: () => routes5,
-  tabs: () => tabs5
+  events: () => events6,
+  routes: () => routes6,
+  tabs: () => tabs6
 });
 var RADIUS = 2e4;
 var DAY = 864e5;
@@ -1157,15 +1442,15 @@ async function loadTheaters() {
   return { need: false, theaters };
 }
 var WEEKDAYS = { es: ["dom", "lun", "mar", "mi\xE9", "jue", "vie", "s\xE1b"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
-function dayLabel(day, lang2) {
-  const en = lang2 === "en";
+function dayLabel(day, lang3) {
+  const en = lang3 === "en";
   const now = Date.now();
   if (day === iso(now).slice(0, 10)) return en ? "Today" : "Hoy";
   if (day === iso(now + DAY).slice(0, 10)) return en ? "Tomorrow" : "Ma\xF1ana";
   const [y, m, d] = day.split("-").map(Number);
   return `${WEEKDAYS[en ? "en" : "es"][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d}`;
 }
-function shows(byType, lang2) {
+function shows(byType, lang3) {
   const days = /* @__PURE__ */ new Map();
   for (const g of byType || []) {
     const label = s2(g?.screeningType?.text);
@@ -1179,10 +1464,10 @@ function shows(byType, lang2) {
   }
   return [...days.keys()].sort().map((day) => {
     const types = [...days.get(day)].map(([label, times]) => (label ? label + ": " : "") + times.join(", ")).join(" \xB7 ");
-    return day ? `${dayLabel(day, lang2)} \u2014 ${types}` : types;
+    return day ? `${dayLabel(day, lang3)} \u2014 ${types}` : types;
   }).join(" | ").slice(0, 500);
 }
-var view5 = (vm) => {
+var view6 = (vm) => {
   if (vm.need) {
     return {
       type: "Column",
@@ -1200,8 +1485,8 @@ var view5 = (vm) => {
     onTap: navTap("theater", { id: c.id })
   })));
 };
-var tabs5 = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 4, icon: "tv", load: loadTheaters, view: view5 }];
-var routes5 = {
+var tabs6 = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 5, icon: "tv", load: loadTheaters, view: view6 }];
+var routes6 = {
   theater: {
     load: async (params, ctx) => {
       const p = place();
@@ -1215,16 +1500,16 @@ var routes5 = {
         isLoggedIn: false
       });
       const c = d?.cinema || {};
-      const lang2 = ctx?.lang || dataLang();
+      const lang3 = ctx?.lang || dataLang();
       const movies = edges(d?.advancedTitleSearch).map((n) => {
         const t2 = n.title || {};
         const title = (t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text;
-        const times = shows(edges(t2.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []), lang2);
+        const times = shows(edges(t2.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []), lang3);
         return t2.id && title && times ? { id: t2.id, title: title.slice(0, 120), year: t2.releaseYear?.year, times } : null;
       }).filter(Boolean);
       return { name: s2(c.name?.text), addr: s2(c.location?.text), phone: s2(c.contactDetails?.phoneNumber), movies };
     },
-    view: (vm) => vm.need ? view5(vm) : {
+    view: (vm) => vm.need ? view6(vm) : {
       type: "Column",
       gap: 12,
       children: [
@@ -1253,7 +1538,7 @@ var routes5 = {
       }).filter(Boolean);
       return { title: s2((t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text), cinemas };
     },
-    view: (vm) => vm.need ? view5({ need: true }) : {
+    view: (vm) => vm.need ? view6({ need: true }) : {
       type: "Column",
       gap: 12,
       children: [
@@ -1263,14 +1548,14 @@ var routes5 = {
     }
   }
 };
-var events5 = {
+var events6 = {
   // Settings may be saved from the tab or from a theater/showtimes route showing the form: refresh both.
   cinemasSaved: async (ev) => {
     let patch = saveVm(ev.state, tabKey("cinemas"), await loadTheaters());
     const r = ev.route;
-    if (r && routes5[r.name]) {
+    if (r && routes6[r.name]) {
       const key = vmKey(r.name, r.params);
-      patch = saveVm({ ...ev.state, ...patch }, key, await routes5[r.name].load(r.params || {}, ev), [key]);
+      patch = saveVm({ ...ev.state, ...patch }, key, await routes6[r.name].load(r.params || {}, ev), [key]);
     }
     return { state: patch };
   }
@@ -1279,9 +1564,9 @@ var events5 = {
 // src/screen/title.js
 var title_exports = {};
 __export(title_exports, {
-  events: () => events6,
-  routes: () => routes6,
-  tabs: () => tabs6
+  events: () => events7,
+  routes: () => routes7,
+  tabs: () => tabs7
 });
 
 // src/sources.js
@@ -1306,7 +1591,7 @@ async function search(q, kind) {
   const all = await kino.plugins.callAll("mine", "search", { q, ...kind ? { type: kind } : {} });
   return Array.isArray(all) ? all.filter((r) => r && r.ok && Array.isArray(r.value)) : [];
 }
-var pick = (rows, want) => rows.map((r) => {
+var pick = (rows2, want) => rows2.map((r) => {
   const it = r.value.find((x) => matches(x, want));
   return it && r.repo && it.ref != null ? { repo: String(r.repo), id: String(it.id ?? it.ref), name: String(r.name || r.repo.split("/")[1] || r.repo).slice(0, 40), item: {
     id: String(it.id ?? it.ref),
@@ -1318,9 +1603,9 @@ var pick = (rows, want) => rows.map((r) => {
 }).filter(Boolean);
 async function run2(want, t0) {
   const q = want.originalTitle || want.title;
-  let rows = await search(q, want.kind);
-  if (Date.now() - t0 < WAIT_MS && !rows.some((r) => r.value.length) && want.originalTitle && want.title && norm(want.title) !== norm(want.originalTitle)) rows = await search(want.title, want.kind);
-  return pick(rows, want);
+  let rows2 = await search(q, want.kind);
+  if (Date.now() - t0 < WAIT_MS && !rows2.some((r) => r.value.length) && want.originalTitle && want.title && norm(want.title) !== norm(want.originalTitle)) rows2 = await search(want.title, want.kind);
+  return pick(rows2, want);
 }
 async function findInMyPlugins(want) {
   try {
@@ -1332,13 +1617,28 @@ async function findInMyPlugins(want) {
   }
 }
 
+// src/watch.js
+var clean2 = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ""));
+async function watchOptions(tt, { country, timeoutMs } = {}) {
+  return cached(`imdb.watch.${tt}`, 6 * 3600 * 1e3, async () => {
+    const d = await op("TitleWatchOptionsByCategoryQuery", { tconst: tt, platformLinkFormatId: "ANDROID", platformId: "ANDROID" }, { timeoutMs, country });
+    const lists2 = d?.title?.watchOptionsByCategory?.categorizedWatchOptionsList || [];
+    return lists2.flatMap((l) => (l.watchOptions || []).map((w) => {
+      const provider = w.provider?.name?.value;
+      const category = l.categoryName?.value;
+      if (!provider || !category) return null;
+      return clean2({ provider, category, url: w.link, logo: imageUrl(w.provider.logos?.icon?.url, 96), price: w.shortDescription?.value });
+    }).filter(Boolean));
+  }, country);
+}
+
 // src/screen/blocks.js
 var AMAZON2 = "https://m.media-amazon.com/images/M/";
 var str2 = (v) => v == null ? "" : String(v);
 var cut = (s3, n) => str2(s3).length > n ? str2(s3).slice(0, n - 1) + "\u2026" : str2(s3);
 var loc2 = (field2, v) => Array.isArray(v) ? { [field2]: str2(v[0]), [field2 + "En"]: str2(v[1] ?? v[0]) } : { [field2]: str2(v) };
-var T = (label, extra) => ({ type: "Text", ...loc2("text", label), ...extra });
-var lg = (lang2) => lang2 === "en" ? "en" : "es";
+var T2 = (label, extra) => ({ type: "Text", ...loc2("text", label), ...extra });
+var lg = (lang3) => lang3 === "en" ? "en" : "es";
 var shortImg = (u) => str2(u).startsWith(AMAZON2) ? str2(u).slice(AMAZON2.length) : u;
 var fullImg = (u) => u && !str2(u).startsWith("https://") ? AMAZON2 + u : u;
 function paragraphs(s3, max = 1500) {
@@ -1355,10 +1655,10 @@ function paragraphs(s3, max = 1500) {
   }
   return out;
 }
-var sectionTitle = (label, extra) => T(label, { style: "h3", ...extra });
-function dataTable(rows, { head: head2, key, flex = [2, 3] } = {}) {
+var sectionTitle = (label, extra) => T2(label, { style: "h3", ...extra });
+function dataTable(rows2, { head: head2, key, flex = [2, 3] } = {}) {
   const row = (cells, i) => ({ type: "TableRow", children: cells.map((c) => ({ type: "TableCell", ...loc2("text", c) })), key: `${key || "t"}-r${i}` });
-  const all = head2 ? [head2, ...rows] : rows;
+  const all = head2 ? [head2, ...rows2] : rows2;
   return { type: "DataTable", ...key ? { key } : {}, ...head2 ? { header: true } : {}, zebra: true, wrap: true, columns: flex.map((f) => ({ flex: f })), children: all.map(row) };
 }
 var kvRows = (facts, opts) => dataTable((facts || []).filter((f) => f && str2(f.v)).map((f) => [f.k, cut(f.v, 300)]), opts);
@@ -1373,7 +1673,7 @@ var quoteCard = (lines, key) => ({
     { type: "Text", text: cut(l.t, 500) }
   ])
 });
-var fmt = (d, lang2) => d ? fmtDate(String(d).slice(0, 10), lg(lang2)) : "";
+var fmt = (d, lang3) => d ? fmtDate(String(d).slice(0, 10), lg(lang3)) : "";
 function awardGroups(items2, { key = "aw" } = {}) {
   const groups = [];
   for (const a of items2 || []) {
@@ -1411,7 +1711,7 @@ function awardGroups(items2, { key = "aw" } = {}) {
     }))
   };
 }
-var reviewCard = (r, lang2, key) => ({
+var reviewCard = (r, lang3, key) => ({
   type: "Card",
   variant: "outlined",
   key,
@@ -1419,13 +1719,13 @@ var reviewCard = (r, lang2, key) => ({
   children: [
     { type: "Row", gap: 8, children: [
       ...r.rating != null ? [{ type: "Badge", text: `\u2605 ${r.rating}`, color: "primary" }] : [],
-      ...r.head ? [{ ...T(cut(r.head, 120), { style: "h5", maxLines: 2 }), flex: 1 }] : []
+      ...r.head ? [{ ...T2(cut(r.head, 120), { style: "h5", maxLines: 2 }), flex: 1 }] : []
     ] },
     ...r.body ? [{ type: "Text", text: cut(r.body, 700), maxLines: 8 }] : [],
-    { type: "Text", text: [r.by, fmt(r.date, lang2)].filter(Boolean).join(" \xB7 "), style: "caption", color: "muted" }
+    { type: "Text", text: [r.by, fmt(r.date, lang3)].filter(Boolean).join(" \xB7 "), style: "caption", color: "muted" }
   ]
 });
-var newsCard = (n, lang2, key) => ({
+var newsCard = (n, lang3, key) => ({
   type: "Card",
   variant: "outlined",
   flush: true,
@@ -1435,7 +1735,7 @@ var newsCard = (n, lang2, key) => ({
     ...n.img ? [{ type: "Image", url: fullImg(n.img), aspect: "16:9", fit: "cover", alt: cut(n.t, 80) }] : [],
     { type: "Column", padding: 12, gap: 4, children: [
       { type: "Text", text: cut(n.t, 160), style: "h5", maxLines: 3 },
-      { type: "Text", text: [n.s, fmt(n.d, lang2)].filter(Boolean).join(" \xB7 "), style: "caption", color: "muted", maxLines: 1 }
+      { type: "Text", text: [n.s, fmt(n.d, lang3)].filter(Boolean).join(" \xB7 "), style: "caption", color: "muted", maxLines: 1 }
     ] }
   ]
 });
@@ -1448,7 +1748,7 @@ function severityRow(c, key) {
     gap: 8,
     key,
     children: [
-      { type: "Row", gap: 8, children: [{ ...T(c.cat, { style: "h4" }), flex: 1 }, { type: "Badge", text: SEV[c.sev] ? es : c.st || "\u2014", textEn: SEV[c.sev] ? en : c.st || "\u2014", color }] },
+      { type: "Row", gap: 8, children: [{ ...T2(c.cat, { style: "h4" }), flex: 1 }, { type: "Badge", text: SEV[c.sev] ? es : c.st || "\u2014", textEn: SEV[c.sev] ? en : c.st || "\u2014", color }] },
       { type: "LinearProgressIndicator", value: level, ...c.n ? { labelText: `${c.n} votos`, labelTextEn: `${c.n} votes` } : {} },
       ...c.items?.length ? [{
         type: "ExpansionTile",
@@ -1500,16 +1800,18 @@ var PEOPLE = `query($id: ID!) { title(id: $id) {
 var slimTitle = (it) => ({ ...slim(it), ...it.rating != null ? { rating: it.rating } : {} });
 async function loadTitle({ id }) {
   const peopleP = gql(PEOPLE, { id }).catch(() => ({}));
+  const watchP = Promise.race([watchOptions(id, { timeoutMs: 9e3 }), kino.sleep(WATCH_WAIT_MS).then(() => null)]).catch(() => null);
   const core = await gql(CORE, { id });
   const n = core.title;
   if (!n) throw kino.error("not_found", "title not found", { userMessage: "No encontramos ese t\xEDtulo en IMDb." });
   const base = titleItem(n) || { id, title: id, kind: "movie" };
-  const [people, mine] = await Promise.all([peopleP, findInMyPlugins({ title: base.title, originalTitle: n.originalTitleText?.text, year: base.year, kind: base.kind })]);
+  const [people, mine, watch] = await Promise.all([peopleP, findInMyPlugins({ title: base.title, originalTitle: n.originalTitleText?.text, year: base.year, kind: base.kind }), watchP]);
   const p = people.title || {};
   const cast = (p.cast?.[0]?.credits || []).map((c) => personItem(c.name)).filter(Boolean).map(({ id: i, name, image }) => ({ id: i, name, image }));
   const castIds = new Set(cast.map((c) => c.id));
   const crew = (p.groups || []).map((g) => g.credits || []).find((cs) => cs.length && !castIds.has(cs[0].name.id)) || [];
   const wide = edges(n.images).find((i) => i.width > i.height);
+  const wg = watchGroups(watch);
   const rank = n.ratingsSummary?.topRanking?.rank;
   const aw = n.prestigiousAwardSummary;
   return {
@@ -1533,9 +1835,47 @@ async function loadTitle({ id }) {
     directors: crew.map((c) => c.name.nameText?.text).filter(Boolean),
     cast,
     similar: edges(p.moreLikeThisTitles).map(titleItem).filter(Boolean).map(slimTitle),
-    ...mine.length ? { mine } : {}
+    ...mine.length ? { mine } : {},
+    ...wg.length ? { watch: wg } : {}
   };
 }
+var WATCH_CATS = { STREAMING: ["Streaming", "Streaming"], "RENT/BUY": ["Alquilar o comprar", "Rent or buy"], RENT: ["Alquilar", "Rent"], BUY: ["Comprar", "Buy"], FREE: ["Gratis", "Free"], "IN THEATERS": ["En cines", "In theaters"] };
+var WATCH_WAIT_MS = 2500;
+var WATCH_MAX = 18;
+function watchGroups(list2) {
+  const groups = [];
+  for (const o of (list2 || []).slice(0, WATCH_MAX)) {
+    let g = groups.find((x) => x.cat === o.category);
+    if (!g) groups.push(g = { cat: o.category, opts: [] });
+    g.opts.push({ p: o.provider, ...o.url ? { u: o.url } : {}, ...o.logo ? { l: shortImg(o.logo) } : {}, ...o.price ? { $: o.price } : {} });
+  }
+  return groups;
+}
+var watchSection = (groups) => ({
+  type: "Column",
+  gap: 8,
+  children: [
+    { type: "Text", text: "D\xF3nde verlo", textEn: "Where to watch", style: "h3" },
+    ...groups.flatMap((g, gi) => {
+      const label = WATCH_CATS[g.cat] || [g.cat, g.cat];
+      return [
+        { type: "Text", text: label[0], textEn: label[1], style: "label", color: "muted", key: "wl" + gi },
+        { type: "Row", wrap: true, gap: 8, key: "wg" + gi, children: g.opts.map((o, i) => ({
+          type: "Card",
+          variant: "outlined",
+          key: `wo${gi}-${i}`,
+          gap: 4,
+          ...o.u ? { onTap: { go: { url: { href: o.u, title: o.p } } } } : {},
+          children: [
+            ...o.l ? [{ type: "CircleAvatar", radius: 16, image: fullImg(o.l), text: o.p.slice(0, 2).toUpperCase(), labelText: o.p }] : [],
+            { type: "Text", text: o.p, style: "h5", maxLines: 1 },
+            ...o.$ ? [{ type: "Text", text: o.$, style: "caption", color: "muted", maxLines: 1 }] : []
+          ]
+        })) }
+      ];
+    })
+  ]
+});
 var iconUrl = (repo) => `https://raw.githubusercontent.com/${repo}/HEAD/icon.png`;
 var mineSection = (mine) => ({
   type: "Column",
@@ -1582,7 +1922,17 @@ function viewTitle(vm, ctx) {
     { title: ["Listas", "Lists"], onTap: to("titleLists") },
     { title: ["Frases", "Quotes"], onTap: to("titleQuotes") },
     { title: ["Errores", "Goofs"], onTap: to("titleGoofs") },
-    { title: ["Banda sonora", "Soundtrack"], onTap: to("titleSoundtracks") }
+    { title: ["Banda sonora", "Soundtrack"], onTap: to("titleSoundtracks") },
+    { title: ["Reparto y equipo", "Full cast and crew"], onTap: to("titleCast") },
+    { title: ["Estrenos por pa\xEDs", "Release dates"], onTap: to("titleReleases") },
+    { title: ["T\xEDtulos en otros pa\xEDses", "Also known as"], onTap: to("titleAkas") },
+    { title: ["Locaciones", "Filming locations"], onTap: to("titleLocations") },
+    { title: ["Lemas", "Taglines"], onTap: to("titleTaglines") },
+    { title: ["Sinopsis completa", "Full synopsis"], onTap: to("titleSynopsis") },
+    { title: ["Conexiones", "Connections"], onTap: to("titleConnections") },
+    { title: ["Versiones alternativas", "Alternate versions"], onTap: to("titleVersions") },
+    { title: ["Cr\xE9ditos curiosos", "Crazy credits"], onTap: to("titleCrazyCredits") },
+    { title: ["Preguntas frecuentes", "FAQ"], onTap: to("titleFaq") }
   ].filter(Boolean);
   const actions = [
     { ...button(["Ver en mis plugins", "Find in my plugins"], { go: { titleByIds: { imdb: id, kind: vm.kind === "series" ? "series" : "movie", title: vm.title, ...vm.year ? { year: vm.year } : {} } } }), icon: "search" },
@@ -1602,6 +1952,7 @@ function viewTitle(vm, ctx) {
         ...vm.trailer ? vm.playing ? { video: trailerRef(vm.trailer), stop: tap("titleStop", { id }) } : { play: tap("titlePlay", { id }) } : {}
       }),
       vm.mine?.length ? mineSection(vm.mine) : null,
+      vm.watch?.length ? watchSection(vm.watch) : null,
       hscroll2(chips),
       hscroll2(actions),
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
@@ -1866,8 +2217,8 @@ var list = {
   // shortcut: list name/author live in the vm but are not drawn (a root ListView has no header slot).
   view: (vm) => vm.items.length ? titleGridView(vm.items.map(fat), { onEndReached: vm.next ? tap("more", { route: "list", params: { id: vm.id } }) : void 0, done: !vm.next }) : empty(["Lista vac\xEDa", "Empty list"])
 };
-var tabs6 = [];
-var routes6 = {
+var tabs7 = [];
+var routes7 = {
   title: { load: loadTitle, view: viewTitle },
   titleTrivia: trivia,
   titleAwards: awards,
@@ -1887,7 +2238,7 @@ var setPlaying = (ev, playing) => {
   const vm = ev.state?.vm?.[key];
   return vm ? { state: saveVm(ev.state, key, { ...vm, playing }, [key]) } : null;
 };
-var events6 = {
+var events7 = {
   // Inline trailer: flag the current route's vm; view() swaps the picture for the video (or back).
   titlePlay: (ev) => setPlaying(ev, true),
   titleStop: (ev) => setPlaying(ev, false),
@@ -1900,17 +2251,264 @@ var events6 = {
   }
 };
 
+// src/screen/titlemore.js
+var titlemore_exports = {};
+__export(titlemore_exports, {
+  events: () => events8,
+  routes: () => routes8,
+  tabs: () => tabs8
+});
+
+// src/credits.js
+var clean3 = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ""));
+async function fullCastPage(tt, after, { first = 50, timeoutMs } = {}) {
+  const d = await op("FullCastAndCrewQuery", { id: tt, limit: first, ...after ? { after } : {} }, { timeoutMs });
+  const c = d?.title?.credits;
+  if (!c) return null;
+  const people = (c.edges || []).map((e) => {
+    const n = e && e.node;
+    const id = n?.name?.id, name = n?.name?.nameText?.text, job = n?.category?.text;
+    if (!id || !name || !job) return null;
+    return clean3({ id, name, image: imageUrl(n.name.primaryImage?.url, 200), job, character: n.characters?.[0]?.name, episodes: n.episodeCredits?.total });
+  }).filter(Boolean);
+  const next = c.pageInfo?.hasNextPage && c.pageInfo.endCursor;
+  return { people, ...next ? { next } : {} };
+}
+
+// src/screen/titlemore.js
+var T3 = 9e3;
+var MAX_VM = 11e3;
+var langOf2 = (ctx) => ctx?.lang === "en" ? "en" : "es";
+var txt2 = (text2, style, extra) => ({ type: "Text", text: String(text2), ...style ? { style } : {}, ...extra });
+var nameOf2 = (n) => n?.ignoreUseGetUserPreferredTitleTxt?.text || "";
+var titled2 = (es, en, vm, children) => ({
+  type: "Column",
+  gap: 12,
+  children: [{ type: "Text", text: vm.name ? `${es} \xB7 ${vm.name}` : es, textEn: vm.name ? `${en} \xB7 ${vm.name}` : en, style: "h2" }, ...children.filter(Boolean)]
+});
+var notFound3 = () => kino.error("not_found", "title not found", { userMessage: "No encontramos ese t\xEDtulo en IMDb." });
+var NAME_Q = `query($id: ID!) { title(id: $id) { ignoreUseGetUserPreferredTitleTxt: titleText{text} } }`;
+var titleName = async (t2, id) => nameOf2(t2) || nameOf2((await gql(NAME_Q, { id }, { timeoutMs: T3 }).catch(() => ({}))).title);
+function fit(vm) {
+  while (vm.items.length > 1 && (vm.items.length > MAX_PAGED || JSON.stringify(vm).length > MAX_VM)) {
+    vm = { ...vm, items: vm.items.slice(0, -1) };
+    delete vm.next;
+  }
+  return vm;
+}
+var moreBtn = (route, vm) => vm.next ? button(["M\xE1s", "More"], tap("more", { route, params: { id: vm.id } })) : null;
+function paged2(route, run3, { conn, item, vars, es, en, none, body, size = 30, cursor = true }) {
+  const page = async (id, after) => {
+    const d = await run3(vars(id, after || "", size), { timeoutMs: T3 });
+    const t2 = d?.title;
+    if (!t2) throw notFound3();
+    const c = conn(t2) || {};
+    const next = cursor && c.pageInfo?.hasNextPage ? c.pageInfo.endCursor : void 0;
+    return { t: t2, items: edges(c).map(item).filter(Boolean), total: c.total, next };
+  };
+  return {
+    async load({ id }) {
+      const p = await page(id);
+      return fit({ id, name: await titleName(p.t, id), total: p.total, items: p.items, ...p.next ? { next: p.next } : {} });
+    },
+    async more(vm, { id }) {
+      if (!vm.next) return vm;
+      const p = await page(id || vm.id, vm.next);
+      const { next, ...rest } = vm;
+      return fit({ ...rest, items: vm.items.concat(p.items), ...p.next ? { next: p.next } : {} });
+    },
+    view: (vm, ctx) => titled2(es, en, vm, vm.items.length ? [body(vm, ctx), moreBtn(route, vm)] : [empty(none)])
+  };
+}
+var pad = (n) => String(n).padStart(2, "0");
+var dateOf = (r, lang3) => r.m && r.d ? fmtDate(`${r.y}-${pad(r.m)}-${pad(r.d)}`, lang3) : String(r.y || "");
+var rows = (key, make) => (vm, ctx) => dataTable(vm.items.map((x) => make(x, langOf2(ctx))), { key });
+var cards2 = (key, make) => (vm) => ({ type: "Column", gap: 8, children: vm.items.map((x, i) => make(x, key + i)) });
+var titleReleases = paged2("titleReleases", (v, o) => op("TitleReleaseDatesQuery", v, o), {
+  es: "Estrenos por pa\xEDs",
+  en: "Release dates",
+  none: ["Sin estrenos", "No release dates"],
+  vars: (id, after, first) => ({ tconst: id, first, after }),
+  conn: (t2) => t2.releaseDates,
+  item: (n) => n.country?.text && n.year && { c: n.country.text, y: n.year, m: n.month || 0, d: n.day || 0, a: cut((n.attributes || []).map((a) => a.text).filter(Boolean).join(", "), 60) },
+  body: rows("rel", (x, lang3) => [x.c, [dateOf(x, lang3), x.a].filter(Boolean).join(" \xB7 ")])
+});
+var titleAkas = paged2("titleAkas", (v, o) => op("TitleAkasQuery", v, o), {
+  es: "T\xEDtulos en otros pa\xEDses",
+  en: "Also known as",
+  none: ["Sin otros t\xEDtulos", "No other titles"],
+  vars: (id, after, limit) => ({ id, limit, ...after ? { after } : {} }),
+  conn: (t2) => t2.akas,
+  item: (n) => n.displayableProperty?.value?.plainText && { c: [n.country?.text, n.language?.text].filter(Boolean).join(" \xB7 "), t: cut(n.displayableProperty.value.plainText, 120) },
+  body: rows("aka", (x) => [x.c || "\u2014", x.t])
+});
+var titleLocations = paged2("titleLocations", (v, o) => op("TitleFilmingLocationsQuery", v, o), {
+  es: "Locaciones",
+  en: "Filming locations",
+  none: ["Sin locaciones", "No filming locations"],
+  vars: (id, after, limit) => ({ tconst: id, limit, after }),
+  conn: (t2) => t2.filmingLocations,
+  item: (n) => n.displayableProperty?.value?.plainText && { t: cut(n.displayableProperty.value.plainText, 120), a: cut(n.attributes?.[0]?.text, 160) },
+  body: cards2("tl", (x, key) => ({ type: "Card", variant: "outlined", key, gap: 4, children: [txt2(x.t, "h5"), ...x.a ? [txt2(x.a, "caption", { color: "muted" })] : []] }))
+});
+var titleTaglines = paged2("titleTaglines", (v, o) => op("TitleTaglinesQuery", v, o), {
+  es: "Lemas",
+  en: "Taglines",
+  none: ["Sin lemas", "No taglines"],
+  cursor: false,
+  size: 25,
+  vars: (id, _after, number) => ({ id, number }),
+  conn: (t2) => t2.taglines,
+  item: (n) => n.text && { t: cut(n.text, 200) },
+  body: cards2("tt", (x, key) => factCard(x.t, key))
+});
+var titleVersions = paged2("titleVersions", (v, o) => op("TitleAlternateVersionsQuery", v, o), {
+  es: "Versiones alternativas",
+  en: "Alternate versions",
+  none: ["Sin versiones alternativas", "No alternate versions"],
+  cursor: false,
+  size: 12,
+  vars: (id, _after, number) => ({ id, number }),
+  conn: (t2) => t2.alternateVersions,
+  item: (n) => n.text?.plainText && { t: cut(n.text.plainText, 700) },
+  body: cards2("tv", (x, key) => factCard(x.t, key))
+});
+var titleCrazyCredits = paged2("titleCrazyCredits", (v, o) => op("TitleCrazyCreditsQuery", v, o), {
+  es: "Cr\xE9ditos curiosos",
+  en: "Crazy credits",
+  none: ["Sin cr\xE9ditos curiosos", "No crazy credits"],
+  size: 12,
+  vars: (id, after, limit) => ({ tconst: id, limit, after }),
+  conn: (t2) => t2.crazyCredits,
+  item: (n) => n.text?.plainText && { t: cut(n.text.plainText, 600) },
+  body: cards2("tz", (x, key) => factCard(x.t, key))
+});
+var titleFaq = paged2("titleFaq", (v, o) => op("TitleFaqQuery", v, o), {
+  es: "Preguntas frecuentes",
+  en: "FAQ",
+  none: ["Sin preguntas frecuentes", "No FAQ"],
+  size: 8,
+  vars: (id, after, limit) => ({ tconst: id, limit, after }),
+  conn: (t2) => t2.faqs,
+  item: (n) => n.question?.plainText && n.answer?.expandedMarkdown && { q: cut(n.question.plainText, 220), a: cut(n.answer.expandedMarkdown, 700), s: !!n.isSpoiler },
+  // A spoiler answer stays folded until tapped.
+  body: cards2("tf", (x, key) => ({
+    type: "Card",
+    variant: "outlined",
+    key,
+    gap: 8,
+    children: [
+      txt2(x.q, "h5"),
+      ...x.s ? [{ type: "Badge", text: "Spoiler", color: "warning" }, { type: "ExpansionTile", key: key + "-x", items: [{ key: "a", title: "Mostrar respuesta", titleEn: "Show answer", children: [txt2(x.a)] }] }] : [txt2(x.a)]
+    ]
+  }))
+});
+var titleConnections = paged2("titleConnections", (v, o) => op("TitleConnectionsQuery", v, o), {
+  es: "Conexiones",
+  en: "Connections",
+  none: ["Sin conexiones", "No connections"],
+  vars: (id, after, first) => ({ id, first, ...after ? { after } : {} }),
+  conn: (t2) => t2.connections,
+  item: (n) => n.associatedTitle?.id && nameOf2(n.associatedTitle) && { id: n.associatedTitle.id, t: cut(nameOf2(n.associatedTitle), 100) },
+  body: (vm) => entryList(vm.items.map((x) => ({ title: x.t, onTap: navTap("title", { id: x.id }) })), { key: "tc" })
+});
+var titleSynopsis = {
+  async load({ id }) {
+    const d = await op("TitlePlotSynopsisQuery", { tconst: id, first: 1, after: "", contributionContext: { returnUrl: "" } }, { timeoutMs: T3 });
+    if (!d?.title) throw notFound3();
+    const text2 = edges(d.title.plots)[0]?.plotText?.plainText || "";
+    return { id, name: await titleName(d.title, id), text: cut(text2, 9e3) };
+  },
+  view: (vm) => titled2("Sinopsis completa", "Full synopsis", vm, vm.text ? [
+    { type: "Card", variant: "outlined", key: "spoil", children: [txt2("Esta sinopsis cuenta toda la trama, con spoilers.", "label", { textEn: "This synopsis tells the whole plot, spoilers included.", color: "warning" })] },
+    ...vm.text.split(/\n\s*\n/).map((p, i) => ({ ...txt2(p), key: "sy" + i }))
+  ] : [empty(["Sin sinopsis completa", "No full synopsis"])])
+};
+var mapCast = (p) => ({ p: p.id, n: p.name, ...p.image ? { i: shortImg(p.image) } : {}, j: p.job, ...p.character ? { c: cut(p.character, 60) } : {}, ...p.episodes > 0 ? { e: p.episodes } : {} });
+var castRow = (x, id, key) => ({
+  type: "Row",
+  key,
+  gap: 12,
+  crossAxisAlignment: "center",
+  onTap: navTap("person", { id: x.p }),
+  children: [
+    { type: "CircleAvatar", radius: 24, ...x.i ? { image: fullImg(x.i) } : {}, text: x.n.slice(0, 2).toUpperCase(), labelText: x.n },
+    { type: "Column", flex: 1, gap: 4, children: [txt2(x.n, "h5", { maxLines: 1 }), ...x.c ? [txt2(x.c, "caption", { color: "muted", maxLines: 1 })] : []] },
+    ...x.e ? [button([`Episodios (${x.e})`, `Episodes (${x.e})`], navTap("titlePersonEpisodes", { id, nm: x.p }))] : []
+  ]
+});
+var titleCast = {
+  async load({ id }) {
+    const [p, name] = await Promise.all([fullCastPage(id, void 0, { first: 40, timeoutMs: T3 }), gql(NAME_Q, { id }, { timeoutMs: T3 }).catch(() => ({}))]);
+    if (!p) throw notFound3();
+    return fit({ id, name: nameOf2(name.title), items: p.people.map(mapCast), ...p.next ? { next: p.next } : {} });
+  },
+  async more(vm, { id }) {
+    if (!vm.next) return vm;
+    const p = await fullCastPage(id || vm.id, vm.next, { first: 40, timeoutMs: T3 });
+    const { next, ...rest } = vm;
+    return fit({ ...rest, items: vm.items.concat((p?.people || []).map(mapCast)), ...p?.next ? { next: p.next } : {} });
+  },
+  view: (vm) => {
+    const out = [];
+    let job = null;
+    vm.items.forEach((x, i) => {
+      if (x.j !== job) {
+        job = x.j;
+        out.push(sectionTitle(job, { key: "tcj" + i }));
+      }
+      out.push(castRow(x, vm.id, "tc" + i));
+    });
+    return titled2("Reparto y equipo", "Full cast and crew", vm, vm.items.length ? [{ type: "Column", gap: 12, children: out }, moreBtn("titleCast", vm)] : [empty(["Sin reparto", "No cast"])]);
+  }
+};
+var epItem = (n) => n.title?.id && { id: n.title.id, t: cut(nameOf2(n.title), 100), s: [n.title.series?.displayableEpisodeNumber?.displayableSeason?.text && `T${n.title.series.displayableEpisodeNumber.displayableSeason.text}`, n.title.series?.displayableEpisodeNumber?.episodeNumber?.text && `E${n.title.series.displayableEpisodeNumber.episodeNumber.text}`].filter(Boolean).join(" "), y: n.title.releaseYear?.startYear || 0 };
+var epPage = async (id, nm, after) => {
+  const d = await op("EpisodesByNameForSeasonViaTitleQuery", { tConst: id, nConst: nm, first: 40, ...after ? { after } : {}, titleEpisodeCreditsFilter: {} }, { timeoutMs: T3 });
+  const c = d?.title?.episodeCredits;
+  return { items: edges(c).map((e) => e.title && epItem(e)).filter(Boolean), next: c?.pageInfo?.hasNextPage ? c.pageInfo.endCursor : void 0 };
+};
+var titlePersonEpisodes = {
+  async load({ id, nm }) {
+    const [d, p] = await Promise.all([
+      op("EpisodesByNameOverviewViaTitleQuery", { nConst: nm, tConst: id, titleCreditsV2Filter: {}, titleEpisodeCreditsFilter: {} }, { timeoutMs: T3 }),
+      epPage(id, nm)
+    ]);
+    if (!d?.title) throw notFound3();
+    return fit({ id, nm, name: nameOf2(d.title), who: d.name?.nameText?.text || "", total: d.credits?.episodeCredits?.total, items: p.items, ...p.next ? { next: p.next } : {} });
+  },
+  async more(vm, { id, nm }) {
+    if (!vm.next) return vm;
+    const p = await epPage(id || vm.id, nm || vm.nm, vm.next);
+    const { next, ...rest } = vm;
+    return fit({ ...rest, items: vm.items.concat(p.items), ...p.next ? { next: p.next } : {} });
+  },
+  view: (vm) => ({
+    type: "Column",
+    gap: 12,
+    children: [
+      { type: "Text", text: `Episodios de ${vm.who || "esta persona"}`, textEn: `Episodes of ${vm.who || "this person"}`, style: "h2" },
+      vm.name ? txt2(vm.name, "caption", { color: "muted" }) : null,
+      vm.items.length ? entryList(vm.items.map((x) => ({ title: x.t, subtitle: [x.s, x.y || ""].filter(Boolean).join(" \xB7 "), onTap: navTap("title", { id: x.id }) })), { key: "pe" }) : empty(["Sin episodios", "No episodes"]),
+      vm.next ? button(["M\xE1s", "More"], tap("more", { route: "titlePersonEpisodes", params: { id: vm.id, nm: vm.nm } })) : null
+    ].filter(Boolean)
+  })
+};
+var tabs8 = [];
+var routes8 = { titleCast, titleReleases, titleAkas, titleLocations, titleTaglines, titleSynopsis, titleConnections, titleVersions, titleCrazyCredits, titleFaq, titlePersonEpisodes };
+var events8 = {};
+
 // src/screen/person.js
 var person_exports = {};
 __export(person_exports, {
   creditItems: () => creditItems,
-  events: () => events7,
-  routes: () => routes7,
-  tabs: () => tabs7
+  events: () => events9,
+  routes: () => routes9,
+  tabs: () => tabs9
 });
-var tabs7 = [];
-var events7 = {};
-var lang = (ctx) => ctx?.lang === "en" ? "en" : "es";
+var tabs9 = [];
+var events9 = {};
+var lang2 = (ctx) => ctx?.lang === "en" ? "en" : "es";
 var col = (children) => ({ type: "Column", gap: 16, children });
 async function load4(id) {
   const [ov, aw] = await Promise.all([
@@ -1934,8 +2532,8 @@ async function load4(id) {
   };
 }
 var sub = (es, en, route, id) => ({ title: [es, en], onTap: navTap(route, { id }) });
-function view6(vm, ctx) {
-  const l = lang(ctx);
+function view7(vm, ctx) {
+  const l = lang2(ctx);
   const facts = [];
   if (vm.born) facts.push((l === "en" ? "Born " : "Naci\xF3 ") + fmtDate(vm.born.date, l) + (vm.born.place ? " \xB7 " + vm.born.place : ""));
   if (vm.died) facts.push((l === "en" ? "Died " : "Muri\xF3 ") + fmtDate(vm.died.date, l) + (vm.died.place ? " \xB7 " + vm.died.place : ""));
@@ -1950,7 +2548,11 @@ function view6(vm, ctx) {
       sub("Filmograf\xEDa", "Filmography", "personFilmography", vm.id),
       sub("Premios", "Awards", "personAwards", vm.id),
       sub("Curiosidades", "Trivia", "personTrivia", vm.id),
-      sub("Noticias", "News", "personNews", vm.id)
+      sub("Noticias", "News", "personNews", vm.id),
+      sub("Frases", "Quotes", "personQuotes", vm.id),
+      sub("Salarios", "Salaries", "personSalaries", vm.id),
+      sub("Familia", "Family", "personFamily", vm.id),
+      sub("Otros trabajos", "Other works", "personOtherWorks", vm.id)
     ])
   ]);
 }
@@ -2037,7 +2639,7 @@ async function loadBio({ id }) {
   };
 }
 function viewBio(vm, ctx) {
-  const l = lang(ctx);
+  const l = lang2(ctx);
   const place2 = (x) => fmtDate(x.d, l) + (x.p ? " \xB7 " + x.p : "");
   const facts = [
     vm.born && { k: ["Nacimiento", "Born"], v: place2(vm.born) },
@@ -2088,16 +2690,16 @@ async function loadNews({ id }) {
   const d = await gql(NEWS, { id });
   return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str2(n.date).slice(0, 10), ...n.image?.url ? { img: shortImg(imageUrl(n.image.url, 480)) } : {} })).filter((n) => n.id && n.t) };
 }
-var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : { type: "Row", wrap: true, gap: 12, children: vm.items.map((n, i) => ({ ...newsCard(n, lang(ctx), "pn" + i), span: { compact: 12, expanded: 4 } })) };
-var routes7 = {
-  person: { load: ({ id }) => load4(id), view: view6 },
+var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : { type: "Row", wrap: true, gap: 12, children: vm.items.map((n, i) => ({ ...newsCard(n, lang2(ctx), "pn" + i), span: { compact: 12, expanded: 4 } })) };
+var routes9 = {
+  person: { load: ({ id }) => load4(id), view: view7 },
   personBio: { load: loadBio, view: viewBio },
   personFilmography: { load: loadFilmography, view: viewFilmography },
   personAwards: { load: loadAwards, view: viewAwards },
   personTrivia: { load: loadTrivia, view: viewTrivia },
   personNews: { load: loadNews, view: viewNews }
 };
-Object.assign(events7, {
+Object.assign(events9, {
   // Role chip: load that role's credits into the current route's own vm.
   async personRole(ev) {
     const r = ev.route;
@@ -2112,13 +2714,13 @@ Object.assign(events7, {
 // src/screen/media.js
 var media_exports = {};
 __export(media_exports, {
-  events: () => events8,
+  events: () => events10,
   pageImages: () => pageImages,
-  routes: () => routes8,
-  tabs: () => tabs8
+  routes: () => routes10,
+  tabs: () => tabs10
 });
-var tabs8 = [];
-var PAGE3 = 24;
+var tabs10 = [];
+var PAGE4 = 24;
 var isName = (p) => p.kind === "name";
 var SORT = { by: "DATE", order: "DESC" };
 var TTL2 = 30 * 60 * 1e3;
@@ -2128,7 +2730,7 @@ var ownerName = (p) => cached("imdb:media:name:" + p.id, TTL2, async () => {
 }).catch(() => "");
 var heading = (n) => n ? [{ type: "Text", text: n, style: "h3" }] : [];
 var pageImages = (p, after, opts = {}) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL2, async () => {
-  const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE3, ...after ? { after } : {} }, opts)).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE3, ...after ? { after } : {} }, opts)).title;
+  const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE4, ...after ? { after } : {} }, opts)).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE4, ...after ? { after } : {} }, opts)).title;
   const c = d?.images;
   return {
     images: edges(c).filter((n) => n.url).map((n) => ({ u: imageUrl(n.url, 800), c: n.caption?.plainText || "" })),
@@ -2161,7 +2763,7 @@ var galleryRoute = {
     };
   }
 };
-var mapVideo = (n) => ({
+var mapVideo2 = (n) => ({
   id: n.id,
   t: n.name?.value || n.primaryTitle?.titleText?.text || "",
   s: [n.primaryTitle?.ignoreUseGetUserPreferredTitleTxt?.text || n.primaryTitle?.titleText?.text, fmtRuntime(n.runtime?.value)].filter(Boolean).join(" \xB7 "),
@@ -2171,8 +2773,8 @@ var videosRoute = {
   load: async (p) => ({
     name: await ownerName(p),
     items: await cached(`imdb:media:vid:${p.kind}:${p.id}`, TTL2, async () => {
-      const d = isName(p) ? (await op("NameVideosQuery", { id: p.id, first: PAGE3, sort: SORT })).name?.videos : (await op("TitleVideosQuery", { id: p.id, first: PAGE3, sort: SORT })).title?.videoStrip;
-      return edges(d).map(mapVideo).filter((v) => v.id);
+      const d = isName(p) ? (await op("NameVideosQuery", { id: p.id, first: PAGE4, sort: SORT })).name?.videos : (await op("TitleVideosQuery", { id: p.id, first: PAGE4, sort: SORT })).title?.videoStrip;
+      return edges(d).map(mapVideo2).filter((v) => v.id);
     })
   }),
   view: (vm) => {
@@ -2216,24 +2818,143 @@ var trailerRoute = {
     ]
   })
 };
-var routes8 = { gallery: galleryRoute, videos: videosRoute, trailer: trailerRoute };
-var events8 = {};
+var routes10 = { gallery: galleryRoute, videos: videosRoute, trailer: trailerRoute };
+var events10 = {};
+
+// src/screen/personmore.js
+var personmore_exports = {};
+__export(personmore_exports, {
+  events: () => events11,
+  routes: () => routes11,
+  tabs: () => tabs11
+});
+var tabs11 = [];
+var events11 = {};
+var PAGE5 = 20;
+var OPTS = { timeoutMs: 9e3 };
+var col2 = (children) => ({ type: "Column", gap: 16, children });
+var plain = (md) => str2(md).replace(/\[link=\w+\](.*?)\[\/link\]/g, "$1");
+function paged3({ fetch, map, cap, none, row, wrap }) {
+  const page = async (id, after) => {
+    const c = await fetch(id, after);
+    return { items: edges(c).map(map).filter(Boolean), after: c?.pageInfo?.hasNextPage ? c.pageInfo.endCursor : null, total: c?.total };
+  };
+  const route = (name) => ({
+    load: async ({ id }) => {
+      const p = await page(id);
+      return { id, ...p, ...p.items.length >= cap ? { after: null } : {} };
+    },
+    more: async (vm, { id }) => {
+      if (!vm.after) return vm;
+      const p = await page(id, vm.after);
+      const r = appendUnique(vm.items, p.items, cap);
+      return { ...vm, items: r.items, after: r.capped ? null : p.after };
+    },
+    view: (vm, ctx) => {
+      if (!vm.items.length) return empty(none);
+      const body = wrap(vm.items.map(row));
+      return col2([body, ...vm.after ? [button(["M\xE1s", "More"], tap("more", { route: name, params: { id: vm.id } }))] : []]);
+    }
+  });
+  return route;
+}
+var quotes2 = paged3({
+  fetch: async (id, after) => (await op("NameQuotesQuery", { nconst: id, limit: PAGE5, after: after || "" }, OPTS))?.name?.quotes,
+  map: (n) => {
+    const t2 = cut(n.text?.plainText, 220);
+    return n.id && t2 ? { id: n.id, t: t2 } : null;
+  },
+  cap: 40,
+  none: ["Sin frases", "No quotes"],
+  row: (q) => factCard(q.t, "q-" + q.id),
+  wrap: (c) => col2(c)
+});
+var LINK = /\[link=(tt\d+)\](.*?)\[\/link\]/;
+var salaries = paged3({
+  fetch: async (id, after) => (await op("NameSalariesQuery", { nconst: id, first: PAGE5, ...after ? { after } : {} }, OPTS))?.name?.titleSalaries,
+  map: (n) => {
+    const p = n.displayableProperty;
+    const m = LINK.exec(str2(p?.key?.expandedMarkdown));
+    const amount = cut(p?.value?.plainText, 90);
+    const t2 = cut(m ? m[2] : plain(p?.key?.expandedMarkdown), 80);
+    return t2 && amount ? { id: (m ? m[1] : t2) + ":" + amount, t: t2, a: amount, ...m ? { tid: m[1] } : {} } : null;
+  },
+  cap: 60,
+  none: ["Sin salarios", "No salaries"],
+  row: (s3, i) => ({ type: "ListTile", key: "sal-" + i, title: s3.a, subtitle: s3.t, ...s3.tid ? { onTap: navTap("title", { id: s3.tid }) } : {} }),
+  wrap: (c) => ({ type: "Column", children: c })
+});
+var works = paged3({
+  fetch: async (id, after) => (await op("NameOtherWorksQuery", { id, first: PAGE5, ...after ? { after } : {} }, OPTS))?.name?.otherWorks,
+  map: (n) => {
+    const t2 = cut(plain(n.text?.expandedMarkdown), 220);
+    return t2 ? { id: t2, t: t2 } : null;
+  },
+  cap: 40,
+  none: ["Sin otros trabajos", "No other works"],
+  row: (w, i) => factCard(w.t, "ow-" + i),
+  wrap: (c) => col2(c)
+});
+var GROUPS2 = [
+  { type: "PARENTS", label: ["Padres", "Parents"] },
+  { type: "CHILDREN", label: ["Hijos", "Children"] },
+  { type: "OTHERS", label: ["Otros familiares", "Other relatives"] }
+];
+var REL = { sibling_is: ["Hermano/a", "Sibling"], half_sibling_is: ["Medio hermano/a", "Half sibling"], parent_is: ["Padre/madre", "Parent"], child_is: ["Hijo/a", "Child"] };
+async function loadFamily({ id }) {
+  const res = await Promise.all(GROUPS2.map((g) => op("NameRelationsQuery", { id, first: PAGE5, relationshipTypes: g.type }, OPTS).catch(() => null)));
+  const seen = /* @__PURE__ */ new Set();
+  const groups = res.map((d, gi) => ({
+    k: gi,
+    items: edges(d?.name?.relations).map((n) => {
+      const nm = n.relationName?.name;
+      const name = cut(nm?.nameText?.text || n.relationName?.nameText, 80);
+      const rid = n.relationshipType?.id;
+      if (!name || /^has_no_/.test(rid || "")) return null;
+      return { n: name, .../^nm\d+$/.test(nm?.id || "") ? { id: nm.id } : {}, r: rid, rt: cut(n.relationshipType?.text, 40) };
+    }).filter((x) => x && !seen.has(x.id || x.n) && seen.add(x.id || x.n))
+  })).filter((g) => g.items.length);
+  return { id, groups };
+}
+var family = {
+  load: loadFamily,
+  view: (vm, ctx) => {
+    if (!vm.groups.length) return empty(["Sin datos de familia", "No family data"]);
+    const en = ctx?.lang === "en";
+    return col2(vm.groups.flatMap((g) => [
+      sectionTitle(GROUPS2[g.k].label),
+      { type: "Column", children: g.items.map((p, i) => ({
+        type: "ListTile",
+        key: `fam-${g.k}-${i}`,
+        title: p.n,
+        subtitle: REL[p.r] ? REL[p.r][en ? 1 : 0] : p.rt,
+        ...p.id ? { onTap: navTap("person", { id: p.id }) } : {}
+      })) }
+    ]));
+  }
+};
+var routes11 = {
+  personQuotes: quotes2("personQuotes"),
+  personSalaries: salaries("personSalaries"),
+  personFamily: family,
+  personOtherWorks: works("personOtherWorks")
+};
 
 // src/screen/index.js
-var MODS = [home_exports, rankings_exports, search_exports, news_exports, cinemas_exports, title_exports, person_exports, media_exports];
-var tabs9 = [];
-var routes9 = {};
-var events9 = {};
+var MODS = [home_exports, rankings_exports, explore_exports, search_exports, news_exports, cinemas_exports, title_exports, titlemore_exports, person_exports, personmore_exports, media_exports];
+var tabs12 = [];
+var routes12 = {};
+var events12 = {};
 function collect(mods) {
-  tabs9 = mods.flatMap((m) => m.tabs || []).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  routes9 = Object.assign({}, ...mods.map((m) => m.routes || {}));
-  events9 = Object.assign({}, ...mods.map((m) => m.events || {}));
-  setFirstTab(tabs9[0]?.id);
+  tabs12 = mods.flatMap((m) => m.tabs || []).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  routes12 = Object.assign({}, ...mods.map((m) => m.routes || {}));
+  events12 = Object.assign({}, ...mods.map((m) => m.events || {}));
+  setFirstTab(tabs12[0]?.id);
 }
 collect(MODS);
 var rootRoute = { name: "main", params: {} };
 var keyOfRoute = (route, state) => {
-  if (!route || route.name === "main") return tabKey(state.tab || tabs9[0]?.id);
+  if (!route || route.name === "main") return tabKey(state.tab || tabs12[0]?.id);
   return vmKey(route.name, route.params);
 };
 var put = saveVm;
@@ -2247,8 +2968,8 @@ var ctxOf = (ev, route) => ({
   route: route || ev.route || rootRoute
 });
 var failToast = (e) => typeof e?.userMessage === "string" && e.userMessage ? { toast: e.userMessage } : { toast: "No se pudo cargar. Int\xE9ntalo de nuevo.", toastEn: "Could not load. Try again." };
-var defaultTab = () => tabs9[0];
-var tabById = (id) => tabs9.find((x) => x.id === id) || defaultTab();
+var defaultTab = () => tabs12[0];
+var tabById = (id) => tabs12.find((x) => x.id === id) || defaultTab();
 async function loadTab(ev, id, started) {
   const tb = tabById(id);
   if (!tb) return null;
@@ -2257,7 +2978,7 @@ async function loadTab(ev, id, started) {
   return { tab: tb.id, loaded: true, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
 }
 async function openRoute(ev, name, params, { push = true, force = false, started } = {}) {
-  const r = routes9[name];
+  const r = routes12[name];
   if (!r) return { toast: "Pantalla no disponible", toastEn: "Screen not available" };
   const state = ev.state || {};
   const key = vmKey(name, params);
@@ -2272,13 +2993,13 @@ async function screen(ctx) {
   const state = ctx.state || {};
   const route = ctx.route || rootRoute;
   if (route.name !== "main") {
-    const r = routes9[route.name];
+    const r = routes12[route.name];
     const vm2 = state.vm?.[vmKey(route.name, route.params)];
     const body2 = !r ? empty(["Pantalla no disponible", "Screen not available"]) : vm2 == null ? errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm2, ctx);
     return scaffold(ctx, { title: vm2 != null && r?.title ? r.title(vm2, ctx) : void 0, body: body2, back: true, scrollId: vmKey(route.name, route.params), search: route.name !== "search" });
   }
   const tb = tabById(state.tab);
-  const tabList = tabs9.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
+  const tabList = tabs12.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
   const body = !tb ? empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? errorView(["No se pudo cargar", "Could not load"]) : skeleton();
   return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main", search: tb?.id !== "search" });
@@ -2300,12 +3021,12 @@ async function screenEvent(ev) {
     switch (ev.name) {
       case "open": {
         const args = ev.route?.args;
-        const name = args?.route || (ev.route?.name !== "main" && routes9[ev.route?.name] ? ev.route.name : null);
+        const name = args?.route || (ev.route?.name !== "main" && routes12[ev.route?.name] ? ev.route.name : null);
         if (name) {
           const params = args?.route ? args.params : args?.params ?? ev.route.params ?? {};
           const tb = tabById(state.tab);
           const tabP = tb ? (async () => tb.load(ctxOf(ev, rootRoute)))() : void 0;
-          const r = routes9[name];
+          const r = routes12[name];
           const routeP = r && !(state.vm?.[vmKey(name, params)] != null) ? (async () => r.load(params || {}, ctxOf(ev, { name, params: params || {} })))() : void 0;
           tabP?.catch(() => {
           });
@@ -2338,7 +3059,7 @@ async function screenEvent(ev) {
           if (!tb.more || state.vm?.[key2] == null) return null;
           return { state: put(state, key2, await tb.more(state.vm[key2], ctxOf(ev, rootRoute)), [key2]) };
         }
-        const r = routes9[a.route];
+        const r = routes12[a.route];
         const key = vmKey(a.route, a.params);
         if (!r?.more || state.vm?.[key] == null) return null;
         return { state: put(state, key, await r.more(state.vm[key], a.params || {}, ctxOf(ev, { name: a.route, params: a.params || {} })), [key]) };
@@ -2351,7 +3072,7 @@ async function screenEvent(ev) {
         return await openRoute(ev, ev.route.name, ev.route.params, { push: false, force: true });
       }
       default: {
-        const h = events9[ev.name];
+        const h = events12[ev.name];
         return h ? await h(ev, ctxOf(ev)) : null;
       }
     }
