@@ -770,9 +770,11 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, 
       ...loc("title", name),
       leading: back ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" } : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...search ? { actions: [searchBtn] } : {},
-      ...ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
+      // Phone roots always navigate with the bottom NavigationBar (same as the immersive ones); only the TV keeps the TabBar here.
+      ...ts.length >= 2 && !back && isTv(ctx) ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
     },
-    body: scroll(body, 16, scrollId)
+    body: scroll(body, 16, scrollId),
+    ...!back && !isTv(ctx) && ts.slice(0, 5).length >= 2 ? { bottomNavigationBar: navBar(ts.slice(0, 5), currentTab) } : {}
   };
 }
 
