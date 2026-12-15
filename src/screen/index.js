@@ -7,10 +7,11 @@ import * as cinemas from "./cinemas.js";
 import * as title from "./title.js";
 import * as person from "./person.js";
 import * as media from "./media.js";
+import * as personmore from "./personmore.js";
 import * as ui from "./ui.js";
 import { vmKey, tabKey, saveVm, setFirstTab } from "./state.js";
 
-const MODS = [home, rankings, search, news, cinemas, title, person, media];
+const MODS = [home, rankings, search, news, cinemas, title, person, media, personmore];
 
 let tabs = [];
 let routes = {};
