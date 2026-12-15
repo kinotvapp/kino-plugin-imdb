@@ -260,7 +260,7 @@ async function screen(ctx) {
   return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id });
 }
 var parseArg = (a) => {
-  if (typeof a === "string" && a.startsWith("{")) {
+  if (typeof a === "string" && /^[{[]/.test(a)) {
     try {
       return JSON.parse(a);
     } catch {

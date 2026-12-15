@@ -13,8 +13,9 @@ const lbl = (es, en) => ({ labelText: es, labelTextEn: en });
 const isTv = (ctx) => ctx?.device === "tv";
 const text = (label, extra) => ({ type: "Text", ...loc("text", label), ...extra });
 
-// An event arg is a string in Kino (screens.en.md:398), so the {route, params} payload travels as JSON; screenEvent parses it.
-export const navTap = (route, params) => ({ event: "nav", arg: JSON.stringify({ route, params: params || {} }) });
+// An event arg is a string in Kino (screens.en.md:398), so objects travel as JSON; screenEvent parses them back once.
+export const tap = (event, arg) => (arg === undefined ? { event } : { event, arg: JSON.stringify(arg) });
+export const navTap = (route, params) => tap("nav", { route, params: params || {} });
 
 const kinoItem = (it) => {
   const o = {};

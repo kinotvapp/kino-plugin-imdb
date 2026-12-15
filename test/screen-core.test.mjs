@@ -132,3 +132,15 @@ test("every ui builder validates on phone and tv", () => {
   assert.equal(tap.event, "nav");
   assert.deepEqual(JSON.parse(tap.arg), { route: "title", params: { id: "tt1" } });
 });
+
+test("feature events get an object arg; tap() is a valid onTap", async () => {
+  let got;
+  register({ ...fake, events: { fooArg: async (ev) => { got = ev.arg; return null; } } });
+  await screenEvent({ name: "fooArg", arg: ui.tap("x", { a: 1 }).arg, state: {} });
+  assert.deepEqual(got, { a: 1 });
+  await screenEvent({ name: "fooArg", arg: "plain", state: {} });
+  assert.equal(got, "plain");
+  register(fake);
+  assert.deepEqual(ui.tap("y"), { event: "y" });
+  ok({ type: "Text", text: "hi", onTap: ui.tap("x", { a: 1 }) });
+});

@@ -115,7 +115,7 @@ export async function screen(ctx) {
 
 // Core event args ({route, params} / {tab}) arrive as JSON strings (Kino args are strings); objects pass through.
 const parseArg = (a) => {
-  if (typeof a === "string" && a.startsWith("{")) { try { return JSON.parse(a); } catch { return a; } }
+  if (typeof a === "string" && /^[{[]/.test(a)) { try { return JSON.parse(a); } catch { return a; } }
   return a;
 };
 
