@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import { setupKino } from "./helpers.mjs";
-import { API_OPS } from "../tools/build-api.mjs";
+import { API_OPS } from "../tools/trim-ops.mjs";
 import { parseProvides, validateOutput } from "../sdk/protocol.mjs";
 
 const kino = await setupKino({ fixture: "door", manifestPath: "../api/kino-plugin.json" }); // its hosts and its 256 KB store
