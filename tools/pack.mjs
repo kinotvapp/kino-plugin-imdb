@@ -10,16 +10,17 @@ const KINO_VERSION = "0.0.0-local";
 
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
-export async function pack() {
-  const manifestBytes = readFileSync(new URL("kino-plugin.json", ROOT));
+export async function pack(dir = "") {
+  const base = new URL(dir ? dir.replace(/\/?$/, "/") : "", ROOT); // optional subfolder, e.g. "api"
+  const manifestBytes = readFileSync(new URL("kino-plugin.json", base));
   const m = JSON.parse(manifestBytes);
 
   // The only files Kino's reader accepts for this manifest: the manifest, its entry, its icon.
   const files = [
     ["kino-plugin.json", manifestBytes],
-    [m.entry, readFileSync(new URL(m.entry, ROOT))],
+    [m.entry, readFileSync(new URL(m.entry, base))],
   ];
-  if (m.icon) files.push([m.icon, readFileSync(new URL(m.icon, ROOT))]);
+  if (m.icon) files.push([m.icon, readFileSync(new URL(m.icon, base))]);
 
   const hashes = {};
   for (const [name, data] of files) hashes[name] = sha256(data);
@@ -50,7 +51,7 @@ export async function pack() {
 
 // Run directly (`node tools/pack.mjs`): write dist/<fileName>.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const { fileName, bytes } = await pack();
+  const { fileName, bytes } = await pack(process.argv[2]);
   mkdirSync(new URL("dist/", ROOT), { recursive: true });
   writeFileSync(new URL(`dist/${fileName}`, ROOT), bytes);
   console.log(`wrote dist/${fileName} (${bytes.length} bytes)`);

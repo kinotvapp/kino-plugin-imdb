@@ -30,7 +30,11 @@ test("las seis llamadas funcionan desde el bundle", async () => {
 test("es liviano", () => {
   const url = new URL("../api/plugin.js", import.meta.url);
   assert.ok(statSync(url).size < 80000);
-  assert.ok(!readFileSync(url, "utf8").includes("TitleVideosQuery"));
+  const src = readFileSync(url, "utf8");
+  assert.ok(!src.includes("TitleVideosQuery"));
+  const OPS = ["NameOverviewQuery", "TitleImagesQuery", "NameImagesQuery", "VideoPlaybackQuery"];
+  for (const op of OPS) assert.ok(src.includes(op), op);
+  assert.equal(new Set(src.match(/\b\w+Query\b/g)).size, 4);
 });
 
 test("el manifiesto raíz ya no provee", () => {

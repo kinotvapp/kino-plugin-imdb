@@ -66,9 +66,9 @@ async function op(name, variables = {}, opts) {
   }
   return gql(operations_default[name], variables, opts);
 }
-async function suggest(q) {
+async function suggest(q, opts = {}) {
   const url = `https://v3.sg.media-imdb.com/suggestion/a/${encodeURIComponent(String(q).trim())}.json?showOriginalTitles=0`;
-  const json = await getJson(url, { headers: headers() });
+  const json = await getJson(url, { headers: headers(), ...opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {} });
   return (json && json.d || []).map((d) => ({
     id: d.id,
     title: d.l,
@@ -453,10 +453,10 @@ function expiresIn(url, nowMs = Date.now()) {
   return m ? Math.floor(Number(m[1]) - nowMs / 1e3 - 60) : void 0;
 }
 var notFound2 = () => kino.error("not_found", "ref is not a video", { userMessage: "IMDb no tiene la pel\xEDcula: solo informaci\xF3n y tr\xE1ileres." });
-async function resolve(ref) {
+async function resolve(ref, opts) {
   const m = /^video:(vi\d+)$/.exec(String(ref));
   if (!m) throw notFound2();
-  const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: m[1], includeCaptions: true });
+  const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: m[1], includeCaptions: true }, opts?.timeoutMs ? { timeoutMs: opts.timeoutMs } : void 0);
   const picked = video && pickStream(video.playbackURLs);
   if (!picked) throw notFound2();
   const out = { ...picked };
@@ -2113,6 +2113,7 @@ Object.assign(events7, {
 var media_exports = {};
 __export(media_exports, {
   events: () => events8,
+  pageImages: () => pageImages,
   routes: () => routes8,
   tabs: () => tabs8
 });
@@ -2126,8 +2127,8 @@ var ownerName = (p) => cached("imdb:media:name:" + p.id, TTL2, async () => {
   return d?.text || "";
 }).catch(() => "");
 var heading = (n) => n ? [{ type: "Text", text: n, style: "h3" }] : [];
-var pageImages = (p, after) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL2, async () => {
-  const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE3, ...after ? { after } : {} })).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE3, ...after ? { after } : {} })).title;
+var pageImages = (p, after, opts = {}) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL2, async () => {
+  const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE3, ...after ? { after } : {} }, opts)).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE3, ...after ? { after } : {} }, opts)).title;
   const c = d?.images;
   return {
     images: edges(c).filter((n) => n.url).map((n) => ({ u: imageUrl(n.url, 800), c: n.caption?.plainText || "" })),
