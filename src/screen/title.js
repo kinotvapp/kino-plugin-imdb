@@ -5,14 +5,14 @@ import { seasonsOf, seasonEpisodes } from "../catalog.js";
 import { saveVm, vmKey, appendUnique } from "./state.js";
 import { trailerRef } from "../video.js";
 import { slim, fat } from "./home.js";
-import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, entryList, linkGrid, textBlock, empty } from "./ui.js";
+import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, linkGrid, textBlock, empty } from "./ui.js";
+import { factCard, quoteCard, awardGroups, reviewCard, newsCard, severityRow, ratingBars, kvRows, sectionTitle, shortImg, fullImg } from "./blocks.js";
 
 const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 const txt = (text, style, extra) => ({ type: "Text", text: String(text), ...(style ? { style } : {}), ...extra });
 const hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 8, children }] });
 const badge = (es, en) => ({ type: "Badge", text: es, textEn: en });
 const langOf = (ctx) => (ctx?.lang === "en" ? "en" : "es");
-const kv = (title, subtitle) => ({ title, subtitle: Array.isArray(subtitle) ? subtitle : String(subtitle) });
 
 const CORE = `query($id: ID!) { title(id: $id) {
  id ignoreUseGetUserPreferredTitleTxt: titleText{text} originalTitleText{text} releaseYear{startYear: year endYear}
@@ -86,6 +86,9 @@ function viewTitle(vm, ctx) {
     { title: ["Taquilla y ficha técnica", "Box office and tech specs"], onTap: to("titleSpecs") },
     { title: ["Noticias", "News"], onTap: to("titleNews") },
     { title: ["Listas", "Lists"], onTap: to("titleLists") },
+    { title: ["Frases", "Quotes"], onTap: to("titleQuotes") },
+    { title: ["Errores", "Goofs"], onTap: to("titleGoofs") },
+    { title: ["Banda sonora", "Soundtrack"], onTap: to("titleSoundtracks") },
   ].filter(Boolean);
   const actions = [
     button(["Videos", "Videos"], navTap("videos", { kind: "title", id })),
@@ -116,61 +119,78 @@ const titled = (es, en, vm, children) => ({
   type: "Column", gap: 12, children: [{ type: "Text", text: `${es} · ${vm.name}`, textEn: `${en} · ${vm.name}`, style: "h2" }, ...children.filter(Boolean)],
 });
 
+const wrapRow = (children, span = { compact: 12, expanded: 4 }) => ({ type: "Row", wrap: true, gap: 12, children: children.map((c) => ({ ...c, span })) });
+
 const trivia = {
   async load({ id }) {
     const { title: n } = await gql(head(`trivia(first:40, after:""){total edges{node{isSpoiler text{plainText}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.trivia).filter((t) => !t.isSpoiler).map((t) => cut(t.text?.plainText, 360)).slice(0, 15) };
+    return { name: nameOf(n), items: edges(n.trivia).filter((t) => !t.isSpoiler).map((t) => cut(t.text?.plainText, 400)).slice(0, 18) };
   },
-  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? vm.items.map((t) => txt(t)) : [empty(["Sin curiosidades", "No trivia"])]),
+  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? vm.items.map((t, i) => factCard(t, "tt" + i)) : [empty(["Sin curiosidades", "No trivia"])]),
 };
 
 const awards = {
   async load({ id }) {
     const { title: n } = await gql(head(`awardNominations(first:60){total edges{node{isWinner award{text event{text} category{text} year}}}}`), { id });
-    const rows = edges(n.awardNominations).map((a) => ({ win: !!a.isWinner, event: a.award?.event?.text, name: a.award?.text, cat: a.award?.category?.text, year: a.award?.year }))
-      .sort((a, b) => b.win - a.win).slice(0, 40);
-    return { name: nameOf(n), rows };
+    const items = edges(n.awardNominations).map((a) => ({ ev: cut(a.award?.event?.text || a.award?.text, 60), y: a.award?.year || 0, cat: cut(a.award?.category?.text, 100), win: !!a.isWinner }))
+      .sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
+    return { name: nameOf(n), items };
   },
-  view: (vm) => titled("Premios", "Awards", vm, vm.rows.length ? [entryList(vm.rows.map((r) => ({
-    title: `${r.win ? "★ " : ""}${r.name || r.event || ""}${r.cat ? ` · ${r.cat}` : ""}`,
-    subtitle: [0, 1].map((en) => [r.event, r.year].filter(Boolean).join(" · ") + (r.win ? [" · Ganó", " · Won"] : [" · Nominada", " · Nominated"])[en]),
-  })))] : [empty(["Sin premios", "No awards"])]),
+  view: (vm, ctx) => titled("Premios", "Awards", vm, vm.items.length ? [awardGroups(vm.items, { lang: langOf(ctx), key: "ta" })] : [empty(["Sin premios", "No awards"])]),
 };
 
-const REVIEWS = `reviews(first:8, sort:{by:HELPFULNESS_SCORE, order:DESC}, after:""){total edges{node{author{username{text}} authorRating summary{originalText} text{originalText{plainText}} submissionDate spoiler}}}`;
-const CRITICS = `metacritic{metascore{score reviewCount} reviews(first:5){edges{node{quote{value} reviewer site score}}}}`;
+const REVIEWS = `ratingsSummary{aggregateRating voteCount} aggregateRatingsBreakdown{histogram{histogramValues{rating voteCount}}}
+ reviews(first:8, sort:{by:HELPFULNESS_SCORE, order:DESC}, after:""){total edges{node{author{username{text}} authorRating summary{originalText} text{originalText{plainText}} submissionDate spoiler}}}`;
+const CRITICS = `metacritic{metascore{score reviewCount} reviews(first:4){edges{node{quote{value} reviewer site score}}}}`;
 const reviews = {
   async load({ id }) {
     const { title: n } = await gql(head(REVIEWS + CRITICS), { id });
+    const hist = Object.fromEntries((n.aggregateRatingsBreakdown?.histogram?.histogramValues || []).map((h) => [h.rating, h.voteCount || 0]));
+    const bars = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((r) => hist[r] || 0);
     return {
-      name: nameOf(n), total: n.reviews?.total || 0, meta: n.metacritic?.metascore?.score, metaCount: n.metacritic?.metascore?.reviewCount,
-      users: edges(n.reviews).filter((r) => !r.spoiler).map((r) => ({
-        by: r.author?.username?.text, rating: r.authorRating, head: cut(r.summary?.originalText, 120), body: cut(r.text?.originalText?.plainText, 420), date: r.submissionDate,
+      name: nameOf(n), total: n.reviews?.total || 0, rating: n.ratingsSummary?.aggregateRating, votes: fmtVotes(n.ratingsSummary?.voteCount),
+      ...(bars.some(Boolean) ? { bars } : {}), meta: n.metacritic?.metascore?.score, metaCount: n.metacritic?.metascore?.reviewCount,
+      users: edges(n.reviews).filter((r) => !r.spoiler).slice(0, 6).map((r) => ({
+        by: r.author?.username?.text, rating: r.authorRating, head: cut(r.summary?.originalText, 100), body: cut(r.text?.originalText?.plainText, 380), date: r.submissionDate,
       })),
-      critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut(r.quote?.value, 240) })),
+      critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut(r.quote?.value, 200) })).filter((c) => c.quote),
     };
   },
   view: (vm, ctx) => titled("Reseñas", "Reviews", vm, [
-    vm.meta != null ? txt(`Metascore ${vm.meta}${vm.metaCount ? ` · ${vm.metaCount}` : ""}`, "h3") : null,
-    ...vm.critics.map((c) => ({ type: "Column", gap: 4, children: [txt(`${c.site || ""}${c.score != null ? ` · ${c.score}` : ""}`, "h4"), txt(c.quote)] })),
-    txt(`Reseñas de usuarios (${vm.total})`, "h3", { textEn: `User reviews (${vm.total})` }),
-    ...vm.users.map((u) => ({ type: "Column", gap: 4, children: [
-      txt(`${u.rating != null ? `★ ${u.rating} · ` : ""}${u.head}`, "h4"), txt(`${u.by || ""}${u.date ? ` · ${fmtDate(u.date, langOf(ctx))}` : ""}`, "caption"), txt(u.body),
+    vm.rating != null ? { type: "Row", gap: 12, crossAxisAlignment: "center", children: [
+      txt(`★ ${vm.rating}`, "h1"), ...(vm.votes ? [txt(`${vm.votes}`, "caption", { textEn: `${vm.votes} votes`, text: `${vm.votes} votos` })] : []),
+      ...(vm.meta != null ? [{ type: "Badge", text: `Metascore ${vm.meta}${vm.metaCount ? ` · ${vm.metaCount}` : ""}`, color: "secondary" }] : []),
+    ] } : null,
+    vm.bars ? ratingBars(vm.bars, { key: "rb" }) : null,
+    vm.critics.length ? sectionTitle(["Crítica", "Critics"]) : null,
+    ...vm.critics.map((c, i) => ({ type: "Card", variant: "outlined", key: "cr" + i, gap: 8, children: [
+      { type: "Row", gap: 8, children: [...(c.score != null ? [{ type: "Badge", text: String(c.score), color: "secondary" }] : []), txt(c.site || "", "h5", { flex: 1 })] },
+      txt(c.quote),
     ] })),
+    vm.users.length ? sectionTitle([`Reseñas de usuarios (${vm.total})`, `User reviews (${vm.total})`]) : null,
+    ...vm.users.map((u, i) => reviewCard(u, langOf(ctx), "ur" + i)),
   ]),
 };
 
+const PARENTS = `certificate{rating ratingReason}
+ parentsGuide{categories{category{id text} severity{id text} totalSeverityVotes} guideItems(first:80){edges{node{isSpoiler category{id} text{plainText}}}}}`;
 const parents = {
   async load({ id }) {
-    const { title: n } = await gql(head(`certificate{rating ratingReason} parentsGuide{categories{category{text} severity{text} totalSeverityVotes}}`), { id });
+    const { title: n } = await gql(head(PARENTS), { id });
+    const pg = n.parentsGuide || {};
+    const items = {};
+    for (const g of edges(pg.guideItems)) {
+      if (g.isSpoiler || !g.text?.plainText) continue;
+      (items[g.category?.id] ||= []).length < 3 && items[g.category?.id].push(cut(g.text.plainText, 220));
+    }
     return {
       name: nameOf(n), cert: n.certificate?.rating, reason: n.certificate?.ratingReason,
-      cats: (n.parentsGuide?.categories || []).map((c) => ({ cat: c.category?.text, sev: c.severity?.text, votes: c.totalSeverityVotes })).filter((c) => c.cat),
+      cats: (pg.categories || []).filter((c) => c.category?.text).map((c) => ({ cat: c.category.text, sev: c.severity?.id, st: c.severity?.text, n: c.totalSeverityVotes || 0, items: items[c.category.id] || [] })),
     };
   },
   view: (vm) => titled("Guía para padres", "Parents guide", vm, [
-    vm.cert ? txt(`${vm.cert}${vm.reason ? ` — ${vm.reason}` : ""}`) : null,
-    vm.cats.length ? entryList(vm.cats.map((c) => kv(c.cat, `${c.sev || "—"}${c.votes ? ` · ${c.votes}` : ""}`))) : empty(["Sin guía para padres", "No parents guide"]),
+    vm.cert ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ type: "Badge", text: vm.cert, color: "primary" }, ...(vm.reason ? [txt(cut(vm.reason, 200), undefined, { flex: 1 })] : [])] } : null,
+    ...(vm.cats.length ? vm.cats.map((c, i) => severityRow(c, "pg" + i)) : [empty(["Sin guía para padres", "No parents guide"])]),
   ]),
 };
 
@@ -186,69 +206,121 @@ const specs = {
     const { title: n } = await gql(head(SPECS), { id });
     const ts = n.technicalSpecifications || {};
     const list = (k) => (ts[k]?.items || []).map((i) => i.displayableProperty?.value?.plainText).filter(Boolean).slice(0, 4).join(", ");
+    const row = ([es, en, v]) => v && { k: [es, en], v: cut(v, 120) };
     const box = [
       ["Presupuesto", "Budget", fmtMoney(n.budget?.budget || {})],
       ["Fin de semana de estreno (EE. UU.)", "Opening weekend (US)", fmtMoney(edges(n.openingWeekendGrosses)[0]?.gross?.total || {})],
       ["Recaudación en EE. UU.", "Domestic gross", fmtMoney(n.domesticGross?.total || {})],
       ["Recaudación mundial", "Worldwide gross", fmtMoney(n.worldwideGross?.total || {})],
+    ].map(row).filter(Boolean);
+    const tech = [
       ["Relación de aspecto", "Aspect ratio", list("aspectRatios")],
       ["Sonido", "Sound mix", list("soundMixes")],
       ["Color", "Color", list("colorations")],
       ["Cámaras", "Cameras", list("cameras")],
       ["Idiomas", "Languages", (n.spokenLanguages?.spokenLanguages || []).map((l) => l.text).join(", ")],
       ["País de origen", "Country of origin", (n.countriesOfOrigin?.countries || []).map((l) => l.text).join(", ")],
-    ].filter((r) => r[2]).map(([es, en, v]) => ({ es, en, v: cut(v, 120) }));
-    return { name: nameOf(n), box, kw: edges(n.keywords).map((k) => k.keyword?.text?.text).filter(Boolean).slice(0, 12) };
+    ].map(row).filter(Boolean);
+    return { name: nameOf(n), box, tech, kw: edges(n.keywords).map((k) => k.keyword?.text?.text).filter(Boolean).slice(0, 12) };
   },
   view: (vm) => titled("Ficha técnica", "Specs", vm, [
-    vm.box.length ? entryList(vm.box.map((r) => kv([r.es, r.en], r.v))) : empty(["Sin datos", "No data"]),
-    vm.kw.length ? txt("Palabras clave", "h3", { textEn: "Keywords" }) : null,
+    vm.box.length ? sectionTitle(["Taquilla", "Box office"]) : null,
+    vm.box.length ? kvRows(vm.box, { key: "box" }) : null,
+    vm.tech.length ? sectionTitle(["Ficha técnica", "Technical specs"]) : null,
+    vm.tech.length ? kvRows(vm.tech, { key: "tech" }) : null,
+    !vm.box.length && !vm.tech.length ? empty(["Sin datos", "No data"]) : null,
+    vm.kw.length ? sectionTitle(["Palabras clave", "Keywords"]) : null,
     vm.kw.length ? hscroll(vm.kw.map((k) => ({ type: "Badge", text: k }))) : null,
   ]),
 };
 
 const news = {
   async load({ id }) {
-    const { title: n } = await gql(head(`news(first:15, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, title: cut(a.articleTitle?.plainText, 140), src: a.source?.homepage?.label, date: a.date?.slice(0, 10) })).filter((a) => a.id && a.title) };
+    const { title: n } = await gql(head(`news(first:12, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}} image{url}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, t: cut(a.articleTitle?.plainText, 140), s: a.source?.homepage?.label, d: a.date?.slice(0, 10), ...(a.image?.url ? { img: shortImg(imageUrl(a.image.url, 480)) } : {}) })).filter((a) => a.id && a.t) };
   },
-  view: (vm, ctx) => titled("Noticias", "News", vm, vm.items.length
-    ? [entryList(vm.items.map((a) => ({ title: a.title, subtitle: [a.src, a.date && fmtDate(a.date, langOf(ctx))].filter(Boolean).join(" · "), onTap: navTap("article", { id: a.id }) })))]
-    : [empty(["Sin noticias", "No news"])]),
+  view: (vm, ctx) => titled("Noticias", "News", vm, vm.items.length ? [wrapRow(vm.items.map((a, i) => newsCard(a, langOf(ctx), "tn" + i)))] : [empty(["Sin noticias", "No news"])]),
 };
 
 const lists = {
   async load({ id }) {
     const [{ title: n }, d] = await Promise.all([
       gql(head(), { id }),
-      gql(`query($id: String!) { topListsForItem(itemId: $id, first: 20, topListType: ALL) { edges { node { id listType{id} name{originalText} author{username{text}} items(first:0){total} } } } }`, { id }),
+      gql(`query($id: String!) { topListsForItem(itemId: $id, first: 12, topListType: ALL) { edges { node { id listType{id} name{originalText} author{username{text}} items(first:3){total edges{node{listItem{__typename ... on Title{primaryImage{url}}}}}}} } } }`, { id }),
     ]);
     return {
       name: nameOf(n),
       items: edges(d.topListsForItem).filter((l) => l.listType?.id === "TITLES" && l.name?.originalText)
-        .map((l) => ({ id: l.id, name: cut(l.name.originalText, 100), by: l.author?.username?.text, total: l.items?.total })),
+        .map((l) => ({ id: l.id, name: cut(l.name.originalText, 100), by: l.author?.username?.text, total: l.items?.total, imgs: edges(l.items).map((e) => e.listItem?.primaryImage?.url).filter(Boolean).map((u) => shortImg(imageUrl(u, 300))).slice(0, 3) })),
     };
   },
   view: (vm) => titled("Listas", "Lists", vm, vm.items.length
-    ? [entryList(vm.items.map((l) => ({ title: l.name, subtitle: [l.by, l.total != null && `${l.total}`].filter(Boolean).join(" · "), onTap: navTap("list", { id: l.id }) })))]
+    ? [wrapRow(vm.items.map((l, i) => ({
+      type: "Card", variant: "outlined", key: "tl" + i, gap: 8, onTap: navTap("list", { id: l.id }), children: [
+        ...(l.imgs?.length ? [{ type: "Row", gap: 4, children: l.imgs.map((u) => ({ type: "Image", url: fullImg(u), aspect: "2:3", fit: "cover", flex: 1, alt: l.name })) }] : []),
+        txt(l.name, "h5", { maxLines: 2 }),
+        txt([l.by, l.total != null && `${l.total}`].filter(Boolean).join(" · "), "caption", { color: "muted" }),
+      ],
+    })))]
     : [empty(["Sin listas", "No lists"])]),
 };
 
-// ---- episodes (season chips) ----
-const slimEp = (e) => ({ n: e.number, title: cut(e.title, 80), rating: e.rating, air: e.airDate, min: e.runtimeMinutes, plot: cut(e.overview, 140) });
+const quotes = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`quotes(first:16){total edges{node{isSpoiler lines{characters{character} text}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.quotes).filter((q) => !q.isSpoiler).slice(0, 8).map((q) => (q.lines || []).slice(0, 4).map((l) => ({ c: cut(l.characters?.[0]?.character, 40), t: cut(l.text, 280) })).filter((l) => l.t)).filter((q) => q.length) };
+  },
+  view: (vm) => titled("Frases", "Quotes", vm, vm.items.length ? vm.items.map((q, i) => quoteCard(q, "tq" + i)) : [empty(["Sin frases", "No quotes"])]),
+};
+
+const goofs = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`goofs(first:20){total edges{node{isSpoiler category{text} text{plainText}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.goofs).filter((g) => !g.isSpoiler && g.text?.plainText).slice(0, 12).map((g) => ({ cat: cut(g.category?.text, 60), t: cut(g.text.plainText, 320) })) };
+  },
+  view: (vm) => titled("Errores", "Goofs", vm, vm.items.length ? vm.items.map((g, i) => ({
+    type: "Card", variant: "outlined", key: "tg" + i, gap: 8, children: [...(g.cat ? [{ type: "Badge", text: g.cat }] : []), { type: "Text", text: g.t }],
+  })) : [empty(["Sin errores", "No goofs"])]),
+};
+
+const soundtracks = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`soundtrack(first:24){edges{node{text comments{plainText}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.soundtrack).filter((s) => s.text).slice(0, 20).map((s) => ({ t: cut(s.text, 100), by: cut((s.comments || []).map((c) => c.plainText).filter(Boolean).join(" · "), 220) })) };
+  },
+  view: (vm) => titled("Banda sonora", "Soundtrack", vm, vm.items.length ? vm.items.map((s, i) => ({
+    type: "Card", variant: "outlined", key: "ts" + i, gap: 4, children: [{ type: "Text", text: s.t, style: "h5", maxLines: 2 }, ...(s.by ? [{ type: "Text", text: s.by, style: "caption", color: "muted" }] : [])],
+  })) : [empty(["Sin banda sonora", "No soundtrack"])]),
+};
+
+// ---- episodes (season chips): still, number, title, rating and air date ----
+const EP_MAX = 26; // ~8 nodes and ~330 B per card: stays under the 600-node and 12 KB caps
+const slimEp = (e) => ({ n: e.number, title: cut(e.title, 70), rating: e.rating, air: e.airDate, min: e.runtimeMinutes, plot: cut(e.overview, 100), still: e.still && shortImg(e.still) });
 async function loadEpisodes({ id, season }) {
   const seasons = await seasonsOf(id);
   const cur = season && seasons.includes(String(season)) ? String(season) : seasons[0];
   const eps = cur ? await seasonEpisodes(id, cur) : [];
-  return { id, seasons, season: cur, eps: eps.slice(0, 60).map(slimEp) };
+  return { id, seasons, season: cur, total: eps.length, eps: eps.slice(0, EP_MAX).map(slimEp) };
 }
 const episodes = {
   load: loadEpisodes,
   view: (vm, ctx) => ({
     type: "Column", gap: 12, children: [
       vm.seasons.length > 1 ? chipsBar(vm.seasons.map((s) => ({ id: s, label: [`T${s}`, `S${s}`] })), vm.season, "titleSeason") : null,
-      vm.eps.length ? entryList(vm.eps.map((e) => kv(`${e.n}. ${e.title || ""}`, [e.rating != null && `★ ${e.rating}`, e.air && fmtDate(e.air, langOf(ctx)), e.min && `${e.min}m`, e.plot].filter(Boolean).join(" · "))))
-        : empty(["Sin episodios", "No episodes"]),
+      vm.eps.length ? wrapRow(vm.eps.map((e) => ({
+        type: "Card", variant: "outlined", flush: true, key: "ep" + e.n, children: [
+          ...(e.still ? [{ type: "Image", url: fullImg(e.still), aspect: "16:9", fit: "cover", alt: e.title || `${e.n}` }] : []),
+          { type: "Column", padding: 12, gap: 4, children: [
+            { type: "Row", gap: 8, crossAxisAlignment: "center", children: [
+              txt(`${e.n}. ${e.title || ""}`, "h5", { flex: 1, maxLines: 2 }),
+              ...(e.rating != null ? [{ type: "Badge", text: `★ ${e.rating}`, color: "primary" }] : []),
+            ] },
+            ...(e.air || e.min ? [txt([e.air && fmtDate(e.air, langOf(ctx)), e.min && `${e.min}m`].filter(Boolean).join(" · "), "caption", { color: "muted" })] : []),
+            ...(e.plot ? [txt(e.plot, undefined, { maxLines: 3 })] : []),
+          ] },
+        ],
+      })), { compact: 12, medium: 6, expanded: 4 }) : empty(["Sin episodios", "No episodes"]),
+      ...(vm.total > vm.eps.length ? [txt(`${vm.eps.length} de ${vm.total}`, "caption", { textEn: `${vm.eps.length} of ${vm.total}`, color: "muted" })] : []),
     ].filter(Boolean),
   }),
 };
@@ -284,7 +356,7 @@ export const tabs = [];
 export const routes = {
   title: { load: loadTitle, view: viewTitle },
   titleTrivia: trivia, titleAwards: awards, titleReviews: reviews, titleParents: parents, titleSpecs: specs,
-  titleEpisodes: episodes, titleNews: news, titleLists: lists, list,
+  titleEpisodes: episodes, titleNews: news, titleLists: lists, titleQuotes: quotes, titleGoofs: goofs, titleSoundtracks: soundtracks, list,
 };
 
 const setPlaying = (ev, playing) => {
