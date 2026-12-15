@@ -95,6 +95,10 @@ test("images de título y persona", async () => {
   }
 });
 
+test("images sin imágenes es lista vacía", async () => {
+  assert.deepEqual(await check("images", { id: "tt99999999" }), { images: [] });
+});
+
 test("images pagina", async () => {
   const p1 = await check("images", { id: "tt0133093" });
   assert.ok(p1.next);

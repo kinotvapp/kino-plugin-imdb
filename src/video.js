@@ -26,7 +26,7 @@ const notFound = () =>
 export async function resolve(ref, opts) {
   const m = /^video:(vi\d+)$/.exec(String(ref));
   if (!m) throw notFound();
-  const { video } = await op("VideoPlaybackQuery", { ...EXAMPLES.VideoPlaybackQuery, id: m[1], includeCaptions: true }, opts);
+  const { video } = await op("VideoPlaybackQuery", { ...EXAMPLES.VideoPlaybackQuery, id: m[1], includeCaptions: true }, opts?.timeoutMs ? { timeoutMs: opts.timeoutMs } : undefined); // Kino may pass a ctx here: take only the timeout
   const picked = video && pickStream(video.playbackURLs);
   if (!picked) throw notFound();
   const out = { ...picked };

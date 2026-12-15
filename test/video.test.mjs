@@ -47,6 +47,12 @@ for (const ref of ["title:tt0133093", "episode:tt1480055"]) {
   });
 }
 
+test("resolve ignora un segundo argumento que no sea { timeoutMs }", async () => {
+  for (const ctx of [null, { retry: { reason: "conflict", attempt: 1 } }]) {
+    assert.ok((await resolve("video:vi2555431705", ctx)).url);
+  }
+});
+
 test("resolve incluye subtítulos vtt/srt y descarta extensiones desconocidas", async (t) => {
   const real = globalThis.kino;
   const data = { video: {

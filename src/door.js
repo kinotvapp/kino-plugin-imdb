@@ -106,7 +106,7 @@ export async function proto_imdb_trailer({ id }) {
 export async function proto_imdb_images({ id, after }) {
   assertId(id, /^(tt|nm)\d+$/);
   const r = await pageImages({ kind: id.startsWith("nm") ? "name" : "title", id }, after, { timeoutMs: TIMEOUT });
-  return clean({ images: r.images.map((i) => clean({ url: i.u, caption: i.c })), next: r.after });
+  return { images: r.images.map((i) => clean({ url: i.u, caption: i.c })), ...(r.after ? { next: r.after } : {}) };
 }
 
 export async function proto_imdb_person({ id }) {
