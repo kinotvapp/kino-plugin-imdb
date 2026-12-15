@@ -51,6 +51,8 @@ function view(vm, ctx) {
     linkGrid([
       sub("Biografía", "Biography", "personBio", vm.id), sub("Filmografía", "Filmography", "personFilmography", vm.id),
       sub("Premios", "Awards", "personAwards", vm.id), sub("Curiosidades", "Trivia", "personTrivia", vm.id), sub("Noticias", "News", "personNews", vm.id),
+      sub("Frases", "Quotes", "personQuotes", vm.id), sub("Salarios", "Salaries", "personSalaries", vm.id),
+      sub("Familia", "Family", "personFamily", vm.id), sub("Otros trabajos", "Other works", "personOtherWorks", vm.id),
     ]),
   ]);
 }
