@@ -75,3 +75,28 @@ Tipos (todos los campos menos `id` y el nombre son opcionales, para poder omitir
 
 Nombres internos, la forma exacta de extraer las consultas compartidas, qué campos opcionales trae cada consulta y si
 `search` filtra por `year` en el cliente.
+
+## Cambio (2026-12-15): la puerta vive en un plugin aparte, «API KIMDb»
+
+Decidido con el usuario (enfoque A de dos):
+
+| | Enfoque | Por qué sí / no |
+|---|---|---|
+| **A (elegido)** | La puerta solo en «API KIMDb», un plugin sin interfaz; KIMDb deja de abrirla | Liviano (~45 KB contra 436 KB), una sola línea de permiso, un solo `repo` para los consumidores |
+| B | Las dos abren la puerta | Dos proveedores para lo mismo: el consumidor tiene que elegir o usar `callAll`; dos líneas de permiso |
+
+- **Repo propio:** `consumes.repo` solo acepta `owner/name` (sin subcarpeta), así que API KIMDb se publica en
+  `kinotvapp/kino-plugin-imdb-api`. El código sigue en este repo: la carpeta `api/` es lo que se publica allá.
+- **Manifiesto de API KIMDb:** `id` `imdbapi`, `name` «API KIMDb», `apiVersion` 20 (lo mínimo para `provides`: instala en
+  más Kinos), sin `capabilities` ni `settings`, `hosts` solo los que la puerta consulta (`caching.graphql.imdb.com`,
+  `v3.sg.media-imdb.com`), el mismo `icon.png`, y el bloque `provides.imdb` (las seis llamadas, sin cambios).
+- **Solo las consultas que usa:** el build de API KIMDb mete `src/door.js` y reemplaza `src/data/operations.js` y
+  `examples.js` por tablas recortadas a `NameOverviewQuery`, `TitleImagesQuery`, `NameImagesQuery`, `VideoPlaybackQuery`.
+  Un test corre las seis llamadas contra el `api/plugin.js` construido (si falta una consulta, falla).
+- **Sin ajustes:** país `US` e idioma automático por defecto (los de `net.js`). shortcut aceptado: si alguien pide otro
+  país, se agrega un `setting` después.
+- **Tráiler:** `origin` sigue siendo `kinotvapp/kino-plugin-imdb` (quien reproduce el `ref` es KIMDb); la `url` directa
+  sirve sin KIMDb.
+- **KIMDb** quita `provides` de su manifiesto y los `proto_imdb_*` de `src/plugin.js`; sube a 1.0.8 por los arreglos de
+  `resolve`/`suggest`.
+- **Publicar** (crear el repo en GitHub, empujar `api/`, topic `kino-plugin`) es un paso aparte que se confirma con el usuario.
