@@ -1,7 +1,7 @@
 // Person page (route "person") and its sub-routes: bio, filmography (by role), awards, trivia, news.
 import { op, gql } from "../net.js";
 import { titleItem, imageUrl, fmtDate, edges } from "../parse.js";
-import { navTap, button, titleRow, entryList, textBlock, hero, empty } from "./ui.js";
+import { navTap, button, titleRow, entryList, linkGrid, textBlock, hero, empty } from "./ui.js";
 
 export const tabs = [];
 export const events = {};
@@ -46,7 +46,7 @@ function view(vm, ctx) {
   return col([
     hero(ctx, { image: vm.image, title: vm.name, subtitle: vm.profs.join(", "), text: facts.join("\n"), chips: vm.profs.slice(0, 3), buttons: [gallery, videos] }),
     ...(vm.known.length ? [titleRow(["Conocido por", "Known for"], vm.known)] : []),
-    entryList([
+    linkGrid([
       sub("Biografía", "Biography", "personBio", vm.id), sub("Filmografía", "Filmography", "personFilmography", vm.id),
       sub("Premios", "Awards", "personAwards", vm.id), sub("Curiosidades", "Trivia", "personTrivia", vm.id), sub("Noticias", "News", "personNews", vm.id),
     ]),

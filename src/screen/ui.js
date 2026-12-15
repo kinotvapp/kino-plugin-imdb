@@ -145,6 +145,16 @@ export function entryList(entries, { key } = {}) {
   };
 }
 
+// Section links as a 2-column grid of pill buttons (4 on a TV): entries = [{title:[es,en], onTap}].
+export function linkGrid(entries, { key } = {}) {
+  return {
+    type: "Row", wrap: true, gap: 8, children: (entries || []).slice(0, 12).map((e, i) => ({
+      type: "Button", variant: "secondary", key: `${key ?? "links"}-${i}`, ...loc("labelText", e.title), onPressed: e.onTap,
+      fill: true, borderRadius: "full", span: { compact: 6, expanded: 3 },
+    })),
+  };
+}
+
 export const textBlock = (title, body) => ({
   type: "Column", gap: 8, children: [...(title ? [text(title, { style: "h4" })] : []), { type: "Text", text: str(body) }],
 });
@@ -168,9 +178,17 @@ export const errorView = (msg) => ({
 
 const TAB_ICONS = ["home", "star", "search", "list", "tv"];
 // A ListView/scroll body scrolls itself (keeps lazy loading); anything else goes in one vertical scroll.
-const scroll = (body, pad) => (body.type === "ListView" || body.type === "SingleChildScrollView"
-  ? { ...body, flex: 1 }
-  : { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] });
+// Kino keeps a scroll's offset per key, so each route/tab gets its own (a Kino key is [A-Za-z0-9._~-]{1,128}).
+export const scrollKey = (k) => {
+  const c = str(k).replace(/[^A-Za-z0-9._~-]/g, "_");
+  if (c.length <= 128) return c || "body";
+  let h = 5381;
+  for (let i = 0; i < c.length; i++) h = ((h * 33) ^ c.charCodeAt(i)) >>> 0;
+  return c.slice(0, 118) + "~" + h.toString(36).slice(0, 9);
+};
+const scroll = (body, pad, sk) => (body.type === "ListView" || body.type === "SingleChildScrollView"
+  ? { ...body, flex: 1, ...(sk ? { key: scrollKey(sk) } : {}) }
+  : { type: "SingleChildScrollView", flex: 1, ...(sk ? { key: scrollKey(sk) } : {}), children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] });
 
 const navBar = (nav, currentTab) => ({
   type: "NavigationBar", value: currentTab || nav[0].id, onChanged: "tab",
@@ -178,14 +196,14 @@ const navBar = (nav, currentTab) => ({
 });
 
 // tabs: [{id, label:[es,en], icon?}]. back: true on pushed routes (leading pops), else leading closes the screen.
-export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
+export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId } = {}) {
   const ts = tabs || [];
   const name = title || "IMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
     const nav = ts.slice(0, 5);
     return {
       type: "Scaffold", immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...(nav.length >= 2 ? {
         bottomNavigationBar: navBar(nav, currentTab),
       } : {}),
@@ -200,7 +218,7 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
     const nav = back ? [] : ts.slice(0, 5);
     return {
       type: "Scaffold", immersive: true,
-      body: { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", gap: 16, children: [hero, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
+      body: { type: "SingleChildScrollView", flex: 1, ...(scrollId ? { key: scrollKey(scrollId) } : {}), children: [{ type: "Column", gap: 16, children: [hero, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
       ...(nav.length >= 2 ? { bottomNavigationBar: navBar(nav, currentTab) } : {}),
     };
   }
@@ -213,6 +231,6 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
         : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...(ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}),
     },
-    body: scroll(body, 16),
+    body: scroll(body, 16, scrollId),
   };
 }

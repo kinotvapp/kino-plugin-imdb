@@ -63,3 +63,27 @@ test("home root in immersive phone keeps all 5 tabs", () => {
   assert.equal(t.bottomNavigationBar.items.length, 5);
   assert.equal(find(t, (n) => n.type === "IconButton").length, 0, "root has no Back");
 });
+
+test("body scroll key is per route: same route same key, different routes differ", () => {
+  const { vmKey } = { vmKey: (r, p) => r + ":" + JSON.stringify(p) };
+  const k = (route, params, ctx = plain) => ui.scaffold(ctx, { body: ui.textBlock(null, "x"), back: true, scrollId: vmKey(route, params) }).body.key;
+  assert.ok(k("title", { id: "a" }));
+  assert.equal(k("title", { id: "a" }), k("title", { id: "a" }));
+  assert.notEqual(k("title", { id: "a" }), k("person", { id: "a" }));
+  assert.notEqual(k("title", { id: "a" }), k("title", { id: "b" }));
+  assert.match(k("title", { id: "a" }), /^[A-Za-z0-9._~-]{1,128}$/);
+  assert.match(ui.scrollKey("x".repeat(400)), /^[A-Za-z0-9._~-]{1,128}$/);
+  assert.equal(k("title", { id: "a" }, imm), k("title", { id: "a" }, plain));
+});
+
+test("title section links: 2-column grid of pill buttons with nav", () => {
+  for (const ctx of [plain, imm, tv]) {
+    const t = ok(ui.scaffold(ctx, { body: T.title.view(vm, ctx), back: true }));
+    const [g] = find(t, (n) => n.type === "Row" && n.wrap && n.children.every((c) => c.type === "Button" && c.key?.startsWith("links-")));
+    assert.ok(g, "link grid");
+    const routes = g.n.children.map((c) => JSON.parse(c.onPressed.arg).route);
+    for (const r of ["titleReviews", "titleAwards", "titleTrivia", "titleParents", "titleSpecs", "titleNews", "titleLists"]) assert.ok(routes.includes(r), r);
+    assert.equal(new Set(g.n.children.map((c) => c.key)).size, g.n.children.length);
+    for (const c of g.n.children) assert.equal(c.span.compact, 6);
+  }
+});

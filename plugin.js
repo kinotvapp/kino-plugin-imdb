@@ -660,6 +660,23 @@ function entryList(entries, { key } = {}) {
     }))
   };
 }
+function linkGrid(entries, { key } = {}) {
+  return {
+    type: "Row",
+    wrap: true,
+    gap: 8,
+    children: (entries || []).slice(0, 12).map((e, i) => ({
+      type: "Button",
+      variant: "secondary",
+      key: `${key ?? "links"}-${i}`,
+      ...loc("labelText", e.title),
+      onPressed: e.onTap,
+      fill: true,
+      borderRadius: "full",
+      span: { compact: 6, expanded: 3 }
+    }))
+  };
+}
 var textBlock = (title, body) => ({
   type: "Column",
   gap: 8,
@@ -686,14 +703,21 @@ var errorView = (msg) => ({
   ]
 });
 var TAB_ICONS = ["home", "star", "search", "list", "tv"];
-var scroll = (body, pad) => body.type === "ListView" || body.type === "SingleChildScrollView" ? { ...body, flex: 1 } : { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] };
+var scrollKey = (k) => {
+  const c = str(k).replace(/[^A-Za-z0-9._~-]/g, "_");
+  if (c.length <= 128) return c || "body";
+  let h = 5381;
+  for (let i = 0; i < c.length; i++) h = (h * 33 ^ c.charCodeAt(i)) >>> 0;
+  return c.slice(0, 118) + "~" + h.toString(36).slice(0, 9);
+};
+var scroll = (body, pad, sk) => body.type === "ListView" || body.type === "SingleChildScrollView" ? { ...body, flex: 1, ...sk ? { key: scrollKey(sk) } : {} } : { type: "SingleChildScrollView", flex: 1, ...sk ? { key: scrollKey(sk) } : {}, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] };
 var navBar = (nav, currentTab) => ({
   type: "NavigationBar",
   value: currentTab || nav[0].id,
   onChanged: "tab",
   items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) }))
 });
-function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
+function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId } = {}) {
   const ts = tabs10 || [];
   const name = title || "IMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
@@ -701,7 +725,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
     return {
       type: "Scaffold",
       immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...nav.length >= 2 ? {
         bottomNavigationBar: navBar(nav, currentTab)
       } : {}
@@ -716,7 +740,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
     return {
       type: "Scaffold",
       immersive: true,
-      body: { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", gap: 16, children: [hero2, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
+      body: { type: "SingleChildScrollView", flex: 1, ...scrollId ? { key: scrollKey(scrollId) } : {}, children: [{ type: "Column", gap: 16, children: [hero2, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
       ...nav.length >= 2 ? { bottomNavigationBar: navBar(nav, currentTab) } : {}
     };
   }
@@ -730,7 +754,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
       leading: back ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" } : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
     },
-    body: scroll(body, 16)
+    body: scroll(body, 16, scrollId)
   };
 }
 
@@ -1344,7 +1368,7 @@ function viewTitle(vm, ctx) {
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
       vm.directors?.length ? textBlock(vm.kind === "series" ? ["Creaci\xF3n", "Created by"] : ["Direcci\xF3n", "Directed by"], vm.directors.join(", ")) : null,
       vm.cast?.length ? personRow(["Reparto", "Cast"], vm.cast.slice(0, 15)) : null,
-      entryList(entries),
+      linkGrid(entries),
       vm.similar?.length ? titleRow(["M\xE1s como esta", "More like this"], vm.similar.map(fat)) : null
     ].filter(Boolean)
   };
@@ -1586,7 +1610,7 @@ function view6(vm, ctx) {
   return col([
     hero(ctx, { image: vm.image, title: vm.name, subtitle: vm.profs.join(", "), text: facts.join("\n"), chips: vm.profs.slice(0, 3), buttons: [gallery, videos] }),
     ...vm.known.length ? [titleRow(["Conocido por", "Known for"], vm.known)] : [],
-    entryList([
+    linkGrid([
       sub("Biograf\xEDa", "Biography", "personBio", vm.id),
       sub("Filmograf\xEDa", "Filmography", "personFilmography", vm.id),
       sub("Premios", "Awards", "personAwards", vm.id),
@@ -1849,13 +1873,13 @@ async function screen(ctx) {
     const r = routes9[route.name];
     const vm2 = state.vm?.[vmKey(route.name, route.params)];
     const body2 = !r ? empty(["Pantalla no disponible", "Screen not available"]) : vm2 == null ? errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm2, ctx);
-    return scaffold(ctx, { body: body2, back: true });
+    return scaffold(ctx, { body: body2, back: true, scrollId: vmKey(route.name, route.params) });
   }
   const tb = tabById(state.tab);
   const tabList = tabs9.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
   const body = !tb ? empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? errorView(["No se pudo cargar", "Could not load"]) : skeleton();
-  return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id });
+  return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main" });
 }
 var parseArg = (a) => {
   if (typeof a === "string" && /^[{[]/.test(a)) {

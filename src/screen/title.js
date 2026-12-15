@@ -4,7 +4,7 @@ import { titleItem, personItem, imageUrl, fmtRuntime, fmtVotes, fmtMoney, fmtDat
 import { seasonsOf, seasonEpisodes } from "../catalog.js";
 import { saveVm, vmKey, appendUnique } from "./state.js";
 import { slim, fat } from "./home.js";
-import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, entryList, textBlock, empty } from "./ui.js";
+import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, entryList, linkGrid, textBlock, empty } from "./ui.js";
 
 const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 const txt = (text, style, extra) => ({ type: "Text", text: String(text), ...(style ? { style } : {}), ...extra });
@@ -100,7 +100,7 @@ function viewTitle(vm, ctx) {
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
       vm.directors?.length ? textBlock(vm.kind === "series" ? ["Creación", "Created by"] : ["Dirección", "Directed by"], vm.directors.join(", ")) : null,
       vm.cast?.length ? personRow(["Reparto", "Cast"], vm.cast.slice(0, 15)) : null,
-      entryList(entries),
+      linkGrid(entries),
       vm.similar?.length ? titleRow(["Más como esta", "More like this"], vm.similar.map(fat)) : null,
     ].filter(Boolean),
   };
