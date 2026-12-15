@@ -48,8 +48,8 @@ const build = (t) => {
 export const meta = async (query) => {
   const id = query && query.ids && query.ids.imdb;
   if (!/^tt\d+$/.test(id || "")) return null;
-  return cached(`imdb.meta.${id}.${(query && query.lang) || ""}`, HALF_DAY, async () => {
-    const data = await gql(QUERY, { id });
+  return cached(`imdb.meta.${id}`, HALF_DAY, async () => {
+    const data = await gql(QUERY, { id }, { timeoutMs: 5000 });
     return data && data.title ? build(data.title) : null;
   });
 };

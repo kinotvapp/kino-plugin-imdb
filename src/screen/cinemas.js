@@ -13,7 +13,8 @@ const place = () => {
   return { postalCode, country: s(kino.config.get("country")) || "US" };
 };
 const location = (p) => ({ postalCode: { postalCode: p.postalCode, country: p.country }, radiusInMeters: RADIUS });
-const iso = (ms) => new Date(ms).toISOString().slice(0, 10) + "T00:00:00Z";
+// Local calendar day ("today" is the person's day, not UTC's), in the Z form the API takes.
+const iso = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T00:00:00Z`; };
 const range = (days) => { const t = Date.now(); return { startTime: iso(t), endTime: iso(t + days * DAY) }; };
 
 // Wall-clock h:mm AM/PM straight from the ISO string (no timezone shift); empty when unparsable.

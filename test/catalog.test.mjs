@@ -135,3 +135,33 @@ test("checkOutput de Kino conserva los ítems de widget, browse y home (hosts de
   const h = checkOutput("home", await C.home(), manifest);
   assert.deepEqual(h.drops, []);
 });
+
+// Two chained requests share the 20 s budget: each step asks for at most 9 s (a single one keeps 15 s).
+const withTimeouts = async (fn) => {
+  const real = globalThis.kino;
+  const seen = [];
+  globalThis.kino = { ...real, storage: { get: () => null, set: () => {} }, fetch: (url, init) => { seen.push(init.timeoutMs); return real.fetch(url, init); } };
+  try { await fn(); } finally { globalThis.kino = real; }
+  return seen;
+};
+
+test("pasos encadenados de browse y episodes piden <= 9000 ms", async () => {
+  for (const fn of [() => C.browse("row:genre:Horror"), () => C.browse("row:fanfavorites"), () => C.episodes("title:tt0944947")]) {
+    const seen = await withTimeouts(fn);
+    assert.ok(seen.length >= 2 && seen.every((ms) => ms <= 9000), JSON.stringify(seen));
+  }
+});
+
+test("cached separa idioma y país en la clave", async () => {
+  const keys = [];
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, storage: { get: (k) => { keys.push(k); return null; }, set: () => {} } };
+  try { await C.browse("row:fanfavorites"); } finally { globalThis.kino = real; }
+  assert.ok(keys.some((k) => /^imdb\.list\.fanfavorites\|(es|en)\|[A-Z]{2}$/.test(k)), JSON.stringify(keys));
+});
+
+test("cached: si storage.set falla igual devuelve el dato", async () => {
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, storage: { get: () => null, set: (k) => { if (/^imdb\.(list|row)\./.test(k)) throw new Error("quota"); } } };
+  try { assert.ok((await C.browse("row:fanfavorites")).items.length); } finally { globalThis.kino = real; }
+});

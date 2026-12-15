@@ -8,10 +8,12 @@ const { meta } = await import("../src/meta.js");
 test("meta de Matrix: nota, reparto y duración", async () => {
   let fetches = 0;
   const real = globalThis.kino;
-  globalThis.kino = { ...real, fetch: (...a) => { fetches++; return real.fetch(...a); } };
+  const timeouts = [];
+  globalThis.kino = { ...real, fetch: (u, init) => { fetches++; timeouts.push(init.timeoutMs); return real.fetch(u, init); } };
   let m;
   try { m = await meta({ type: "movie", ids: { imdb: "tt0133093" }, lang: "es" }); } finally { globalThis.kino = real; }
   assert.equal(fetches, 1);
+  assert.ok(timeouts[0] <= 5000, `meta timeoutMs ${timeouts[0]}`); // meta has 6 s in total
   assert.deepEqual(m.ratings[0], { source: "imdb", value: 8.7 });
   assert.ok(m.ratings.length <= 6);
   assert.equal(m.cast[0].name, "Keanu Reeves");

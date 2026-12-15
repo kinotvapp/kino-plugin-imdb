@@ -76,6 +76,16 @@ test("more, back and feature events", async () => {
   assert.equal((await screenEvent({ name: "fooBar", state: {} })).toast, "hi");
 });
 
+test("un error con userMessage se muestra tal cual en el toast", async () => {
+  const bad = { routes: { bad: { load: async () => { throw Object.assign(new Error("x"), { userMessage: "IMDb no respondió." }); }, view: () => ui.empty(["v", "v"]) } } };
+  register(bad);
+  try {
+    const r = await screenEvent({ name: "nav", arg: { route: "bad", params: {} }, state: {}, route: { name: "main" } });
+    assert.equal(r.toast, "IMDb no respondió.");
+  } finally { register(fake); }
+  assert.match((await screenEvent({ name: "nav", arg: { route: "x", params: { id: "1" } }, state: {}, route: { name: "main" } })).state ? "ok" : "", /ok/);
+});
+
 // Kino merges a patch key by key, null removes a key (screens.en.md:430).
 const merge = (state, patch) => {
   const out = { ...state };

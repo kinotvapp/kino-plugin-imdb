@@ -42,7 +42,10 @@ const ctxOf = (ev, route) => ({
   state: ev.state || {}, route: route || ev.route || rootRoute,
 });
 
-const failToast = () => ({ toast: "No se pudo cargar. Inténtalo de nuevo.", toastEn: "Could not load. Try again." });
+// A thrown error's own userMessage (already worded for the person) beats the generic text.
+const failToast = (e) => (typeof e?.userMessage === "string" && e.userMessage
+  ? { toast: e.userMessage }
+  : { toast: "No se pudo cargar. Inténtalo de nuevo.", toastEn: "Could not load. Try again." });
 const defaultTab = () => tabs[0];
 const tabById = (id) => tabs.find((x) => x.id === id) || defaultTab();
 
@@ -144,6 +147,6 @@ export async function screenEvent(ev) {
       }
     }
   } catch (e) {
-    return { ...failToast(), ...(ev.name === "open" || ev.name === "retry" || ev.name === "tab" ? { state: { err: true } } : {}) };
+    return { ...failToast(e), ...(ev.name === "open" || ev.name === "retry" || ev.name === "tab" ? { state: { err: true } } : {}) };
   }
 }
