@@ -86,6 +86,12 @@ test("trailer de Matrix", async () => {
   assert.equal(t.origin, "kinotvapp/kino-plugin-imdb");
   assert.ok(t.url.startsWith("https://"));
   assert.ok(t.mime === "video/mp4" || /mpegurl/i.test(t.mime), t.mime);
+  assert.ok(Array.isArray(t.sources) && t.sources.length > 0);
+  const best = t.sources.find((x) => x.url === t.url);
+  assert.ok(best && best.mime === t.mime, "url/mime es una de sources");
+  const hs = t.sources.filter((x) => x.height).map((x) => x.height);
+  assert.deepEqual(hs, [...hs].sort((a, b) => b - a));
+  assert.ok(t.subtitles === undefined || Array.isArray(t.subtitles));
 });
 
 test("tráiler sin reproducción: descriptor sin url", async () => {

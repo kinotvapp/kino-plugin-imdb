@@ -115,6 +115,7 @@ export async function proto_imdb_trailer({ id }) {
     videoId: t.id, ref: trailerRef(t.id), origin: "kinotvapp/kino-plugin-imdb",
     name: t.name, thumbnail: t.thumbnail,
     url: stream.url, mime: stream.mime, expiresInSeconds: stream.expiresInSeconds,
+    sources: stream.sources, subtitles: stream.subtitles,
   });
 }
 

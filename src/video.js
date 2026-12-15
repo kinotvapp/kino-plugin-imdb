@@ -15,6 +15,14 @@ export function pickStream(playbackUrls) {
   return h ? { url: h.url, mime: HLS } : undefined;
 }
 
+// Every size for Kino to pick per device: MP4s with a known height (largest first), then the HLS; max 8.
+export function allSources(playbackUrls) {
+  const list = playbackUrls || [];
+  const mp4s = list.filter((p) => isMp4(p) && height(p) > 0).sort((a, b) => height(b) - height(a)).map((p) => ({ url: p.url, mime: "video/mp4", height: height(p) }));
+  const h = list.find(isHls);
+  return (h ? [...mp4s, { url: h.url, mime: HLS }] : mp4s).slice(0, 8);
+}
+
 export function expiresIn(url, nowMs = Date.now()) {
   const m = /[?&]Expires=(\d+)/.exec(url || "");
   return m ? Math.floor(Number(m[1]) - nowMs / 1000 - 60) : undefined;
@@ -29,7 +37,7 @@ export async function resolve(ref, opts) {
   const { video } = await op("VideoPlaybackQuery", { ...EXAMPLES.VideoPlaybackQuery, id: m[1], includeCaptions: true }, opts?.timeoutMs ? { timeoutMs: opts.timeoutMs } : undefined); // Kino may pass a ctx here: take only the timeout
   const picked = video && pickStream(video.playbackURLs);
   if (!picked) throw notFound();
-  const out = { ...picked };
+  const out = { ...picked, sources: allSources(video.playbackURLs) };
   const exp = expiresIn(picked.url);
   if (exp > 0) out.expiresInSeconds = exp;
   if (video.runtime?.value > 0) out.durationMs = video.runtime.value * 1000; // runtime is in seconds

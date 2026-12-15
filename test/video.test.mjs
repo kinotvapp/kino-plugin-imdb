@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setupKino } from "./helpers.mjs";
 
 await setupKino({ fixture: "video" });
-const { resolve, pickStream, expiresIn, trailerRef } = await import("../src/video.js");
+const { resolve, pickStream, allSources, expiresIn, trailerRef } = await import("../src/video.js");
 
 const mp4 = (h) => ({ url: `https://x/${h}.mp4`, mimeType: "video/mp4", videoDefinition: `DEF_${h}p` });
 const hls = { url: "https://x/a.m3u8", mimeType: "application/x-mpegURL", videoDefinition: "DEF_AUTO" };
@@ -19,6 +19,19 @@ test("pickStream usa el HLS si no hay MP4", () => {
 test("pickStream entiende la forma real de IMDb (videoMimeType MP4/M3U8)", () => {
   const r = pickStream([{ url: "u1", videoMimeType: "M3U8", videoDefinition: "DEF_AUTO" }, { url: "u2", videoMimeType: "MP4", videoDefinition: "DEF_720p" }]);
   assert.deepEqual(r, { url: "u2", mime: "video/mp4" });
+});
+
+test("allSources: MP4 de mayor a menor y luego el HLS", () => {
+  assert.deepEqual(allSources([mp4(480), hls, mp4(1080), mp4(720)]), [
+    { url: "https://x/1080.mp4", mime: "video/mp4", height: 1080 },
+    { url: "https://x/720.mp4", mime: "video/mp4", height: 720 },
+    { url: "https://x/480.mp4", mime: "video/mp4", height: 480 },
+    { url: hls.url, mime: "application/x-mpegURL" },
+  ]);
+});
+
+test("allSources: máximo 8", () => {
+  assert.equal(allSources([...Array.from({ length: 10 }, (_, i) => mp4(100 + i)), hls]).length, 8);
 });
 
 test("expiresIn resta 60 s al Expires", () => {

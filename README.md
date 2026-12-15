@@ -19,8 +19,8 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 
 ## Instalación
 
-1. Genera el paquete: `npm install && npm run pack` → `dist/imdb-1.1.0.kinoplugin`.
-2. En Kino: Ajustes > Plugins > Agregar > **Importar plugin desde un archivo** y elige `dist/imdb-1.1.0.kinoplugin`.
+1. Genera el paquete: `npm install && npm run pack` → `dist/imdb-1.2.0.kinoplugin`.
+2. En Kino: Ajustes > Plugins > Agregar > **Importar plugin desde un archivo** y elige `dist/imdb-1.2.0.kinoplugin`.
 
 ## Ajustes
 
@@ -34,7 +34,7 @@ Los datos de IMDb para otros plugins (fichas, tráileres, imágenes, actores) lo
 
 **API KIMDb se instala desde GitHub** (`kinotvapp/kino-plugin-imdb-api`): importado desde un archivo `.kinoplugin`, los demás plugins no lo encuentran (reciben `provider_missing`). El `.kinoplugin` de `dist/` es solo para desarrollo local.
 
-Se regenera con `npm run build:api` y se empaqueta con `node tools/pack.mjs api` → `dist/imdbapi-1.1.0.kinoplugin`.
+Se regenera con `npm run build:api` y se empaqueta con `node tools/pack.mjs api` → `dist/imdbapi-1.2.0.kinoplugin`.
 
 ## Desarrollo
 
