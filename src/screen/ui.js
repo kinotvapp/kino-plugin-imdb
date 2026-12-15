@@ -163,7 +163,7 @@ export function entryList(entries, { key } = {}) {
 // Section links as a 2-column grid of pill buttons (4 on a TV): entries = [{title:[es,en], onTap}].
 export function linkGrid(entries, { key } = {}) {
   return {
-    type: "Row", wrap: true, gap: 8, children: (entries || []).slice(0, 16).map((e, i) => ({
+    type: "Row", wrap: true, gap: 8, children: (entries || []).slice(0, 32).map((e, i) => ({
       type: "Button", variant: "secondary", key: `${key ?? "links"}-${i}`, ...loc("labelText", e.title), onPressed: e.onTap,
       fill: true, borderRadius: "full", span: { compact: 6, expanded: 3 },
     })),
