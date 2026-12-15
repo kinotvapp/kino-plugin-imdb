@@ -158,34 +158,79 @@ git add src/screen/media.js src/door.js src/video.js test/door.test.mjs test/fix
 git commit -m "Puerta imdb: trailer, images y person"
 ```
 
-### Task 3: README, versión, build y validación
+### Task 3: Plugin «API KIMDb» (`api/`) construido solo con la puerta
+
+(Reemplaza la Task 3 original: ver «Cambio» al final del spec.)
 
 **Files:**
-- Modify: `README.md` (sección nueva «Usar KIMDb desde tu plugin»)
-- Modify: `kino-plugin.json`, `package.json` (`1.0.8`)
-- Modify: `plugin.js` (build)
+- Create: `api/kino-plugin.json`, `tools/build-api.mjs`, `test/api-bundle.test.mjs`
+- Create (generado por el build, se commitea): `api/plugin.js`, `api/icon.png` (copia de `icon.png`)
+- Modify: `kino-plugin.json` (quitar `provides`), `src/plugin.js` (quitar los `proto_imdb_*`), `package.json` (script `build:api`), `test/door.test.mjs` (leer `provides` de `api/kino-plugin.json`)
 
-- [ ] **Step 1: README** — tabla de las seis llamadas (in → out), el `consumes` listo para copiar:
+**Interfaces:**
+- Consumes: los seis `proto_imdb_*` de `src/door.js` (Tasks 1-2), sin cambiarlos.
+- Produces: `npm run build:api` → `api/plugin.js`; `const API_OPS = ["NameOverviewQuery", "TitleImagesQuery", "NameImagesQuery", "VideoPlaybackQuery"]` en `tools/build-api.mjs`.
 
-```json
-"consumes": { "imdb": { "repo": "kinotvapp/kino-plugin-imdb", "door": "imdb", "calls": ["search", "title", "cast", "trailer", "images", "person"] } }
-```
+`api/kino-plugin.json`: `id` `imdbapi`, `name` `API KIMDb`, `description` `Datos de IMDb para otros plugins de Kino: fichas, reparto, tráileres, imágenes y personas. Sin interfaz.`, `version` `1.0.0`, `apiVersion` 20, `entry` `plugin.js`, `icon` `icon.png`, `author` `kinotvapp`, `homepage` `https://github.com/kinotvapp/kino-plugin-imdb-api`, `color` `#F5C518`, `hosts` `["caching.graphql.imdb.com", "v3.sg.media-imdb.com"]`, sin `capabilities` ni `settings`, y el bloque `provides` movido tal cual desde `kino-plugin.json`.
 
-y un ejemplo: `const t = await kino.plugins.call("imdb", "trailer", { id: "tt0133093" });` con la nota de que `null` significa «IMDb no lo tiene», que la `url` caduca (`expiresInSeconds`) y que para reproducir lo estable es una tarjeta con `origin` + `ref`. Mencionar `recommends` + `go.installPlugin` para invitar a instalar KIMDb.
+- [ ] **Step 1: Tests que fallan**
+- `test/door.test.mjs`: el `manifest` de `check()` sale de `api/kino-plugin.json` (los tests de la puerta siguen pasando contra `src/door.js`).
+- `test/api-bundle.test.mjs` con `setupKino({ fixture: "door" })` (misma cinta; no grabar nada nuevo) e `import("../api/plugin.js")`:
+  - `"exporta solo la puerta"`: las claves exportadas son exactamente los seis `proto_imdb_*`.
+  - `"las seis llamadas funcionan desde el bundle"`: `title`/`cast`/`trailer`/`images` de `tt0133093`, `person` de `nm0000206`, `search` `{ q: "matrix", year: 1999 }`; cada respuesta pasa `validateOutput` contra `api/kino-plugin.json` y no es `null`/vacía. Usar exactamente los argumentos que `test/door.test.mjs` ya grabó en la cinta (si alguno no está, reusar el de door.test).
+  - `"es liviano"`: `api/plugin.js` < 80 000 bytes y no contiene `"TitleVideosQuery"` (prueba de que la tabla está recortada).
+- Root manifest: `kino-plugin.json` sin `provides` (aserción en `test/api-bundle.test.mjs`).
 
-- [ ] **Step 2: Versión y build**
+- [ ] **Step 2: Correr y ver que fallan**
 
-Run: `npm run build`
-Expected: `plugin.js` regenerado sin errores.
+Run: `node --test test/api-bundle.test.mjs` → FAIL (no existe `api/plugin.js`).
 
-- [ ] **Step 3: Validar y probar todo**
+- [ ] **Step 3: Implementar**
+- `tools/build-api.mjs`: esbuild (API de JS, el mismo `format: "esm"`, `target: "es2020"`, `bundle: true` que `npm run build`) con entrada virtual `export { …los seis… } from "<abs>/src/door.js"` y un plugin `onLoad` que, para `src/data/operations.js` y `src/data/examples.js`, devuelve un módulo con solo las claves de `API_OPS` (importando las tablas reales en Node y escribiendo `export const OPERATIONS = {…}` / el nombre de export que use cada archivo). Falla el build si una clave de `API_OPS` no existe. Escribe `api/plugin.js` y copia `icon.png` a `api/icon.png`. Imprime el tamaño.
+- `package.json`: `"build:api": "node tools/build-api.mjs"`.
+- Quitar `provides` del `kino-plugin.json` raíz y los `proto_imdb_*` de `src/plugin.js`.
 
-Run: `node sdk/validate.mjs .` → sin problemas (la nota `provides: this plugin opens "imdb" (proto_imdb_cast, …)` lista las seis).
+- [ ] **Step 4: Construir, validar y correr**
+
+Run: `npm run build:api` → imprime el tamaño (< 80 KB).
+Run: `node sdk/validate.mjs api` → sin problemas (la nota lista `proto_imdb_*` × 6). Si avisa de `hosts` sin capacidades u otra regla, reportar NEEDS_CONTEXT con el mensaje exacto.
+Run: `node sdk/validate.mjs .` → sin problemas.
 Run: `npm test` → todo PASS.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add README.md kino-plugin.json package.json plugin.js
-git commit -m "KIMDb 1.0.8: abre la puerta imdb para otros plugins"
+git add api tools/build-api.mjs package.json kino-plugin.json src/plugin.js test/door.test.mjs test/api-bundle.test.mjs
+git commit -m "API KIMDb: plugin aparte con solo la puerta imdb y sus cuatro consultas"
 ```
+
+### Task 4: READMEs, versiones, builds y paquetes
+
+**Files:**
+- Create: `api/README.md`
+- Modify: `README.md`, `kino-plugin.json` y `package.json` (`1.0.8`), `plugin.js` (build), `tools/pack.mjs` (carpeta opcional)
+
+- [ ] **Step 1: `api/README.md`** (es el README del repo publicado): qué es (sin interfaz, solo datos), la tabla de las seis llamadas (in → out, la del spec), el `consumes` listo para copiar:
+
+```json
+"consumes": { "imdb": { "repo": "kinotvapp/kino-plugin-imdb-api", "door": "imdb", "calls": ["search", "title", "cast", "trailer", "images", "person"] } }
+```
+
+un ejemplo `const t = await kino.plugins.call("imdb", "trailer", { id: "tt0133093" });`, que `null` es «IMDb no lo tiene», que la `url` del tráiler caduca (`expiresInSeconds`) y que una tarjeta con `origin` + `ref` lo reproduce en KIMDb; `recommends` + `go.installPlugin` para invitar a instalar API KIMDb; y una línea: «El código vive en kinotvapp/kino-plugin-imdb; esta carpeta se genera con `npm run build:api`».
+- [ ] **Step 2: `README.md`** de KIMDb: una sección corta «Datos para otros plugins» que apunta a API KIMDb y a `api/README.md`, y cómo regenerarlo (`npm run build:api`).
+- [ ] **Step 3: `tools/pack.mjs`** acepta una carpeta opcional (`node tools/pack.mjs api` empaqueta `api/` en `dist/imdbapi-1.0.0.kinoplugin`); sin argumento hace lo de hoy.
+- [ ] **Step 4: Versiones y builds**
+
+Run: subir `kino-plugin.json` y `package.json` a `1.0.8`; `npm run build`, `npm run build:api`, `npm run pack`, `node tools/pack.mjs api`.
+Expected: `dist/imdb-1.0.8.kinoplugin` y `dist/imdbapi-1.0.0.kinoplugin`.
+Run: `node sdk/validate.mjs .`, `node sdk/validate.mjs api`, `npm test` → limpios / PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add api/README.md README.md kino-plugin.json package.json plugin.js api/plugin.js tools/pack.mjs dist/imdb-1.0.8.kinoplugin dist/imdbapi-1.0.0.kinoplugin
+git commit -m "KIMDb 1.0.8 y API KIMDb 1.0.0: READMEs, builds y paquetes"
+```
+
+### Fuera del plan (lo confirma el usuario)
+Crear `kinotvapp/kino-plugin-imdb-api` en GitHub, publicar el contenido de `api/` (commits como kinotvapp), topic `kino-plugin`, y empujar `puerta-imdb`/`main` de KIMDb.
