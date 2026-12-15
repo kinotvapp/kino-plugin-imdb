@@ -13,8 +13,8 @@ const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h *
 const dayIso = (plus = 0) => new Date(Date.now() + plus * 86400000).toISOString().slice(0, 10);
 
 // The list-style queries answer everything at once: the cursor is an offset into that list.
-const paged = (load) => async (cursor) => {
-  const all = await load();
+const paged = (key, load) => async (cursor) => {
+  const all = await cached(`imdb.list.${key}`, TTL, load);
   const from = Number(cursor) || 0;
   const next = from + PAGE < all.length ? String(from + PAGE) : undefined;
   return { items: all.slice(from, from + PAGE), next };
@@ -29,8 +29,8 @@ async function hydrate(ids) {
   return items(ids.map((id) => byId.get(id)).filter(Boolean));
 }
 
-const meter = (type) => paged(async () => items(edges((await op("TopMeterTitlesQuery", { first: 100, filter: { topMeterTitlesType: type } })).topMeterTitles)));
-const chart = (type) => paged(async () => items(edges((await op("TitleChartRankingsQuery", { first: 250, input: { rankingsChartType: type } })).titleChartRankings).map((n) => n.item)));
+const meter = (type) => paged(`meter.${type}`, async () => items(edges((await op("TopMeterTitlesQuery", { first: 100, filter: { topMeterTitlesType: type } })).topMeterTitles)));
+const chart = (type) => paged(`chart.${type}`, async () => items(edges((await op("TitleChartRankingsQuery", { first: 250, input: { rankingsChartType: type } })).titleChartRankings).map((n) => n.item)));
 const nextOf = (conn) => (conn?.pageInfo?.hasNextPage ? { next: conn.pageInfo.endCursor } : {});
 
 export const ROWS = {
@@ -39,7 +39,7 @@ export const ROWS = {
   populartv: { title: ["Series populares", "Popular series"], fetch: meter("TV") },
   boxoffice: {
     title: ["Taquilla", "Box office"],
-    fetch: paged(async () => {
+    fetch: paged("boxoffice", async () => {
       const d = await op("TopGrossingReleasesQuery", { first: 10 });
       return items(edges(d.topGrossingReleases).flatMap((n) => (n.release?.titles || []).slice(0, 1)));
     }),
@@ -62,7 +62,7 @@ export const ROWS = {
   },
   fanfavorites: {
     title: ["Favoritas de los fans", "Fan favorites"],
-    fetch: paged(async () => hydrate(edges((await op("FanFavoritesQuery", { first: PAGE })).fanPicksTitles).map((n) => n.id))),
+    fetch: paged("fanfavorites", async () => hydrate(edges((await op("FanFavoritesQuery", { first: PAGE })).fanPicksTitles).map((n) => n.id))),
   },
   top250movies: { title: ["Top 250 películas", "Top 250 movies"], fetch: chart("TOP_250") },
   top250tv: { title: ["Top 250 series", "Top 250 series"], fetch: chart("TOP_250_TV") },
@@ -97,7 +97,7 @@ function dynamicRow(rowId) {
   if (kind === "streaming" && arg) {
     return {
       title: ["En streaming", "Streaming"],
-      fetch: paged(async () => {
+      fetch: paged(`streaming.${arg}`, async () => {
         const d = await op("StreamingPicksQuery", { limit: PAGE, providerIds: [arg] });
         return hydrate(edges(d.streamingTitles?.[0]?.titles).map((n) => n.title?.id).filter(Boolean));
       }),
@@ -117,11 +117,13 @@ export async function fetchRow(rowId, cursor) {
 }
 
 export async function home() {
-  const rows = await Promise.all(["popular", "boxoffice", "trailers", "comingsoon"].map(async (id) => {
+  const ids = ["popular", "boxoffice", "trailers", "comingsoon"];
+  const res = await Promise.allSettled(ids.map(async (id) => {
     const r = await fetchRow(id);
     return { id, title: t(...r.title), ref: `row:${id}`, items: r.items.slice(0, 20) };
   }));
-  return rows.filter((r) => r.items.length);
+  res.forEach((x, i) => { if (x.status === "rejected") kino.log("imdb home row failed", ids[i], String(x.reason && x.reason.message)); });
+  return res.filter((x) => x.status === "fulfilled" && x.value.items.length).map((x) => x.value);
 }
 
 export async function browse(ref, cursor) {
@@ -153,7 +155,7 @@ export async function seasonsOf(tt) {
     tConst: tt, first: 100, nowDay: now.getUTCDate(), nowMonth: now.getUTCMonth() + 1, nowYear: now.getUTCFullYear(),
   });
   const eps = d.title?.episodes;
-  return eps ? edges(eps.displayableSeasons).map((n) => String(n.season)).filter(Boolean) : [];
+  return eps ? edges(eps.displayableSeasons).map((n) => n.season).filter((x) => x != null && x !== "").map(String).slice(0, 50) : [];
 }
 
 export async function seasonEpisodes(tt, season) {

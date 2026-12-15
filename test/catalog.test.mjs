@@ -5,7 +5,7 @@ import { setupKino } from "./helpers.mjs";
 await setupKino({ fixture: "catalog" });
 const C = await import("../src/catalog.js");
 
-const rejectsCode = (p, code) => assert.rejects(p, (e) => (e.code ?? e.kind ?? e.message).toString().includes(code) || /not_found/.test(String(e.message)));
+const rejectsCode = (p, code) => assert.rejects(p, (e) => e.code === code);
 
 test("home: 4 filas en orden, ítems con open a la pantalla de título", async () => {
   const rows = await C.home();
@@ -80,4 +80,27 @@ test("episodes: temporadas y episodios; una película es not_found", async () =>
   assert.ok(r.episodes.every((e) => e.season && e.number));
   assert.equal(r.seasons.filter((s) => s.current).length, 1);
   await rejectsCode(C.episodes("title:tt0133093"), "not_found");
+});
+
+test("home: una fila que falla se omite y las otras siguen", async () => {
+  const real = globalThis.kino;
+  const storage = { get: (k) => (k.startsWith("imdb.row.trailers") ? null : real.storage.get(k)), set: (...a) => real.storage.set(...a) };
+  globalThis.kino = { ...real, storage, fetch: (url, init) => (/TopTrendingVideoTrailers/.test(JSON.stringify(init && init.body)) ? Promise.reject(new Error("boom")) : real.fetch(url, init)) };
+  try {
+    const rows = await C.home();
+    assert.ok(rows.length >= 1 && rows.length < 4);
+    assert.ok(!rows.some((r) => r.id === "trailers"));
+  } finally { globalThis.kino = real; }
+});
+
+test("seasonsOf: ignora temporadas nulas y limita a 50", async () => {
+  const real = globalThis.kino;
+  const nodes = [null, { node: { season: null } }, ...Array.from({ length: 60 }, (_, i) => ({ node: { season: String(i + 1) } }))];
+  const body = JSON.stringify({ data: { title: { episodes: { displayableSeasons: { edges: nodes } } } } });
+  globalThis.kino = { ...real, fetch: async () => ({ ok: true, status: 200, json: () => JSON.parse(body) }) };
+  try {
+    const s = await C.seasonsOf("tt0000001");
+    assert.equal(s.length, 50);
+    assert.ok(!s.includes("undefined") && !s.includes("null"));
+  } finally { globalThis.kino = real; }
 });
