@@ -167,7 +167,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
       mergeWithKinoBar: true,
       dense: true,
       ...loc("title", name),
-      leading: { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: back ? "back" : { close: true } },
+      leading: back ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" } : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
     },
     body: scroll(body, 16)
@@ -210,11 +210,14 @@ function pruneState(state, keepKeys = []) {
   for (const k of removed) vm[k] = null;
   return { vm, order };
 }
-var put = (state, key, model, keep = []) => {
+function saveVm(state, key, model, keepKeys = []) {
+  state = state || {};
   const vm = { ...state.vm || {}, [key]: model };
   const order = (state.order || []).filter((k) => k !== key).concat(key);
-  return pruneState({ ...state, vm, order }, [key, ...keep]);
-};
+  const tk = tabs9.length ? tabKey(state.tab || tabs9[0].id) : "";
+  return pruneState({ ...state, vm, order }, [key, tk, ...keepKeys]);
+}
+var put = saveVm;
 var ctxOf = (ev, route) => ({
   device: ev.device,
   size: ev.size,
@@ -232,7 +235,7 @@ async function loadTab(ev, id) {
   if (!tb) return null;
   const state = ev.state || {};
   const model = await tb.load(ctxOf(ev, rootRoute));
-  return { tab: tb.id, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
+  return { tab: tb.id, loaded: true, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
 }
 async function openRoute(ev, name, params, { push = true, force = false } = {}) {
   const r = routes9[name];
@@ -250,13 +253,13 @@ async function screen(ctx) {
   if (route.name !== "main") {
     const r = routes9[route.name];
     const vm2 = state.vm?.[vmKey(route.name, route.params)];
-    const body2 = !r ? empty(["Pantalla no disponible", "Screen not available"]) : vm2 == null ? errorView(["No se pudo cargar", "Could not load"]) : r.view(vm2, ctx);
+    const body2 = !r ? empty(["Pantalla no disponible", "Screen not available"]) : vm2 == null ? errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm2, ctx);
     return scaffold(ctx, { body: body2, back: true });
   }
   const tb = tabById(state.tab);
   const tabList = tabs9.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
-  const body = !tb ? empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err ? errorView(["No se pudo cargar", "Could not load"]) : skeleton();
+  const body = !tb ? empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? errorView(["No se pudo cargar", "Could not load"]) : skeleton();
   return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id });
 }
 var parseArg = (a) => {
@@ -276,10 +279,13 @@ async function screenEvent(ev) {
     switch (ev.name) {
       case "open": {
         const args = ev.route?.args;
-        if (args?.route) {
+        const name = args?.route || (ev.route?.name !== "main" && routes9[ev.route?.name] ? ev.route.name : null);
+        if (name) {
+          const params = args?.route ? args.params : args?.params ?? ev.route.params ?? {};
           const tabAns = await loadTab(ev, state.tab).catch(() => null);
-          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, args.route, args.params);
-          return tabAns && ans.state ? { ...ans, state: { ...ans.state, tab: tabAns.tab } } : ans;
+          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route });
+          if (!ans.state) return tabAns ? { ...ans, state: { ...tabAns, err: null } } : ans;
+          return tabAns ? { ...ans, state: { ...ans.state, tab: tabAns.tab, loaded: true } } : ans;
         }
         const a = await loadTab(ev, state.tab);
         return a ? { state: { ...a, err: null } } : null;

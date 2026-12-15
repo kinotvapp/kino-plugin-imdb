@@ -165,7 +165,9 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
     type: "Scaffold",
     appBar: {
       type: "AppBar", mergeWithKinoBar: true, dense: true, ...loc("title", name),
-      leading: { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: back ? "back" : { close: true } },
+      leading: back
+        ? { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" }
+        : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...(ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}),
     },
     body: scroll(body, 16),

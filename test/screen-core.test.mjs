@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { checkScreenTree } from "../sdk/screen.mjs";
 
 globalThis.kino = { lang: "es" };
-const { screen, screenEvent, register, vmKey, pruneState } = await import("../src/screen/index.js");
+const { screen, screenEvent, register, vmKey, pruneState, saveVm, tabKey } = await import("../src/screen/index.js");
 const ui = await import("../src/screen/ui.js");
 
 const ok = (node, device = "phone") => {
@@ -143,4 +143,36 @@ test("feature events get an object arg; tap() is a valid onTap", async () => {
   register(fake);
   assert.deepEqual(ui.tap("y"), { event: "y" });
   ok({ type: "Text", text: "hi", onTap: ui.tap("x", { a: 1 }) });
+});
+
+test("root vm survives deep navigation; missing root shows a retry, not a skeleton", async () => {
+  let state = (await screenEvent({ name: "open", state: {}, route: { name: "main" } })).state;
+  let route = { name: "main" };
+  for (let i = 0; i < 15; i++) {
+    const params = { id: String(i) };
+    const ans = await screenEvent({ name: "nav", arg: ui.navTap("x", params).arg, state, route });
+    state = merge(state, ans.state);
+    route = { name: "x", params };
+  }
+  assert.ok(state.vm[tabKey("a")], "root vm kept");
+  const gone = merge(state, { vm: { ...state.vm, [tabKey("a")]: null } });
+  const tree = JSON.stringify(await screen({ ...ctxs[0], state: gone }));
+  assert.ok(tree.includes('"retry"') && !tree.includes("Skeleton"));
+});
+
+test("saveVm stores newest, keeps current tab and current route", async () => {
+  const s0 = (await screenEvent({ name: "open", state: {}, route: { name: "main" } })).state;
+  let state = s0;
+  for (let i = 0; i < 12; i++) state = merge(state, saveVm(state, vmKey("x", { i }), { pad: "z".repeat(8 * 1024) }, [vmKey("x", { i: 0 })]));
+  assert.ok(state.vm[tabKey("a")] && state.vm[vmKey("x", { i: 0 })] && state.vm[vmKey("x", { i: 11 })]);
+  assert.ok(JSON.stringify(state).length <= 48 * 1024);
+});
+
+test("open on a non-main route loads it; unknown args.route keeps the root", async () => {
+  const a = await screenEvent({ name: "open", state: {}, route: { name: "x", params: { id: "5" } } });
+  assert.ok(a.state.vm[vmKey("x", { id: "5" })]);
+  assert.equal(a.route, undefined);
+  const b = await screenEvent({ name: "open", state: {}, route: { name: "main", args: { route: "nope" } } });
+  assert.ok(b.state.vm[tabKey("a")]);
+  assert.equal(b.route, undefined);
 });

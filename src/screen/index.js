@@ -32,7 +32,7 @@ const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 
   ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
 export const vmKey = (route, params) => route + ":" + JSON.stringify(sortKeys(params || {}));
 
-const tabKey = (id) => vmKey("main:" + id, {});
+export const tabKey = (id) => vmKey("main:" + id, {});
 const rootRoute = { name: "main", params: {} };
 const keyOfRoute = (route, state) => {
   if (!route || route.name === "main") return tabKey(state.tab || tabs[0]?.id);
@@ -61,12 +61,18 @@ export function pruneState(state, keepKeys = []) {
   return { vm, order };
 }
 
-// Patch that stores `model` under `key` as the newest entry, pruning older ones.
-const put = (state, key, model, keep = []) => {
+/**
+ * State patch that stores `model` under `key` as the newest entry and prunes older ones. Always keeps `key`, the current
+ * tab's vm and keepKeys (pass the current route's key). Feature events answer `{state: saveVm(ev.state, key, vm)}`.
+ */
+export function saveVm(state, key, model, keepKeys = []) {
+  state = state || {};
   const vm = { ...(state.vm || {}), [key]: model };
   const order = (state.order || []).filter((k) => k !== key).concat(key);
-  return pruneState({ ...state, vm, order }, [key, ...keep]);
-};
+  const tk = tabs.length ? tabKey(state.tab || tabs[0].id) : "";
+  return pruneState({ ...state, vm, order }, [key, tk, ...keepKeys]);
+}
+const put = saveVm;
 
 const ctxOf = (ev, route) => ({
   device: ev.device, size: ev.size, lang: ev.lang, caps: ev.caps, insets: ev.insets,
@@ -82,7 +88,7 @@ async function loadTab(ev, id) {
   if (!tb) return null;
   const state = ev.state || {};
   const model = await tb.load(ctxOf(ev, rootRoute));
-  return { tab: tb.id, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
+  return { tab: tb.id, loaded: true, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
 }
 
 // Loads route `name` and answers with its vm in state plus a push (cached vm reused unless force).
@@ -103,13 +109,13 @@ export async function screen(ctx) {
   if (route.name !== "main") {
     const r = routes[route.name];
     const vm = state.vm?.[vmKey(route.name, route.params)];
-    const body = !r ? ui.empty(["Pantalla no disponible", "Screen not available"]) : vm == null ? ui.errorView(["No se pudo cargar", "Could not load"]) : r.view(vm, ctx);
+    const body = !r ? ui.empty(["Pantalla no disponible", "Screen not available"]) : vm == null ? ui.errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm, ctx);
     return ui.scaffold(ctx, { body, back: true });
   }
   const tb = tabById(state.tab);
   const tabList = tabs.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
-  const body = !tb ? ui.empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err ? ui.errorView(["No se pudo cargar", "Could not load"]) : ui.skeleton();
+  const body = !tb ? ui.empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? ui.errorView(["No se pudo cargar", "Could not load"]) : ui.skeleton();
   return ui.scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id });
 }
 
@@ -126,11 +132,14 @@ export async function screenEvent(ev) {
     switch (ev.name) {
       case "open": {
         const args = ev.route?.args;
-        if (args?.route) {
+        const name = args?.route || (ev.route?.name !== "main" && routes[ev.route?.name] ? ev.route.name : null);
+        if (name) {
+          const params = args?.route ? args.params : (args?.params ?? ev.route.params ?? {});
           // Also load the root tab so popping back never lands on an empty root (a failure there is not fatal).
           const tabAns = await loadTab(ev, state.tab).catch(() => null);
-          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, args.route, args.params);
-          return tabAns && ans.state ? { ...ans, state: { ...ans.state, tab: tabAns.tab } } : ans;
+          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route });
+          if (!ans.state) return tabAns ? { ...ans, state: { ...tabAns, err: null } } : ans; // unknown route: keep the root
+          return tabAns ? { ...ans, state: { ...ans.state, tab: tabAns.tab, loaded: true } } : ans;
         }
         const a = await loadTab(ev, state.tab);
         return a ? { state: { ...a, err: null } } : null;
