@@ -28,12 +28,13 @@ test("expiresIn resta 60 s al Expires", () => {
 
 test("trailerRef", () => assert.equal(trailerRef("vi1"), "video:vi1"));
 
-test("resolve video:vi2555431705", async () => {
+test("resolve video:vi2555431705", async (t) => {
+  t.mock.method(Date, "now", () => 1_797_350_000_000); // fixture URL has Expires=1797437513
   const s = await resolve("video:vi2555431705");
   assert.ok(s.url.startsWith("https://imdb-video.media-imdb.com/"));
-  assert.ok(s.expiresInSeconds > 0);
+  assert.equal(s.expiresInSeconds, 1797437513 - 1_797_350_000 - 60);
   assert.equal(s.mime, "video/mp4");
-  assert.ok(s.durationMs > 0);
+  assert.equal(s.durationMs, 150000);
 });
 
 for (const ref of ["title:tt0133093", "episode:tt1480055"]) {
@@ -45,3 +46,24 @@ for (const ref of ["title:tt0133093", "episode:tt1480055"]) {
     });
   });
 }
+
+test("resolve incluye subtítulos vtt/srt y descarta extensiones desconocidas", async (t) => {
+  const real = globalThis.kino;
+  const data = { video: {
+    playbackURLs: [{ url: "https://imdb-video.media-imdb.com/a.mp4?Expires=2000", videoMimeType: "MP4", videoDefinition: "DEF_720p" }],
+    runtime: { value: 90 },
+    timedTextTracks: [
+      { url: "https://imdb-video.media-imdb.com/es.vtt?x=1", language: "es" },
+      { url: "https://imdb-video.media-imdb.com/en.srt", language: "en" },
+      { url: "https://imdb-video.media-imdb.com/fr.xyz", language: "fr" },
+    ],
+  } };
+  globalThis.kino = { ...real, fetch: async () => ({ ok: true, status: 200, json: () => ({ data }) }) };
+  t.after(() => { globalThis.kino = real; });
+  const s = await resolve("video:vi1");
+  assert.deepEqual(s.subtitles, [
+    { lang: "es", url: "https://imdb-video.media-imdb.com/es.vtt?x=1", format: "vtt" },
+    { lang: "en", url: "https://imdb-video.media-imdb.com/en.srt", format: "srt" },
+  ]);
+  assert.equal(s.durationMs, 90000);
+});
