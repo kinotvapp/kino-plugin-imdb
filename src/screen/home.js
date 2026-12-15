@@ -2,6 +2,7 @@
 import { fetchRow } from "../catalog.js";
 import { op, EXAMPLES } from "../net.js";
 import { edges, personItem, titleItem, fmtDate } from "../parse.js";
+import { appendUnique } from "./state.js";
 import { tap, navTap, hero, titleRow, titleGridView, personRow, entryList, button, empty } from "./ui.js";
 
 const PER_ROW = 8;
@@ -112,7 +113,8 @@ export const routes = {
       if (!vm.next) return vm;
       const r = await fetchRow(rowId, vm.next);
       const { next, ...rest } = vm;
-      return { ...rest, items: rest.items.concat(r.items.map(slim)), ...(r.next ? { next: r.next } : {}) };
+      const { items, capped } = appendUnique(rest.items, r.items.map(slim));
+      return { ...rest, items, ...(r.next && !capped ? { next: r.next } : {}) };
     },
   },
 };

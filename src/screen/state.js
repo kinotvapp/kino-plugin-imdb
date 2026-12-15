@@ -45,3 +45,12 @@ export function saveVm(state, key, model, keepKeys = []) {
   return pruneState({ ...state, vm, order }, [key, tk, ...keepKeys]);
 }
 
+
+export const MAX_PAGED = 200; // paged lists stop here so the vm stays well under the state cap
+
+/** Appends a page to `items` without repeated ids, up to `cap`. `capped` tells the caller to stop paging. */
+export function appendUnique(items, page, cap = MAX_PAGED) {
+  const seen = new Set(items.map((i) => i.id));
+  const all = items.concat(page.filter((i) => !seen.has(i.id) && seen.add(i.id)));
+  return { items: all.slice(0, cap), capped: all.length >= cap };
+}

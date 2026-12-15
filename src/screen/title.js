@@ -2,7 +2,8 @@
 import { gql } from "../net.js";
 import { titleItem, personItem, imageUrl, fmtRuntime, fmtVotes, fmtMoney, fmtDate, edges } from "../parse.js";
 import { seasonsOf, seasonEpisodes } from "../catalog.js";
-import { saveVm, vmKey } from "./state.js";
+import { saveVm, vmKey, appendUnique } from "./state.js";
+import { slim, fat } from "./home.js";
 import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, entryList, textBlock, empty } from "./ui.js";
 
 const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
@@ -25,7 +26,8 @@ const PEOPLE = `query($id: ID!) { title(id: $id) {
  moreLikeThisTitles(first:12){edges{node{id titleText{text} releaseYear{startYear: year} primaryImage{url} ratingsSummary{aggregateRating} titleType{id canHaveEpisodes}}}}
 }}`;
 
-const slimTitle = ({ id, title, kind, year, poster, rating }) => ({ id, title, kind, year, poster, rating });
+// Poster prefix dropped (see home.js slim/fat): ~100 B per item instead of ~215.
+const slimTitle = (it) => ({ ...slim(it), ...(it.rating != null ? { rating: it.rating } : {}) });
 
 async function loadTitle({ id }) {
   const [core, people] = await Promise.all([
@@ -98,7 +100,7 @@ function viewTitle(vm, ctx) {
       vm.directors?.length ? textBlock(vm.kind === "series" ? ["Creación", "Created by"] : ["Dirección", "Directed by"], vm.directors.join(", ")) : null,
       vm.cast?.length ? personRow(["Reparto", "Cast"], vm.cast.slice(0, 15)) : null,
       entryList(entries),
-      vm.similar?.length ? titleRow(["Más como esta", "More like this"], vm.similar) : null,
+      vm.similar?.length ? titleRow(["Más como esta", "More like this"], vm.similar.map(fat)) : null,
     ].filter(Boolean),
   };
 }
@@ -264,11 +266,13 @@ const list = {
   async more(vm, { id }) {
     if (!vm.next) return vm;
     const p = await listPage(id, vm.next);
-    return { ...vm, items: [...vm.items, ...p.items].slice(0, 300), next: p.next };
+    const { items, capped } = appendUnique(vm.items, p.items);
+    const { next, ...rest } = vm;
+    return { ...rest, items, ...(p.next && !capped ? { next: p.next } : {}) };
   },
   // shortcut: list name/author live in the vm but are not drawn (a root ListView has no header slot).
   view: (vm) => (vm.items.length
-    ? titleGridView(vm.items, { onEndReached: tap("more", { route: "list", params: { id: vm.id } }), done: !vm.next })
+    ? titleGridView(vm.items.map(fat), { onEndReached: vm.next ? tap("more", { route: "list", params: { id: vm.id } }) : undefined, done: !vm.next })
     : empty(["Lista vacía", "Empty list"])),
 };
 

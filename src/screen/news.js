@@ -1,7 +1,7 @@
 // Noticias tab (paged by category) + article route.
 import { op } from "../net.js";
 import { imageUrl, fmtDate } from "../parse.js";
-import { saveVm, tabKey } from "./state.js";
+import { saveVm, tabKey, appendUnique } from "./state.js";
 import { tap, navTap, button, chipsBar, entryList, empty } from "./ui.js";
 
 const PAGE = 20;
@@ -55,8 +55,8 @@ export const tabs = [{
   more: async (vm) => {
     if (vm.done) return vm;
     const p = await fetchPage(vm.cat, vm.after);
-    const items = vm.items.concat(p.items).slice(0, MAX_ITEMS);
-    return { ...vm, items, after: p.after, done: !p.after || items.length >= MAX_ITEMS };
+    const { items, capped } = appendUnique(vm.items, p.items, MAX_ITEMS);
+    return { ...vm, items, after: capped ? "" : p.after, done: !p.after || capped };
   },
 }];
 
