@@ -54,17 +54,17 @@ async function getJson(url, init) {
   if (!res.ok && !(json && json.data)) throw unavailable(`HTTP ${res.status}`);
   return json;
 }
-async function gql(query, variables = {}) {
-  const json = await getJson(GRAPHQL, { method: "POST", headers: headers(), body: { json: { query, variables } } });
+async function gql(query, variables = {}, { timeoutMs } = {}) {
+  const json = await getJson(GRAPHQL, { method: "POST", headers: headers(), body: { json: { query, variables } }, ...timeoutMs ? { timeoutMs } : {} });
   if (json && json.errors) kino.log("imdb graphql errors", JSON.stringify(json.errors).slice(0, 500));
   if (!json || !json.data) throw unavailable("no data");
   return json.data;
 }
-async function op(name, variables = {}) {
+async function op(name, variables = {}, opts) {
   if (!Object.prototype.hasOwnProperty.call(operations_default, name)) {
     throw kino.error("not_found", `unknown operation ${name}`, { userMessage: "Esa consulta no existe." });
   }
-  return gql(operations_default[name], variables);
+  return gql(operations_default[name], variables, opts);
 }
 async function suggest(q) {
   const url = `https://v3.sg.media-imdb.com/suggestion/a/${encodeURIComponent(String(q).trim())}.json?showOriginalTitles=0`;
@@ -79,6 +79,7 @@ async function suggest(q) {
   }));
 }
 async function cached(key, ttlMs, fn) {
+  key = `${key}|${dataLang()}|${kino.config.get("country") || "US"}`;
   const hit = kino.storage.get(key);
   if (hit != null) {
     try {
@@ -87,7 +88,13 @@ async function cached(key, ttlMs, fn) {
     }
   }
   const value = await fn();
-  if (value !== void 0) kino.storage.set(key, JSON.stringify(value), { ttlMs });
+  if (value !== void 0) {
+    try {
+      kino.storage.set(key, JSON.stringify(value), { ttlMs });
+    } catch (e) {
+      kino.log("imdb cache write failed", key, String(e && e.message));
+    }
+  }
   return value;
 }
 
@@ -164,6 +171,7 @@ var t = (es, en) => String(kino.lang || "es").toLowerCase().startsWith("en") ? e
 // src/catalog.js
 var TTL = 30 * 60 * 1e3;
 var PAGE = 50;
+var STEP = { timeoutMs: 9e3 };
 var withOpen = (it) => ({ ...it, open: { screen: { args: { route: "title", params: { id: it.id } } } } });
 var items = (nodes) => nodes.map(titleItem).filter(Boolean);
 var hash = (s3) => {
@@ -181,7 +189,7 @@ var paged = (key, load5) => async (cursor) => {
 async function hydrate(ids) {
   if (!ids.length) return [];
   const ex = examples_default.TitlesPersistedMetadataQuery;
-  const d = await op("TitlesPersistedMetadataQuery", { ...ex, tconsts: ids.slice(0, PAGE), includeWatchOptions: false });
+  const d = await op("TitlesPersistedMetadataQuery", { ...ex, tconsts: ids.slice(0, PAGE), includeWatchOptions: false }, STEP);
   const byId = new Map((d.titles || []).filter(Boolean).map((n) => [n.id, n]));
   return items(ids.map((id) => byId.get(id)).filter(Boolean));
 }
@@ -189,42 +197,42 @@ var meter = (type) => paged(`meter.${type}`, async () => items(edges((await op("
 var chart = (type) => paged(`chart.${type}`, async () => items(edges((await op("TitleChartRankingsQuery", { first: 250, input: { rankingsChartType: type } })).titleChartRankings).map((n) => n.item)));
 var nextOf = (conn) => conn?.pageInfo?.hasNextPage ? { next: conn.pageInfo.endCursor } : {};
 var ROWS = {
-  popular: { title: ["Populares", "Popular"], fetch: meter("ALL") },
-  popularmovies: { title: ["Pel\xEDculas populares", "Popular movies"], fetch: meter("MOVIE") },
-  populartv: { title: ["Series populares", "Popular series"], fetch: meter("TV") },
+  popular: { title: ["Populares", "Popular"], load: meter("ALL") },
+  popularmovies: { title: ["Pel\xEDculas populares", "Popular movies"], load: meter("MOVIE") },
+  populartv: { title: ["Series populares", "Popular series"], load: meter("TV") },
   boxoffice: {
     title: ["Taquilla", "Box office"],
-    fetch: paged("boxoffice", async () => {
+    load: paged("boxoffice", async () => {
       const d = await op("TopGrossingReleasesQuery", { first: 10 });
       return items(edges(d.topGrossingReleases).flatMap((n) => (n.release?.titles || []).slice(0, 1)));
     })
   },
   trailers: {
     title: ["Tr\xE1ilers", "Trailers"],
-    async fetch(cursor) {
+    async load(cursor) {
       const conn = (await op("TopTrendingVideoTrailersQuery", { first: 25, after: cursor || null })).topTrendingTitles;
       return { items: items(edges(conn).map((n) => n.item?.latestTrailer?.primaryTitle)), ...nextOf(conn) };
     }
   },
   comingsoon: {
     title: ["Pr\xF3ximamente", "Coming soon"],
-    async fetch(cursor) {
+    async load(cursor) {
       const conn = (await op("ComingSoonQuery", {
         limit: 25,
         after: cursor || null,
         afterDate: dayIso(),
         beforeDate: dayIso(120),
         comingSoonType: "MOVIE"
-      })).comingSoon;
+      }, STEP)).comingSoon;
       return { items: await hydrate(edges(conn).map((n) => n.id)), ...nextOf(conn) };
     }
   },
   fanfavorites: {
     title: ["Favoritas de los fans", "Fan favorites"],
-    fetch: paged("fanfavorites", async () => hydrate(edges((await op("FanFavoritesQuery", { first: PAGE })).fanPicksTitles).map((n) => n.id)))
+    load: paged("fanfavorites", async () => hydrate(edges((await op("FanFavoritesQuery", { first: PAGE }, STEP)).fanPicksTitles).map((n) => n.id)))
   },
-  top250movies: { title: ["Top 250 pel\xEDculas", "Top 250 movies"], fetch: chart("TOP_250") },
-  top250tv: { title: ["Top 250 series", "Top 250 series"], fetch: chart("TOP_250_TV") }
+  top250movies: { title: ["Top 250 pel\xEDculas", "Top 250 movies"], load: chart("TOP_250") },
+  top250tv: { title: ["Top 250 series", "Top 250 series"], load: chart("TOP_250_TV") }
 };
 var GENRES = {
   Action: ["Acci\xF3n", "Action"],
@@ -254,7 +262,7 @@ function dynamicRow(rowId) {
   if (kind === "genre" && GENRES[arg]) {
     return {
       title: GENRES[arg],
-      async fetch(cursor) {
+      async load(cursor) {
         const conn = (await op("AdvancedTitleSearchQuery", {
           limit: PAGE,
           includeReleaseDates: false,
@@ -262,7 +270,7 @@ function dynamicRow(rowId) {
           sort: { sortBy: "POPULARITY", sortOrder: "ASC" },
           genre: { allGenreIds: [arg] },
           titleType: { anyTitleTypeIds: ["movie", "tvSeries"] }
-        })).advancedTitleSearch;
+        }, STEP)).advancedTitleSearch;
         return { items: await hydrate(edges(conn).map((n) => n.title?.id).filter(Boolean)), ...nextOf(conn) };
       }
     };
@@ -270,8 +278,8 @@ function dynamicRow(rowId) {
   if (kind === "streaming" && arg) {
     return {
       title: ["En streaming", "Streaming"],
-      fetch: paged(`streaming.${arg}`, async () => {
-        const d = await op("StreamingPicksQuery", { limit: PAGE, providerIds: [arg] });
+      load: paged(`streaming.${arg}`, async () => {
+        const d = await op("StreamingPicksQuery", { limit: PAGE, providerIds: [arg] }, STEP);
         return hydrate(edges(d.streamingTitles?.[0]?.titles).map((n) => n.title?.id).filter(Boolean));
       })
     };
@@ -282,7 +290,7 @@ async function fetchRow(rowId, cursor) {
   const row = ROWS[rowId] || dynamicRow(String(rowId));
   if (!row) throw kino.error("not_found", `unknown row ${rowId}`, { userMessage: "Esa lista no existe." });
   const page = await cached(`imdb.row.${rowId}.${cursor ? hash(String(cursor)) : ""}`, TTL, async () => {
-    const r = await row.fetch(cursor);
+    const r = await row.load(cursor);
     return { items: r.items.map(withOpen), ...r.next ? { next: r.next } : {} };
   });
   return { title: row.title, ...page };
@@ -330,12 +338,12 @@ async function seasonsOf(tt) {
     nowDay: now.getUTCDate(),
     nowMonth: now.getUTCMonth() + 1,
     nowYear: now.getUTCFullYear()
-  });
+  }, STEP);
   const eps = d.title?.episodes;
   return eps ? edges(eps.displayableSeasons).map((n) => n.season).filter((x) => x != null && x !== "").map(String).slice(0, 50) : [];
 }
 async function seasonEpisodes(tt, season) {
-  const d = await op("EpisodeRatingsSpotlightEpisodesQuery", { tConst: tt, season: String(season), first: 250 });
+  const d = await op("EpisodeRatingsSpotlightEpisodesQuery", { tConst: tt, season: String(season), first: 250 }, STEP);
   const sn = Number(season);
   return edges(d.title?.episodes?.episodes).flatMap((n) => {
     const number = Number(n.series?.displayableEpisodeNumber?.episodeNumber?.episodeNumber);
@@ -347,7 +355,7 @@ async function seasonEpisodes(tt, season) {
       number,
       ref: `episode:${n.id}`,
       title: n.titleText?.text,
-      still: n.primaryImage?.url,
+      still: imageUrl(n.primaryImage?.url, 400),
       overview: n.plot?.plotText?.plainText,
       airDate,
       runtimeMinutes: n.runtime?.seconds ? Math.round(n.runtime.seconds / 60) : void 0,
@@ -422,8 +430,8 @@ var build = (t2) => {
 var meta = async (query) => {
   const id = query && query.ids && query.ids.imdb;
   if (!/^tt\d+$/.test(id || "")) return null;
-  return cached(`imdb.meta.${id}.${query && query.lang || ""}`, HALF_DAY, async () => {
-    const data = await gql(QUERY, { id });
+  return cached(`imdb.meta.${id}`, HALF_DAY, async () => {
+    const data = await gql(QUERY, { id }, { timeoutMs: 5e3 });
     return data && data.title ? build(data.title) : null;
   });
 };
@@ -471,6 +479,45 @@ __export(home_exports, {
   slimPerson: () => slimPerson,
   tabs: () => tabs
 });
+
+// src/screen/state.js
+var STATE_LIMIT = 48 * 1024;
+var firstTab = "";
+var setFirstTab = (id) => {
+  firstTab = id || "";
+};
+var sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
+var vmKey = (route, params) => route + ":" + JSON.stringify(sortKeys(params || {}));
+var tabKey = (id) => vmKey("main:" + id, {});
+function pruneState(state, keepKeys = []) {
+  const vm = {};
+  for (const [k, v] of Object.entries(state.vm || {})) if (v != null) vm[k] = v;
+  const order = (state.order || []).filter((k) => vm[k] != null);
+  for (const k of Object.keys(vm)) if (!order.includes(k)) order.unshift(k);
+  const removed = [];
+  while (JSON.stringify({ ...state, vm, order }).length > STATE_LIMIT) {
+    const i = order.findIndex((k2) => !keepKeys.includes(k2));
+    if (i < 0) break;
+    const [k] = order.splice(i, 1);
+    delete vm[k];
+    removed.push(k);
+  }
+  for (const k of removed) vm[k] = null;
+  return { vm, order };
+}
+function saveVm(state, key, model, keepKeys = []) {
+  state = state || {};
+  const vm = { ...state.vm || {}, [key]: model };
+  const order = (state.order || []).filter((k) => k !== key).concat(key);
+  const tk = state.tab || firstTab ? tabKey(state.tab || firstTab) : "";
+  return pruneState({ ...state, vm, order }, [key, tk, ...keepKeys]);
+}
+var MAX_PAGED = 200;
+function appendUnique(items2, page, cap = MAX_PAGED) {
+  const seen = new Set(items2.map((i) => i.id));
+  const all = items2.concat(page.filter((i) => !seen.has(i.id) && seen.add(i.id)));
+  return { items: all.slice(0, cap), capped: all.length >= cap };
+}
 
 // src/screen/ui.js
 var MAX_ROW = 60;
@@ -763,7 +810,8 @@ var routes = {
       if (!vm.next) return vm;
       const r = await fetchRow(rowId, vm.next);
       const { next, ...rest } = vm;
-      return { ...rest, items: rest.items.concat(r.items.map(slim)), ...r.next ? { next: r.next } : {} };
+      const { items: items2, capped } = appendUnique(rest.items, r.items.map(slim));
+      return { ...rest, items: items2, ...r.next && !capped ? { next: r.next } : {} };
     }
   }
 };
@@ -926,8 +974,8 @@ var tabs4 = [{
   more: async (vm) => {
     if (vm.done) return vm;
     const p = await fetchPage(vm.cat, vm.after);
-    const items2 = vm.items.concat(p.items).slice(0, MAX_ITEMS);
-    return { ...vm, items: items2, after: p.after, done: !p.after || items2.length >= MAX_ITEMS };
+    const { items: items2, capped } = appendUnique(vm.items, p.items, MAX_ITEMS);
+    return { ...vm, items: items2, after: capped ? "" : p.after, done: !p.after || capped };
   }
 }];
 function blocks(text2) {
@@ -996,7 +1044,10 @@ var place = () => {
   return { postalCode, country: s2(kino.config.get("country")) || "US" };
 };
 var location = (p) => ({ postalCode: { postalCode: p.postalCode, country: p.country }, radiusInMeters: RADIUS });
-var iso = (ms) => new Date(ms).toISOString().slice(0, 10) + "T00:00:00Z";
+var iso = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T00:00:00Z`;
+};
 var range = (days) => {
   const t2 = Date.now();
   return { startTime: iso(t2), endTime: iso(t2 + days * DAY) };
@@ -1023,13 +1074,31 @@ async function loadTheaters() {
   });
   return { need: false, theaters };
 }
-function shows(byType) {
-  return (byType || []).map((g) => {
-    const times = (g?.showtimes || []).map((t2) => s2(t2?.screeningStart?.text) || clock(t2?.screeningStart?.dateTime)).filter(Boolean);
-    if (!times.length) return "";
-    const label = s2(g.screeningType?.text);
-    return (label ? label + ": " : "") + times.join(", ");
-  }).filter(Boolean).join(" \xB7 ").slice(0, 500);
+var WEEKDAYS = { es: ["dom", "lun", "mar", "mi\xE9", "jue", "vie", "s\xE1b"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+function dayLabel(day, lang2) {
+  const en = lang2 === "en";
+  const now = Date.now();
+  if (day === iso(now).slice(0, 10)) return en ? "Today" : "Hoy";
+  if (day === iso(now + DAY).slice(0, 10)) return en ? "Tomorrow" : "Ma\xF1ana";
+  const [y, m, d] = day.split("-").map(Number);
+  return `${WEEKDAYS[en ? "en" : "es"][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d}`;
+}
+function shows(byType, lang2) {
+  const days = /* @__PURE__ */ new Map();
+  for (const g of byType || []) {
+    const label = s2(g?.screeningType?.text);
+    for (const t2 of g?.showtimes || []) {
+      const time = s2(t2?.screeningStart?.text) || clock(t2?.screeningStart?.dateTime);
+      if (!time) continue;
+      const day = /^(\d{4}-\d{2}-\d{2})T/.exec(s2(t2?.screeningStart?.dateTime))?.[1] || "";
+      const types = days.get(day) || days.set(day, /* @__PURE__ */ new Map()).get(day);
+      (types.get(label) || types.set(label, []).get(label)).push(time);
+    }
+  }
+  return [...days.keys()].sort().map((day) => {
+    const types = [...days.get(day)].map(([label, times]) => (label ? label + ": " : "") + times.join(", ")).join(" \xB7 ");
+    return day ? `${dayLabel(day, lang2)} \u2014 ${types}` : types;
+  }).join(" | ").slice(0, 500);
 }
 var view5 = (vm) => {
   if (vm.need) {
@@ -1052,7 +1121,7 @@ var view5 = (vm) => {
 var tabs5 = [{ id: "cinemas", label: ["Cines", "Cinemas"], order: 4, icon: "tv", load: loadTheaters, view: view5 }];
 var routes5 = {
   theater: {
-    load: async (params) => {
+    load: async (params, ctx) => {
       const p = place();
       if (!p.postalCode) return { need: true, movies: [] };
       const d = await op("ShowtimesByTheaterQuery", {
@@ -1064,10 +1133,11 @@ var routes5 = {
         isLoggedIn: false
       });
       const c = d?.cinema || {};
+      const lang2 = ctx?.lang || dataLang();
       const movies = edges(d?.advancedTitleSearch).map((n) => {
         const t2 = n.title || {};
         const title = (t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text;
-        const times = shows(edges(t2.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []));
+        const times = shows(edges(t2.cinemaShowtimesByScreeningType).flatMap((e) => e.showtimesByScreeningType || []), lang2);
         return t2.id && title && times ? { id: t2.id, title: title.slice(0, 120), year: t2.releaseYear?.year, times } : null;
       }).filter(Boolean);
       return { name: s2(c.name?.text), addr: s2(c.location?.text), phone: s2(c.contactDetails?.phoneNumber), movies };
@@ -1076,14 +1146,14 @@ var routes5 = {
       type: "Column",
       gap: 12,
       children: [
-        { type: "Text", text: vm.name || "Cine", style: "h2" },
+        { type: "Text", text: vm.name || "Cine", ...vm.name ? {} : { textEn: "Cinema" }, style: "h2" },
         ...vm.addr || vm.phone ? [{ type: "Text", text: [vm.addr, vm.phone].filter(Boolean).join(" \xB7 "), style: "caption" }] : [],
         vm.movies.length ? entryList(vm.movies.map((m) => ({ title: m.title + (m.year ? ` (${m.year})` : ""), subtitle: m.times, onTap: navTap("title", { id: m.id }) }))) : empty(["Sin funciones hoy", "No showtimes today"])
       ]
     }
   },
   showtimes: {
-    load: async (params) => {
+    load: async (params, ctx) => {
       const p = place();
       if (!p.postalCode) return { need: true, title: "", cinemas: [] };
       const d = await op("ShowtimesByTitleQuery", {
@@ -1096,7 +1166,7 @@ var routes5 = {
       });
       const t2 = d?.title || {};
       const cinemas = edges(t2.cinemaShowtimesByScreeningType).map((n) => {
-        const times = shows(n.showtimesByScreeningType);
+        const times = shows(n.showtimesByScreeningType, ctx?.lang || dataLang());
         return n.cinema?.id && times ? { id: n.cinema.id, name: s2(n.cinema.name?.text).slice(0, 100), dist: km(n.cinema.distanceToCinema?.distanceInMeters), times } : null;
       }).filter(Boolean);
       return { title: s2((t2.ignoreUseGetUserPreferredTitleTxt || t2.ignoreUseGetUserPreferredTitleOrig)?.text), cinemas };
@@ -1138,6 +1208,7 @@ var cut = (s3, n) => {
 var txt = (text2, style, extra) => ({ type: "Text", text: String(text2), ...style ? { style } : {}, ...extra });
 var hscroll2 = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 8, children }] });
 var badge = (es, en) => ({ type: "Badge", text: es, textEn: en });
+var langOf = (ctx) => ctx?.lang === "en" ? "en" : "es";
 var kv = (title, subtitle) => ({ title, subtitle: Array.isArray(subtitle) ? subtitle : String(subtitle) });
 var CORE = `query($id: ID!) { title(id: $id) {
  id ignoreUseGetUserPreferredTitleTxt: titleText{text} originalTitleText{text} releaseYear{startYear: year endYear}
@@ -1152,7 +1223,7 @@ var PEOPLE = `query($id: ID!) { title(id: $id) {
  groups: principalCreditsV2{credits(limit:3){name{id nameText{text}}}}
  moreLikeThisTitles(first:12){edges{node{id titleText{text} releaseYear{startYear: year} primaryImage{url} ratingsSummary{aggregateRating} titleType{id canHaveEpisodes}}}}
 }}`;
-var slimTitle = ({ id, title, kind, year, poster, rating }) => ({ id, title, kind, year, poster, rating });
+var slimTitle = (it) => ({ ...slim(it), ...it.rating != null ? { rating: it.rating } : {} });
 async function loadTitle({ id }) {
   const [core, people] = await Promise.all([
     gql(CORE, { id }),
@@ -1237,7 +1308,7 @@ function viewTitle(vm, ctx) {
       vm.directors?.length ? textBlock(vm.kind === "series" ? ["Creaci\xF3n", "Created by"] : ["Direcci\xF3n", "Directed by"], vm.directors.join(", ")) : null,
       vm.cast?.length ? personRow(["Reparto", "Cast"], vm.cast.slice(0, 15)) : null,
       entryList(entries),
-      vm.similar?.length ? titleRow(["M\xE1s como esta", "More like this"], vm.similar) : null
+      vm.similar?.length ? titleRow(["M\xE1s como esta", "More like this"], vm.similar.map(fat)) : null
     ].filter(Boolean)
   };
 }
@@ -1263,7 +1334,7 @@ var awards = {
   },
   view: (vm) => titled("Premios", "Awards", vm, vm.rows.length ? [entryList(vm.rows.map((r) => ({
     title: `${r.win ? "\u2605 " : ""}${r.name || r.event || ""}${r.cat ? ` \xB7 ${r.cat}` : ""}`,
-    subtitle: [r.event, r.year].filter(Boolean).join(" \xB7 ") + (r.win ? " \xB7 Gan\xF3" : " \xB7 Nominada")
+    subtitle: [0, 1].map((en) => [r.event, r.year].filter(Boolean).join(" \xB7 ") + (r.win ? [" \xB7 Gan\xF3", " \xB7 Won"] : [" \xB7 Nominada", " \xB7 Nominated"])[en])
   })))] : [empty(["Sin premios", "No awards"])])
 };
 var REVIEWS = `reviews(first:8, sort:{by:HELPFULNESS_SCORE, order:DESC}, after:""){total edges{node{author{username{text}} authorRating summary{originalText} text{originalText{plainText}} submissionDate spoiler}}}`;
@@ -1286,13 +1357,13 @@ var reviews = {
       critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut(r.quote?.value, 240) }))
     };
   },
-  view: (vm) => titled("Rese\xF1as", "Reviews", vm, [
+  view: (vm, ctx) => titled("Rese\xF1as", "Reviews", vm, [
     vm.meta != null ? txt(`Metascore ${vm.meta}${vm.metaCount ? ` \xB7 ${vm.metaCount}` : ""}`, "h3") : null,
     ...vm.critics.map((c) => ({ type: "Column", gap: 4, children: [txt(`${c.site || ""}${c.score != null ? ` \xB7 ${c.score}` : ""}`, "h4"), txt(c.quote)] })),
     txt(`Rese\xF1as de usuarios (${vm.total})`, "h3", { textEn: `User reviews (${vm.total})` }),
     ...vm.users.map((u) => ({ type: "Column", gap: 4, children: [
       txt(`${u.rating != null ? `\u2605 ${u.rating} \xB7 ` : ""}${u.head}`, "h4"),
-      txt(`${u.by || ""}${u.date ? ` \xB7 ${fmtDate(u.date, "es")}` : ""}`, "caption"),
+      txt(`${u.by || ""}${u.date ? ` \xB7 ${fmtDate(u.date, langOf(ctx))}` : ""}`, "caption"),
       txt(u.body)
     ] }))
   ])
@@ -1349,7 +1420,7 @@ var news = {
     const { title: n } = await gql(head(`news(first:15, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}}}}}`), { id });
     return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, title: cut(a.articleTitle?.plainText, 140), src: a.source?.homepage?.label, date: a.date?.slice(0, 10) })).filter((a) => a.id && a.title) };
   },
-  view: (vm) => titled("Noticias", "News", vm, vm.items.length ? [entryList(vm.items.map((a) => ({ title: a.title, subtitle: [a.src, a.date && fmtDate(a.date, "es")].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: a.id }) })))] : [empty(["Sin noticias", "No news"])])
+  view: (vm, ctx) => titled("Noticias", "News", vm, vm.items.length ? [entryList(vm.items.map((a) => ({ title: a.title, subtitle: [a.src, a.date && fmtDate(a.date, langOf(ctx))].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: a.id }) })))] : [empty(["Sin noticias", "No news"])])
 };
 var lists = {
   async load({ id }) {
@@ -1373,12 +1444,12 @@ async function loadEpisodes({ id, season }) {
 }
 var episodes2 = {
   load: loadEpisodes,
-  view: (vm) => ({
+  view: (vm, ctx) => ({
     type: "Column",
     gap: 12,
     children: [
       vm.seasons.length > 1 ? chipsBar(vm.seasons.map((s3) => ({ id: s3, label: [`T${s3}`, `S${s3}`] })), vm.season, "titleSeason") : null,
-      vm.eps.length ? entryList(vm.eps.map((e) => kv(`${e.n}. ${e.title || ""}`, [e.rating != null && `\u2605 ${e.rating}`, e.air && fmtDate(e.air, "es"), e.min && `${e.min}m`, e.plot].filter(Boolean).join(" \xB7 ")))) : empty(["Sin episodios", "No episodes"])
+      vm.eps.length ? entryList(vm.eps.map((e) => kv(`${e.n}. ${e.title || ""}`, [e.rating != null && `\u2605 ${e.rating}`, e.air && fmtDate(e.air, langOf(ctx)), e.min && `${e.min}m`, e.plot].filter(Boolean).join(" \xB7 ")))) : empty(["Sin episodios", "No episodes"])
     ].filter(Boolean)
   })
 };
@@ -1400,10 +1471,12 @@ var list = {
   async more(vm, { id }) {
     if (!vm.next) return vm;
     const p = await listPage(id, vm.next);
-    return { ...vm, items: [...vm.items, ...p.items].slice(0, 300), next: p.next };
+    const { items: items2, capped } = appendUnique(vm.items, p.items);
+    const { next, ...rest } = vm;
+    return { ...rest, items: items2, ...p.next && !capped ? { next: p.next } : {} };
   },
   // shortcut: list name/author live in the vm but are not drawn (a root ListView has no header slot).
-  view: (vm) => vm.items.length ? titleGridView(vm.items, { onEndReached: tap("more", { route: "list", params: { id: vm.id } }), done: !vm.next }) : empty(["Lista vac\xEDa", "Empty list"])
+  view: (vm) => vm.items.length ? titleGridView(vm.items.map(fat), { onEndReached: vm.next ? tap("more", { route: "list", params: { id: vm.id } }) : void 0, done: !vm.next }) : empty(["Lista vac\xEDa", "Empty list"])
 };
 var tabs6 = [];
 var routes6 = {
@@ -1607,7 +1680,6 @@ var galleryRoute = {
   more: async (vm, p) => vm.after ? { ...vm, ...await pageImages(p, vm.after), n: (vm.n || 0) + 1 } : vm,
   view: (vm, ctx) => {
     if (!vm.images.length) return empty(["Sin im\xE1genes", "No images"]);
-    const initialPage = Math.min(Math.max(Number(ctx.route?.params?.index) || 0, 0), vm.images.length - 1);
     const pages = vm.images.map((im, i) => ({
       type: "Column",
       key: "g" + i,
@@ -1622,7 +1694,7 @@ var galleryRoute = {
       gap: 12,
       children: [
         ...heading(vm.name),
-        { type: "PageView", key: "gallery", ...vm.n ? {} : { initialPage }, children: pages },
+        { type: "PageView", key: "gallery", children: pages },
         ...vm.after ? [button(["M\xE1s im\xE1genes", "More images"], tap("more", { route: "gallery", params: ctx.route?.params }))] : []
       ]
     };
@@ -1688,7 +1760,6 @@ var events8 = {};
 
 // src/screen/index.js
 var MODS = [home_exports, rankings_exports, search_exports, news_exports, cinemas_exports, title_exports, person_exports, media_exports];
-var STATE_LIMIT = 48 * 1024;
 var tabs9 = [];
 var routes9 = {};
 var events9 = {};
@@ -1696,39 +1767,14 @@ function collect(mods) {
   tabs9 = mods.flatMap((m) => m.tabs || []).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   routes9 = Object.assign({}, ...mods.map((m) => m.routes || {}));
   events9 = Object.assign({}, ...mods.map((m) => m.events || {}));
+  setFirstTab(tabs9[0]?.id);
 }
 collect(MODS);
-var sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
-var vmKey = (route, params) => route + ":" + JSON.stringify(sortKeys(params || {}));
-var tabKey = (id) => vmKey("main:" + id, {});
 var rootRoute = { name: "main", params: {} };
 var keyOfRoute = (route, state) => {
   if (!route || route.name === "main") return tabKey(state.tab || tabs9[0]?.id);
   return vmKey(route.name, route.params);
 };
-function pruneState(state, keepKeys = []) {
-  const vm = {};
-  for (const [k, v] of Object.entries(state.vm || {})) if (v != null) vm[k] = v;
-  const order = (state.order || []).filter((k) => vm[k] != null);
-  for (const k of Object.keys(vm)) if (!order.includes(k)) order.unshift(k);
-  const removed = [];
-  while (JSON.stringify({ ...state, vm, order }).length > STATE_LIMIT) {
-    const i = order.findIndex((k2) => !keepKeys.includes(k2));
-    if (i < 0) break;
-    const [k] = order.splice(i, 1);
-    delete vm[k];
-    removed.push(k);
-  }
-  for (const k of removed) vm[k] = null;
-  return { vm, order };
-}
-function saveVm(state, key, model, keepKeys = []) {
-  state = state || {};
-  const vm = { ...state.vm || {}, [key]: model };
-  const order = (state.order || []).filter((k) => k !== key).concat(key);
-  const tk = tabs9.length ? tabKey(state.tab || tabs9[0].id) : "";
-  return pruneState({ ...state, vm, order }, [key, tk, ...keepKeys]);
-}
 var put = saveVm;
 var ctxOf = (ev, route) => ({
   device: ev.device,
@@ -1739,24 +1785,24 @@ var ctxOf = (ev, route) => ({
   state: ev.state || {},
   route: route || ev.route || rootRoute
 });
-var failToast = () => ({ toast: "No se pudo cargar. Int\xE9ntalo de nuevo.", toastEn: "Could not load. Try again." });
+var failToast = (e) => typeof e?.userMessage === "string" && e.userMessage ? { toast: e.userMessage } : { toast: "No se pudo cargar. Int\xE9ntalo de nuevo.", toastEn: "Could not load. Try again." };
 var defaultTab = () => tabs9[0];
 var tabById = (id) => tabs9.find((x) => x.id === id) || defaultTab();
-async function loadTab(ev, id) {
+async function loadTab(ev, id, started) {
   const tb = tabById(id);
   if (!tb) return null;
   const state = ev.state || {};
-  const model = await tb.load(ctxOf(ev, rootRoute));
+  const model = await (started || tb.load(ctxOf(ev, rootRoute)));
   return { tab: tb.id, loaded: true, ...put(state, tabKey(tb.id), model, [keyOfRoute(ev.route, state)]) };
 }
-async function openRoute(ev, name, params, { push = true, force = false } = {}) {
+async function openRoute(ev, name, params, { push = true, force = false, started } = {}) {
   const r = routes9[name];
   if (!r) return { toast: "Pantalla no disponible", toastEn: "Screen not available" };
   const state = ev.state || {};
   const key = vmKey(name, params);
   let patch;
   if (!force && state.vm && state.vm[key] != null) patch = put(state, key, state.vm[key], [keyOfRoute(ev.route, state)]);
-  else patch = put(state, key, await r.load(params || {}, ctxOf(ev, { name, params: params || {} })), [keyOfRoute(ev.route, state)]);
+  else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
   return { state: { ...patch, err: null }, ...push ? { route: { push: name, params: params || {} } } : {} };
 }
 async function screen(ctx) {
@@ -1794,8 +1840,16 @@ async function screenEvent(ev) {
         const name = args?.route || (ev.route?.name !== "main" && routes9[ev.route?.name] ? ev.route.name : null);
         if (name) {
           const params = args?.route ? args.params : args?.params ?? ev.route.params ?? {};
-          const tabAns = await loadTab(ev, state.tab).catch(() => null);
-          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route });
+          const tb = tabById(state.tab);
+          const tabP = tb ? (async () => tb.load(ctxOf(ev, rootRoute)))() : void 0;
+          const r = routes9[name];
+          const routeP = r && !(state.vm?.[vmKey(name, params)] != null) ? (async () => r.load(params || {}, ctxOf(ev, { name, params: params || {} })))() : void 0;
+          tabP?.catch(() => {
+          });
+          routeP?.catch(() => {
+          });
+          const tabAns = await loadTab(ev, state.tab, tabP).catch(() => null);
+          const ans = await openRoute({ ...ev, state: { ...state, ...tabAns } }, name, params, { push: !!args?.route, started: routeP });
           if (!ans.state) return tabAns ? { ...ans, state: { ...tabAns, err: null } } : ans;
           return tabAns ? { ...ans, state: { ...ans.state, tab: tabAns.tab, loaded: true } } : ans;
         }
@@ -1839,7 +1893,7 @@ async function screenEvent(ev) {
       }
     }
   } catch (e) {
-    return { ...failToast(), ...ev.name === "open" || ev.name === "retry" || ev.name === "tab" ? { state: { err: true } } : {} };
+    return { ...failToast(e), ...ev.name === "open" || ev.name === "retry" || ev.name === "tab" ? { state: { err: true } } : {} };
   }
 }
 export {
