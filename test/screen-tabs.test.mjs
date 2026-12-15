@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { setupKino } from "./helpers.mjs";
 import { checkScreenTree } from "../sdk/screen.mjs";
 
+// Replay matches by request, and BornToday/ComingSoon embed today's date: pin the clock to the recording instant.
+const NOW = Date.parse("2026-12-15T12:00:00Z");
+Date.now = () => NOW;
 await setupKino({ fixture: "screen-tabs" });
 const { screen, screenEvent, tabKey, vmKey } = await import("../src/screen/index.js");
 const { splitSuggest } = await import("../src/screen/search.js");
@@ -39,6 +42,8 @@ test("cada pestaña: load + view validan en teléfono y TV, vm <= 12 KB", async 
 test("Inicio tiene >= 6 secciones", async () => {
   const state = await open("home", ctxs[0]);
   const vm = state.vm[tabKey("home")];
+  assert.ok(vm.born.length, "born today");
+  assert.ok(vm.rows.some((r) => r.id === "comingsoon"), "comingsoon row");
   const n = vm.rows.length + (vm.hero ? 1 : 0) + (vm.born?.length ? 1 : 0) + (vm.news?.length ? 1 : 0);
   assert.ok(n >= 6, "secciones " + n);
 });
@@ -87,4 +92,27 @@ test("sugerencias que no son título ni persona se descartan", () => {
   ]);
   assert.deepEqual(r.titles.map((t) => t.id), ["tt0133093"]);
   assert.deepEqual(r.people.map((p) => p.id), ["nm0000206"]);
+});
+
+test("Inicio sobrevive a un fallo parcial (nacidos hoy)", async () => {
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, fetch: async (url, init) => {
+    if (JSON.stringify(init?.body || "").includes("BornTodayQuery")) throw new Error("boom");
+    return real.fetch(url, init);
+  } };
+  try {
+    const state = await open("home", ctxs[0]);
+    const vm = state.vm[tabKey("home")];
+    assert.equal(vm.born.length, 0);
+    assert.ok(vm.rows.length >= 5);
+    ok(await screen({ ...ctxs[0], state }));
+  } finally { globalThis.kino = real; }
+});
+
+test("una consulta de menos de 2 caracteres no busca; el campo conserva la última", async () => {
+  const state = await open("search", ctxs[0]);
+  assert.equal(await screenEvent({ name: "searchSubmit", ...ctxs[0], value: "k", state }), null);
+  const a = await screenEvent({ name: "searchSubmit", ...ctxs[0], state: { ...state, inputs: { q: "matrix" } } });
+  const s2 = merge(state, a.state);
+  assert.ok(JSON.stringify(await screen({ ...ctxs[0], state: s2 })).includes('"value":"matrix"'));
 });

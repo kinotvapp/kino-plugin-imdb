@@ -35,7 +35,7 @@ async function run(q) {
 const field = { type: "TextField", key: "q", labelText: "Buscar películas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit" };
 
 function view(vm) {
-  const out = [field];
+  const out = [vm.q ? { ...field, value: vm.q } : field];
   if (vm.q && !vm.titles.length && !vm.people.length) out.push(empty(["Sin resultados", "No results"]));
   if (vm.people.length) out.push(personRow(["Personas", "People"], vm.people.map(fatPerson)));
   if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat)));

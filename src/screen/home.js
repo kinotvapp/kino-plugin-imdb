@@ -34,7 +34,8 @@ async function heroTrailer() {
 }
 
 async function bornToday() {
-  const today = "--" + new Date().toISOString().slice(5, 10);
+  const d0 = new Date(Date.now()); // local date: "born today" is the person's calendar day
+  const today = "--" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0");
   const ids = edges((await op("BornTodayQuery", { today, limit: 12 })).bornToday).map((n) => n.id);
   if (!ids.length) return [];
   const d = await op("NamesMetadataQuery", { ...EXAMPLES.NamesMetadataQuery, ids, knownForLimit: 1 });
