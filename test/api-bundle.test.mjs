@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
+import { setupKino } from "./helpers.mjs";
+import { parseProvides, validateOutput } from "../sdk/protocol.mjs";
+
+await setupKino({ fixture: "door" });
+const api = await import("../api/plugin.js");
+const manifest = JSON.parse(readFileSync(new URL("../api/kino-plugin.json", import.meta.url), "utf8"));
+const door = parseProvides(manifest.provides)[0];
+const SIX = ["cast", "images", "person", "search", "title", "trailer"].map((n) => "proto_imdb_" + n);
+
+test("exporta solo la puerta", () => {
+  assert.deepEqual(Object.keys(api).sort(), SIX);
+});
+
+test("las seis llamadas funcionan desde el bundle", async () => {
+  const calls = [
+    ["title", { id: "tt0133093" }], ["cast", { id: "tt0133093" }], ["trailer", { id: "tt0133093" }],
+    ["images", { id: "tt0133093" }], ["person", { id: "nm0000206" }], ["search", { q: "matrix", year: 1999 }],
+  ];
+  for (const [name, arg] of calls) {
+    const out = await api["proto_imdb_" + name](arg);
+    const v = validateOutput(door.calls[name].output, door.types, out);
+    assert.ok(v.ok, name + ": " + v.message);
+    assert.ok(out && (Array.isArray(out) ? out.length : Object.keys(out).length), name + " vacío");
+  }
+});
+
+test("es liviano", () => {
+  const url = new URL("../api/plugin.js", import.meta.url);
+  assert.ok(statSync(url).size < 80000);
+  assert.ok(!readFileSync(url, "utf8").includes("TitleVideosQuery"));
+});
+
+test("el manifiesto raíz ya no provee", () => {
+  const root = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
+  assert.equal(root.provides, undefined);
+});

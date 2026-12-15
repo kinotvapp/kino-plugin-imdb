@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/plugin.js --bundle --format=esm --target=es2020 --outfile=plugin.js",
+    "build:api": "node tools/build-api.mjs",
     "pack": "npm run build && node tools/pack.mjs",
     "test": "node --test test/*.test.mjs",
     "sync": "node tools/sync-data.mjs"

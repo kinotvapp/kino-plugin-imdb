@@ -6,7 +6,7 @@ import { parseProvides, validateInput, validateOutput } from "../sdk/protocol.mj
 
 await setupKino({ fixture: "door" });
 const d = await import("../src/door.js");
-const manifest = JSON.parse(readFileSync(new URL("../kino-plugin.json", import.meta.url), "utf8"));
+const manifest = JSON.parse(readFileSync(new URL("../api/kino-plugin.json", import.meta.url), "utf8"));
 const door = parseProvides(manifest.provides)[0];
 
 async function check(call, arg) {
