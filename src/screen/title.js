@@ -34,7 +34,8 @@ const slimTitle = (it) => ({ ...slim(it), ...(it.rating != null ? { rating: it.r
 
 async function loadTitle({ id }) {
   const peopleP = gql(PEOPLE, { id }).catch(() => ({})); // cast and similar are optional
-  const watchP = watchOptions(id, { timeoutMs: 9000 }).catch(() => null); // never blocks or fails the page
+  // Optional: a failure or a slow answer (> WATCH_WAIT_MS) leaves the page without the section.
+  const watchP = Promise.race([watchOptions(id, { timeoutMs: 9000 }), kino.sleep(WATCH_WAIT_MS).then(() => null)]).catch(() => null);
   const core = await gql(CORE, { id });
   const n = core.title;
   if (!n) throw kino.error("not_found", "title not found", { userMessage: "No encontramos ese título en IMDb." });
@@ -47,6 +48,7 @@ async function loadTitle({ id }) {
   // Groups come localized; the first group that is not the cast is direction (or creators for series).
   const crew = (p.groups || []).map((g) => g.credits || []).find((cs) => cs.length && !castIds.has(cs[0].name.id)) || [];
   const wide = edges(n.images).find((i) => i.width > i.height);
+  const wg = watchGroups(watch);
   const rank = n.ratingsSummary?.topRanking?.rank;
   const aw = n.prestigiousAwardSummary;
   return {
@@ -61,12 +63,13 @@ async function loadTitle({ id }) {
     cast,
     similar: edges(p.moreLikeThisTitles).map(titleItem).filter(Boolean).map(slimTitle),
     ...(mine.length ? { mine } : {}),
-    ...(watchGroups(watch).length ? { watch: watchGroups(watch) } : {}),
+    ...(wg.length ? { watch: wg } : {}),
   };
 }
 
 // IMDb names the categories in English whatever the language; known ones get both labels, others show as they come.
 const WATCH_CATS = { STREAMING: ["Streaming", "Streaming"], "RENT/BUY": ["Alquilar o comprar", "Rent or buy"], RENT: ["Alquilar", "Rent"], BUY: ["Comprar", "Buy"], FREE: ["Gratis", "Free"], "IN THEATERS": ["En cines", "In theaters"] };
+const WATCH_WAIT_MS = 2500;
 const WATCH_MAX = 18; // options kept in the vm
 function watchGroups(list) {
   const groups = [];

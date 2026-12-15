@@ -16,7 +16,9 @@ const titled = (es, en, vm, children) => ({
 });
 const notFound = () => kino.error("not_found", "title not found", { userMessage: "No encontramos ese título en IMDb." });
 // Titles whose query has no title text still get a header (one tiny extra request).
-const titleName = async (t, id) => nameOf(t) || nameOf((await gql(`query($id: ID!) { title(id: $id) { ignoreUseGetUserPreferredTitleTxt: titleText{text} } }`, { id }, { timeoutMs: T })).title);
+const NAME_Q = `query($id: ID!) { title(id: $id) { ignoreUseGetUserPreferredTitleTxt: titleText{text} } }`;
+// The name is optional: a failed request leaves the header without it.
+const titleName = async (t, id) => nameOf(t) || nameOf((await gql(NAME_Q, { id }, { timeoutMs: T }).catch(() => ({}))).title);
 
 // A page past the byte budget drops its tail and stops paging (the cursor would skip the dropped items).
 function fit(vm) {
@@ -156,7 +158,7 @@ const castRow = (x, id, key) => ({
 });
 const titleCast = {
   async load({ id }) {
-    const [p, name] = await Promise.all([fullCastPage(id, undefined, { first: 40, timeoutMs: T }), gql(`query($id: ID!) { title(id: $id) { ignoreUseGetUserPreferredTitleTxt: titleText{text} } }`, { id }, { timeoutMs: T })]);
+    const [p, name] = await Promise.all([fullCastPage(id, undefined, { first: 40, timeoutMs: T }), gql(NAME_Q, { id }, { timeoutMs: T }).catch(() => ({}))]);
     if (!p) throw notFound();
     return fit({ id, name: nameOf(name.title), items: p.people.map(mapCast), ...(p.next ? { next: p.next } : {}) });
   },

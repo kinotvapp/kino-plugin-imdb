@@ -133,3 +133,25 @@ test("'more' del router abre titleCast con la ruta registrada", async () => {
   const r = await screenEvent({ name: "more", arg: { route: "titleCast", params: MATRIX }, state: { vm: { [key]: vm } }, route, device: "phone", lang: "es" });
   assert.ok(r.state.vm[key].items.length > vm.items.length);
 });
+
+test("si la consulta de dónde verlo no responde, la ficha carga dentro del presupuesto sin la sección", async () => {
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, fetch: (u, init) => (JSON.stringify(init?.body || "").includes("TitleWatchOptionsByCategoryQuery") ? new Promise(() => {}) : real.fetch(u, init)) };
+  const t0 = Date.now();
+  try {
+    const vm = await T.title.load({ id: "tt0903747" }, {});
+    assert.ok(Date.now() - t0 < 6000, `took ${Date.now() - t0} ms`);
+    assert.equal(vm.watch, undefined);
+    assert.ok(vm.title && vm.cast.length);
+  } finally { globalThis.kino = real; }
+});
+
+test("titleCast carga aunque falle la consulta del nombre", async () => {
+  const real = globalThis.kino;
+  globalThis.kino = { ...real, fetch: (u, init) => { if (JSON.stringify(init?.body || "").includes("titleText{text}")) throw new Error("boom"); return real.fetch(u, init); } };
+  try {
+    const vm = await T.titleCast.load(MATRIX, {});
+    assert.ok(vm.items.length > 0);
+    assert.equal(vm.name, "");
+  } finally { globalThis.kino = real; }
+});
