@@ -37,6 +37,7 @@ const card = (it, size, prefix) => {
   return { type: "titleCard", key: prefix + "-c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
 };
 
+export { card as titleCardNode };
 const cards = (items, max, size, prefix) => (items || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size, prefix));
 
 export function button(label, onPressed, { primary = false } = {}) {
