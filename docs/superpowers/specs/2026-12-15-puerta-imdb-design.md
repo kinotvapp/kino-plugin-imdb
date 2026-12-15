@@ -49,10 +49,12 @@ Tipos (todos los campos menos `id` y el nombre son opcionales, para poder omitir
 
 ## Reglas
 
-- **Validación en la frontera:** `id` debe ser `^tt\d+$` (o `^nm\d+$` en `person`, `tt|nm` en `images`); si no, error
-  `bad_input` vía `kino.error`. Kino ya valida tipos; esto valida el formato.
-- **Sin datos:** título/persona que IMDb no conoce → `kino.error("not_found")` (el consumidor lo ve como `provider_failed`).
-  Título sin tráiler → igual `not_found`.
+- **Validación en la frontera:** `id` debe ser `^tt\d+$` (o `^nm\d+$` en `person`, `tt|nm` en `images`); si no,
+  `throw kino.error("not_found", …)` (`kino.error` no tiene `bad_input`; el consumidor recibe `provider_failed`). Kino ya
+  valida los tipos; esto valida el formato.
+- **Sin datos:** como todo throw del proveedor llega como `provider_failed` (indistinguible de una caída), lo que IMDb no
+  conoce responde `null`: `title`, `trailer` y `person` declaran `out` opcional (`"Title?"`, `"Trailer?"`,
+  `"PersonDetail?"`); `cast` y `search` devuelven `[]`. Un fallo real de IMDb sí lanza.
 - **Caché:** todo pasa por `cached()` de `net.js` (12 h para fichas, 30 min para imágenes/tráiler-id). La URL directa del
   tráiler no se guarda (caduca).
 - **Peso:** cada respuesta muy por debajo de 64 KB (topes de 20 items, bio recortada) y dentro de 10 s (un tope de
