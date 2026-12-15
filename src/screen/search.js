@@ -44,7 +44,7 @@ function view(vm, ctx) {
   return { type: "Column", gap: 16, children: out };
 }
 
-export const tabs = [{ id: "search", label: ["Buscar", "Search"], order: 5, icon: "search", load: async () => ({ q: "", titles: [], people: [] }), view }];
+export const tabs = [{ id: "search", label: ["Buscar", "Search"], order: 6, icon: "search", load: async () => ({ q: "", titles: [], people: [] }), view }];
 // Pushed from the header search button on any screen; the tab and the route share the same view and event.
 export const routes = { search: { load: async () => ({ q: "", titles: [], people: [] }), view } };
 export const events = {

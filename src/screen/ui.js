@@ -205,8 +205,9 @@ const scroll = (body, pad, sk) => (body.type === "ListView" || body.type === "Si
   ? { ...body, flex: 1, ...(sk ? { key: scrollKey(sk) } : {}) }
   : { type: "SingleChildScrollView", flex: 1, ...(sk ? { key: scrollKey(sk) } : {}), children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] });
 
+// A tab beyond the 5 slots (Buscar) is not in the bar: the bar then shows its first one.
 const navBar = (nav, currentTab) => ({
-  type: "NavigationBar", value: currentTab || nav[0].id, onChanged: "tab",
+  type: "NavigationBar", value: nav.some((tb) => tb.id === currentTab) ? currentTab : nav[0].id, onChanged: "tab",
   items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) })),
 });
 

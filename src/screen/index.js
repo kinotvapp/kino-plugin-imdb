@@ -1,6 +1,7 @@
 // Screen router: root tabs + pushed routes, view models kept in `state` with LRU pruning. screen() is a pure view.
 import * as home from "./home.js";
 import * as rankings from "./rankings.js";
+import * as explore from "./explore.js";
 import * as search from "./search.js";
 import * as news from "./news.js";
 import * as cinemas from "./cinemas.js";
@@ -10,7 +11,7 @@ import * as media from "./media.js";
 import * as ui from "./ui.js";
 import { vmKey, tabKey, saveVm, setFirstTab } from "./state.js";
 
-const MODS = [home, rankings, search, news, cinemas, title, person, media];
+const MODS = [home, rankings, explore, search, news, cinemas, title, person, media];
 
 let tabs = [];
 let routes = {};
