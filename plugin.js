@@ -98,14 +98,21 @@ function imageUrl(url, width) {
   if (typeof url !== "string" || !/^https?:\/\/m\.media-amazon\.com\/images\/M\//.test(url)) return url;
   return url.replace(/\._V1_.*?(\.\w+)$/, `._V1_QL75_UX${width}_$1`);
 }
+function fmtRuntime(seconds) {
+  const m = Math.round(seconds / 60);
+  if (!(m > 0)) return "";
+  const h = Math.floor(m / 60);
+  if (!h) return `${m}m`;
+  return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+}
 var MONTHS = {
   es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 };
-function fmtDate(iso, lang) {
+function fmtDate(iso, lang2) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
   if (!m) return String(iso || "");
-  const es = lang !== "en";
+  const es = lang2 !== "en";
   const mon = MONTHS[es ? "es" : "en"][Number(m[2]) - 1];
   return es ? `${Number(m[3])} ${mon} ${m[1]}` : `${mon} ${Number(m[3])}, ${m[1]}`;
 }
@@ -152,8 +159,8 @@ var hash = (s) => {
   return h.toString(36) + s.length;
 };
 var dayIso = (plus = 0) => new Date(Date.now() + plus * 864e5).toISOString().slice(0, 10);
-var paged = (key, load3) => async (cursor) => {
-  const all = await cached(`imdb.list.${key}`, TTL, load3);
+var paged = (key, load4) => async (cursor) => {
+  const all = await cached(`imdb.list.${key}`, TTL, load4);
   const from = Number(cursor) || 0;
   const next = from + PAGE < all.length ? String(from + PAGE) : void 0;
   return { items: all.slice(from, from + PAGE), next };
@@ -243,7 +250,7 @@ function dynamicRow(rowId) {
           genre: { allGenreIds: [arg] },
           titleType: { anyTitleTypeIds: ["movie", "tvSeries"] }
         })).advancedTitleSearch;
-        return { items: items(edges(conn).map((n) => n.title)), ...nextOf(conn) };
+        return { items: await hydrate(edges(conn).map((n) => n.title?.id).filter(Boolean)), ...nextOf(conn) };
       }
     };
   }
@@ -413,6 +420,7 @@ var HLS = "application/x-mpegURL";
 var isHls = (p) => /m3u8|mpegurl/i.test(p.videoMimeType || p.mimeType || p.url || "");
 var isMp4 = (p) => /mp4/i.test(p.videoMimeType || p.mimeType || "");
 var height = (p) => Number((/(\d+)p/.exec(p.videoDefinition || "") || [])[1]) || 0;
+var trailerRef = (videoId) => "video:" + videoId;
 function pickStream(playbackUrls) {
   const mp4s = (playbackUrls || []).filter((p) => isMp4(p) && height(p) <= 1080).sort((a, b) => height(b) - height(a));
   if (mp4s[0]) return { url: mp4s[0].url, mime: "video/mp4" };
@@ -472,15 +480,16 @@ var kinoItem = (it) => {
   if (!o.kind) o.kind = "movie";
   return o;
 };
-var card = (it, size) => {
+var slug = (title) => str(Array.isArray(title) ? title[1] ?? title[0] : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "row";
+var card = (it, size, prefix) => {
   const item = kinoItem(it);
   const fd = { title: str(item.title), ref: item.ref, kind: item.kind, id: str(item.id) };
   const bg = str(item.backdrop || item.poster);
   if (bg.startsWith("https://")) fd.backdrop = bg;
   if (item.year != null) fd.subtitle = str(item.year);
-  return { type: "titleCard", key: "c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
+  return { type: "titleCard", key: prefix + "-c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
 };
-var cards = (items2, max, size) => (items2 || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size));
+var cards = (items2, max, size, prefix) => (items2 || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size, prefix));
 function button(label, onPressed, { primary = false } = {}) {
   return primary ? { type: "ElevatedButton", ...loc("labelText", label), onPressed } : { type: "Button", variant: "secondary", ...loc("labelText", label), onPressed };
 }
@@ -493,25 +502,26 @@ var header = (title, more) => ({
   ]
 });
 var hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 12, children }] });
-function titleRow(title, items2, { more } = {}) {
-  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small"))] };
+function titleRow(title, items2, { more, key } = {}) {
+  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small", key ?? slug(title)))] };
 }
-function titleGridView(items2, { onEndReached, done, loadingMore } = {}) {
+function titleGridView(items2, { onEndReached, done, loadingMore, key = "grid" } = {}) {
   return {
     type: "ListView",
-    key: "grid",
+    key,
     columns: { compact: 3, medium: 4, expanded: 6 },
-    items: cards(items2, MAX_LIST, "small"),
+    items: cards(items2, MAX_LIST, "small", key),
     ...onEndReached ? { onEndReached } : {},
     ...done ? { done: true } : {},
     ...loadingMore ? { loadingMore: true } : {},
     empty: empty(["Sin resultados", "No results"])
   };
 }
-function personRow(title, people) {
+function personRow(title, people, { key } = {}) {
+  const prefix = key ?? slug(title);
   const tiles = (people || []).filter((p) => p && p.id != null).slice(0, MAX_ROW).map((p) => ({
     type: "Column",
-    key: "p" + str(p.id),
+    key: prefix + "-" + str(p.id),
     gap: 8,
     width: 96,
     crossAxisAlignment: "center",
@@ -545,27 +555,32 @@ function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) 
     ]
   };
 }
-function chipsBar(options, value, event) {
+function chipsBar(options, value, event, { key } = {}) {
   return {
     type: "Chips",
-    key: "chips-" + event,
+    key: key ?? "chips-" + event,
     value,
     onChanged: event,
     options: (options || []).map((o) => ({ value: str(o.id), ...loc("label", o.label) }))
   };
 }
-function entryList(entries) {
+function entryList(entries, { key } = {}) {
   return {
     type: "Column",
     children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
       type: "ListTile",
-      key: "e" + i,
+      key: `${key ?? "list"}-${i}`,
       ...loc("title", e.title),
       ...e.subtitle ? loc("subtitle", e.subtitle) : {},
       onTap: e.onTap
     }))
   };
 }
+var textBlock = (title, body) => ({
+  type: "Column",
+  gap: 8,
+  children: [...title ? [text(title, { style: "h4" })] : [], { type: "Text", text: str(body) }]
+});
 var skeleton = () => ({
   type: "Column",
   gap: 12,
@@ -694,7 +709,7 @@ async function load() {
   return vm;
 }
 function view(vm, ctx) {
-  const lang = ctx?.lang === "en" ? "en" : "es";
+  const lang2 = ctx?.lang === "en" ? "en" : "es";
   const out = [];
   if (vm.hero) {
     out.push(hero(ctx, {
@@ -713,7 +728,7 @@ function view(vm, ctx) {
       gap: 8,
       children: [
         { type: "Text", text: "\xDAltimas noticias", textEn: "Latest news", style: "h3" },
-        entryList(vm.news.map((n) => ({ title: n.title, subtitle: [n.src, fmtDate(n.date, lang)].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: n.id }) })))
+        entryList(vm.news.map((n) => ({ title: n.title, subtitle: [n.src, fmtDate(n.date, lang2)].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: n.id }) })))
       ]
     });
   }
@@ -877,8 +892,145 @@ __export(person_exports, {
   tabs: () => tabs7
 });
 var tabs7 = [];
-var routes7 = {};
 var events7 = {};
+var str2 = (v) => v == null ? "" : String(v);
+var cut = (s, n) => str2(s).length > n ? str2(s).slice(0, n - 1) + "\u2026" : str2(s);
+var lang = (ctx) => ctx?.lang === "en" ? "en" : "es";
+var col = (children) => ({ type: "Column", gap: 16, children });
+var CREDITS = `query($id:ID!,$n:Int!){ name(id:$id){ credits(first:$n, filter:{excludeCategories:["self","thanks","archive_footage"]}){
+  edges{ node{ category{id text} title{ id ignoreUseGetUserPreferredTitleTxt: titleText{text} releaseYear{startYear: year} titleType{id canHaveEpisodes} ratingsSummary{aggregateRating} } } } } } }`;
+async function load3(id) {
+  const [ov, aw] = await Promise.all([
+    op("NameOverviewQuery", { nConst: id, limit: 3, professionsLimit: 5, knownForLimit: 8, isRedux: true }),
+    op("NameAwardsSummaryQuery", { nconst: id }).catch(() => null)
+  ]);
+  const n = ov?.name;
+  if (!n) throw kino.error("not_found", "name " + id, { userMessage: "No se encontr\xF3 a esta persona." });
+  const img = n.primaryImage?.url;
+  const known = edges(n.knownFor).map((e) => titleItem(e.title)).filter(Boolean);
+  return {
+    id,
+    name: n.nameText?.text,
+    image: img && imageUrl(img, 600),
+    profs: (n.professions || []).map((p) => p?.profession?.text).filter(Boolean),
+    born: n.birthDate?.date ? { date: n.birthDate.date, place: n.birthLocation?.text || "" } : null,
+    died: n.deathDate?.date ? { date: n.deathDate.date, place: n.deathLocation?.text || "" } : null,
+    wins: aw?.name?.totalWins?.total || 0,
+    noms: aw?.name?.totalNominations?.total || 0,
+    known
+  };
+}
+var sub = (es, en, route, id) => ({ title: [es, en], onTap: navTap(route, { id }) });
+function view4(vm, ctx) {
+  const l = lang(ctx);
+  const facts = [];
+  if (vm.born) facts.push((l === "en" ? "Born " : "Naci\xF3 ") + fmtDate(vm.born.date, l) + (vm.born.place ? " \xB7 " + vm.born.place : ""));
+  if (vm.died) facts.push((l === "en" ? "Died " : "Muri\xF3 ") + fmtDate(vm.died.date, l) + (vm.died.place ? " \xB7 " + vm.died.place : ""));
+  if (vm.wins || vm.noms) facts.push(l === "en" ? `${vm.wins} wins \xB7 ${vm.noms} nominations` : `${vm.wins} premios \xB7 ${vm.noms} nominaciones`);
+  const gallery = button(["Galer\xEDa", "Gallery"], navTap("gallery", { kind: "name", id: vm.id }), { primary: true });
+  const videos = button(["Videos", "Videos"], navTap("videos", { kind: "name", id: vm.id }));
+  return col([
+    hero(ctx, { image: vm.image, title: vm.name, subtitle: vm.profs.join(", "), text: facts.join("\n"), chips: vm.profs.slice(0, 3), buttons: [gallery, videos] }),
+    ...vm.known.length ? [titleRow(["Conocido por", "Known for"], vm.known)] : [],
+    entryList([
+      sub("Biograf\xEDa", "Biography", "personBio", vm.id),
+      sub("Filmograf\xEDa", "Filmography", "personFilmography", vm.id),
+      sub("Premios", "Awards", "personAwards", vm.id),
+      sub("Curiosidades", "Trivia", "personTrivia", vm.id),
+      sub("Noticias", "News", "personNews", vm.id)
+    ])
+  ]);
+}
+async function loadFilmography({ id }) {
+  const d = await gql(CREDITS, { id, n: 100 });
+  const groups = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const c of edges(d?.name?.credits)) {
+    const t2 = c.title;
+    const title = t2?.ignoreUseGetUserPreferredTitleTxt?.text;
+    const k = c.category?.id + t2?.id;
+    if (!t2?.id || !title || seen.has(k)) continue;
+    seen.add(k);
+    let g = groups.find((x) => x.id === c.category?.id);
+    if (!g) groups.push(g = { id: c.category?.id, role: c.category?.text || "", items: [] });
+    g.items.push({ id: t2.id, t: title, y: t2.releaseYear?.startYear || 0, r: t2.ratingsSummary?.aggregateRating || 0 });
+  }
+  return { id, groups };
+}
+function viewFilmography(vm) {
+  if (!vm.groups.length) return empty(["Sin cr\xE9ditos", "No credits"]);
+  return col(vm.groups.map((g) => textBlockList(g)));
+}
+var textBlockList = (g) => ({
+  type: "Column",
+  gap: 8,
+  children: [
+    { type: "Text", text: g.role + " (" + g.items.length + ")", style: "h4" },
+    ...g.items.map((i, n) => ({
+      type: "ListTile",
+      key: g.id + n,
+      title: i.t,
+      subtitle: [i.y ? String(i.y) : "", i.r ? "\u2605 " + i.r : ""].filter(Boolean).join(" \xB7 "),
+      onTap: navTap("title", { id: i.id })
+    }))
+  ]
+});
+var overview = (id) => op("NameOverviewQuery", { nConst: id, limit: 1, professionsLimit: 1, knownForLimit: 1 });
+async function loadBio({ id }) {
+  const n = (await overview(id))?.name || {};
+  const h = n.height?.displayableProperty?.value?.plainText;
+  return { id, bio: cut(n.bio?.text?.plainText, 4e3), birthName: n.birthName?.text || "", height: h || "", akas: (n.akas?.edges || []).map((e) => e?.node?.text).filter(Boolean) };
+}
+var viewBio = (vm) => {
+  const rows = [];
+  if (vm.birthName) rows.push(textBlock(["Nombre de nacimiento", "Birth name"], vm.birthName));
+  if (vm.height) rows.push(textBlock(["Estatura", "Height"], vm.height));
+  if (vm.bio) rows.push(textBlock(["Biograf\xEDa", "Biography"], vm.bio));
+  return rows.length ? col(rows) : empty(["Sin biograf\xEDa", "No biography"]);
+};
+async function loadAwards({ id }) {
+  const d = await op("NameAwardsQuery", { nConst: id, limit: 60, after: "" });
+  const items2 = edges(d?.name?.awardNominations).map((n) => {
+    const ent = n.awardedEntities || {};
+    const t2 = (ent.awardTitles || ent.secondaryAwardTitles || [])[0]?.title;
+    return {
+      ev: n.award?.eventEdition?.event?.text || n.award?.awardName || "",
+      y: n.award?.eventEdition?.year || 0,
+      cat: n.category?.text || "",
+      win: !!n.isWinner,
+      tid: t2?.id,
+      t: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
+    };
+  });
+  return { id, items: items2 };
+}
+var viewAwards = (vm, ctx) => !vm.items.length ? empty(["Sin premios", "No awards"]) : entryList(vm.items.map((a) => ({
+  title: `${a.ev} ${a.y || ""}`.trim() + (a.cat ? " \xB7 " + a.cat : ""),
+  subtitle: [a.win ? lang(ctx) === "en" ? "Winner" : "Ganador" : lang(ctx) === "en" ? "Nominee" : "Nominado", a.t].filter(Boolean).join(" \xB7 "),
+  onTap: a.tid ? navTap("title", { id: a.tid }) : void 0
+})));
+async function loadTrivia({ id }) {
+  const d = await op("NameTriviaQuery", { id, limit: 30, after: "" });
+  return { id, items: edges(d?.name?.trivia).map((n) => cut(n.text?.plainText, 500)).filter(Boolean) };
+}
+var viewTrivia = (vm) => vm.items.length ? col(vm.items.map((t2) => ({ type: "Text", text: t2 }))) : empty(["Sin curiosidades", "No trivia"]);
+async function loadNews({ id }) {
+  const d = await op("NameRelatedNewsQuery", { nconst: id, limit: 15, after: "" });
+  return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str2(n.date).slice(0, 10) })).filter((n) => n.id && n.t) };
+}
+var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : entryList(vm.items.map((n) => ({
+  title: n.t,
+  subtitle: [n.s, n.d && fmtDate(n.d, lang(ctx))].filter(Boolean).join(" \xB7 "),
+  onTap: navTap("article", { id: n.id })
+})));
+var routes7 = {
+  person: { load: ({ id }) => load3(id), view: view4 },
+  personBio: { load: loadBio, view: viewBio },
+  personFilmography: { load: loadFilmography, view: viewFilmography },
+  personAwards: { load: loadAwards, view: viewAwards },
+  personTrivia: { load: loadTrivia, view: viewTrivia },
+  personNews: { load: loadNews, view: viewNews }
+};
 
 // src/screen/media.js
 var media_exports = {};
@@ -888,7 +1040,106 @@ __export(media_exports, {
   tabs: () => tabs8
 });
 var tabs8 = [];
-var routes8 = {};
+var PAGE2 = 24;
+var isName = (p) => p.kind === "name";
+var SORT = { by: "DATE", order: "DESC" };
+var TTL2 = 30 * 60 * 1e3;
+var ownerName = (p) => cached("imdb:media:name:" + p.id, TTL2, async () => {
+  const d = isName(p) ? (await gql("query($id: ID!) { name(id: $id) { nameText { text } } }", { id: p.id })).name?.nameText : (await gql("query($id: ID!) { title(id: $id) { titleText { text } } }", { id: p.id })).title?.titleText;
+  return d?.text || "";
+}).catch(() => "");
+var heading = (n) => n ? [{ type: "Text", text: n, style: "h3" }] : [];
+var pageImages = (p, after) => cached(`imdb:media:img:${p.kind}:${p.id}:${after || ""}`, TTL2, async () => {
+  const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE2, ...after ? { after } : {} })).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE2, ...after ? { after } : {} })).title;
+  const c = d?.images;
+  return {
+    images: edges(c).filter((n) => n.url).map((n) => ({ u: imageUrl(n.url, 800), c: n.caption?.plainText || "" })),
+    after: c?.pageInfo?.hasNextPage ? c.pageInfo.endCursor : null
+  };
+});
+var galleryRoute = {
+  load: async (p) => ({ ...await pageImages(p), name: await ownerName(p) }),
+  // Next batch replaces the current one (PageView is capped at 24 pages).
+  more: async (vm, p) => vm.after ? { ...vm, ...await pageImages(p, vm.after), n: (vm.n || 0) + 1 } : vm,
+  view: (vm, ctx) => {
+    if (!vm.images.length) return empty(["Sin im\xE1genes", "No images"]);
+    const initialPage = Math.min(Math.max(Number(ctx.route?.params?.index) || 0, 0), vm.images.length - 1);
+    const pages = vm.images.map((im, i) => ({
+      type: "Column",
+      key: "g" + i,
+      gap: 8,
+      children: [
+        { type: "Image", url: im.u, aspect: "16:9", fit: "contain" },
+        ...im.c ? [{ type: "Text", text: im.c, style: "caption", maxLines: 3 }] : []
+      ]
+    }));
+    return {
+      type: "Column",
+      gap: 12,
+      children: [
+        ...heading(vm.name),
+        { type: "PageView", key: "gallery", ...vm.n ? {} : { initialPage }, children: pages },
+        ...vm.after ? [button(["M\xE1s im\xE1genes", "More images"], tap("more", { route: "gallery", params: ctx.route?.params }))] : []
+      ]
+    };
+  }
+};
+var mapVideo = (n) => ({
+  id: n.id,
+  t: n.name?.value || n.primaryTitle?.titleText?.text || "",
+  s: [n.primaryTitle?.ignoreUseGetUserPreferredTitleTxt?.text || n.primaryTitle?.titleText?.text, fmtRuntime(n.runtime?.value)].filter(Boolean).join(" \xB7 "),
+  th: n.thumbnail?.url ? imageUrl(n.thumbnail.url, 240) : ""
+});
+var videosRoute = {
+  load: async (p) => ({
+    name: await ownerName(p),
+    items: await cached(`imdb:media:vid:${p.kind}:${p.id}`, TTL2, async () => {
+      const d = isName(p) ? (await op("NameVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).name?.videos : (await op("TitleVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).title?.videoStrip;
+      return edges(d).map(mapVideo).filter((v) => v.id);
+    })
+  }),
+  view: (vm) => {
+    if (!vm.items.length) return empty(["Sin videos", "No videos"]);
+    return {
+      type: "Column",
+      children: [...heading(vm.name), ...vm.items.map((v) => ({
+        type: "ListTile",
+        key: v.id,
+        title: v.t,
+        ...v.s ? { subtitle: v.s } : {},
+        ...v.th ? { leading: { type: "Image", url: v.th, w: 96, h: 64, fit: "cover" } } : {},
+        onTap: navTap("trailer", { videoId: v.id })
+      }))]
+    };
+  }
+};
+var trailerRoute = {
+  load: ({ videoId }) => {
+    if (!/^vi\d+$/.test(String(videoId))) throw kino.error("not_found", "invalid video id", { userMessage: "Video no disponible." });
+    return cached("imdb:media:trailer:" + videoId, TTL2, async () => {
+      const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: videoId, includeCaptions: false });
+      const t2 = video?.primaryTitle;
+      return {
+        videoId,
+        t: video?.name?.value || "",
+        d: fmtRuntime(video?.runtime?.value),
+        titleId: t2?.id || "",
+        titleName: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
+      };
+    });
+  },
+  view: (vm) => ({
+    type: "Column",
+    gap: 12,
+    children: [
+      { type: "video", key: "trailer", source: { ref: trailerRef(vm.videoId) }, aspect: "16:9" },
+      ...vm.t ? [textBlock(null, vm.t)] : [],
+      ...vm.d ? [{ type: "Text", text: vm.d, style: "caption" }] : [],
+      ...vm.titleId ? [button(vm.titleName || ["Ver ficha", "View title"], navTap("title", { id: vm.titleId }))] : []
+    ]
+  })
+};
+var routes8 = { gallery: galleryRoute, videos: videosRoute, trailer: trailerRoute };
 var events8 = {};
 
 // src/screen/index.js
