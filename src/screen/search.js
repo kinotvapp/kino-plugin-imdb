@@ -32,10 +32,12 @@ async function run(q) {
   return { q, titles: uniq([...titles, ...s.titles]).slice(0, 40).map(slim), people: uniq([...people, ...s.people]).slice(0, 20).map(slimPerson) };
 }
 
-const field = { type: "TextField", key: "q", labelText: "Buscar películas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit", autofocus: true };
+const field = { type: "TextField", key: "q", labelText: "Buscar películas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit" };
 
-function view(vm) {
-  const out = [vm.q ? { ...field, value: vm.q } : field];
+// Focus the field only when opened from the header button (pushed route), not on the root tab.
+function view(vm, ctx) {
+  const f = ctx?.route?.name === "search" ? { ...field, autofocus: true } : field;
+  const out = [vm.q ? { ...f, value: vm.q } : f];
   if (vm.q && !vm.titles.length && !vm.people.length) out.push(empty(["Sin resultados", "No results"]));
   if (vm.people.length) out.push(personRow(["Personas", "People"], vm.people.map(fatPerson)));
   if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat), { padded: false }));

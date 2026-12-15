@@ -3,7 +3,7 @@ import { fmtDate, fmtVotes } from "../parse.js";
 import { navTap } from "./ui.js";
 
 const AMAZON = "https://m.media-amazon.com/images/M/";
-const str = (v) => (v == null ? "" : String(v));
+export const str = (v) => (v == null ? "" : String(v));
 export const cut = (s, n) => (str(s).length > n ? str(s).slice(0, n - 1) + "…" : str(s));
 // A label is a string or an [es, en] pair; returns the es/en fields under `field` ("text" -> text/textEn).
 const loc = (field, v) => (Array.isArray(v) ? { [field]: str(v[0]), [field + "En"]: str(v[1] ?? v[0]) } : { [field]: str(v) });
@@ -57,7 +57,7 @@ export const quoteCard = (lines, key) => ({
 const fmt = (d, lang) => (d ? fmtDate(String(d).slice(0, 10), lg(lang)) : "");
 
 /** Award groups: one section per event, each row a card with Won/Nominated badge, year, category and (tappable) title. */
-export function awardGroups(items, { lang, key = "aw" } = {}) {
+export function awardGroups(items, { key = "aw" } = {}) {
   const groups = [];
   for (const a of items || []) {
     let g = groups.find((x) => x.ev === a.ev);
@@ -138,3 +138,6 @@ export function ratingBars(counts, { key = "bars" } = {}) {
     })),
   };
 }
+
+/** Honest truncation note: "N de total" when a list shows fewer entries than IMDb has (null otherwise). */
+export const moreNote = (shown, total) => (total > shown ? { type: "Text", text: `${shown} de ${total}`, textEn: `${shown} of ${total}`, style: "caption", color: "muted" } : null);

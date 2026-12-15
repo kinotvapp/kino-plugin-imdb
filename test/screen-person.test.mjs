@@ -54,6 +54,7 @@ test("person: born 1964 Beirut, known for with onTap to title", async () => {
     walk(tree, (n) => n.type === "titleCard" && cards.push(n));
     assert.ok(cards.length >= 4);
     assert.ok(cards.every((c) => JSON.parse(c.onTap.arg).route === "title"));
+    assert.ok(s.includes('\\"kind\\":\\"name'), "gallery/videos buttons carry kind:name");
   }
 });
 
@@ -74,6 +75,7 @@ test("personBio with spouses (Tom Hanks)", async () => {
   check("personBio", vm);
   assert.ok(vm.spouses.length >= 2);
   assert.match(JSON.stringify(routes.personBio.view(vm, devices[0])), /Rita Wilson/);
+  assert.ok(vm.spouses.every((x) => !/undefined/.test(x)));
 });
 
 test("personFilmography: role chips switch the credits, upcoming marked", async () => {
@@ -84,6 +86,13 @@ test("personFilmography: role chips switch the credits, upcoming marked", async 
   assert.ok(vm.items.length >= 30);
   assert.ok(vm.items.some((i) => i.c), "character names");
   assert.ok(vm.items.some((i) => i.up), "upcoming credits");
+  const yrs = vm.items.map((i) => i.year || 0);
+  // Sorted by release date; IMDb's releaseYear can differ by one from the date's year (festival vs wide release).
+  let lo = Infinity;
+  yrs.forEach((y) => { assert.ok(y <= lo + 1, "newest first"); lo = Math.min(lo, y || Infinity) === Infinity ? lo : Math.min(lo, y); });
+  const last = yrs.lastIndexOf(0); if (last >= 0) assert.ok(yrs.slice(last).every((y) => y === 0), "undated last");
+  assert.ok(vm.items.every((i) => !("w" in i)));
+  assert.match(JSON.stringify(routes.personFilmography.view(vm, devices[0])), / de \d+/);
   for (const ctx of devices) {
     const tree = routes.personFilmography.view(vm, ctx);
     const chips = []; const cards = [];
@@ -110,6 +119,8 @@ test("personAwards: grouped by event with Ganó / Nominada", async () => {
   if (vm.items.some((i) => i.win)) assert.match(s, /Ganó/);
   const tapped = []; walk(routes.personAwards.view(vm, devices[0]), (n) => n.type === "Card" && n.onTap && tapped.push(n));
   assert.ok(tapped.every((c) => JSON.parse(c.onTap.arg).route === "title"));
+  assert.ok(vm.total >= vm.items.length);
+  if (vm.total > vm.items.length) assert.match(JSON.stringify(routes.personAwards.view(vm, devices[0])), /de \d+/);
 });
 
 test("personTrivia: one card per fact", async () => {

@@ -77,7 +77,9 @@ test("no search button on the search tab or the search route", async () => {
       ok(r);
       assert.equal(found(r).length, 0);
       let field; walk(r, (n) => n.type === "TextField" && (field = n));
-      assert.equal(field.autofocus, true);
+      assert.equal(field.autofocus, true, "pushed route focuses the field");
+      let tf; walk(tab, (n) => n.type === "TextField" && (tf = n));
+      assert.ok(!tf.autofocus, "root tab does not");
     }
   } finally { register(); }
 });
@@ -99,5 +101,24 @@ test("tap opens the search route; submitting from it fills its own vm and Back r
     ok(tree);
     assert.match(JSON.stringify(tree), /Matrix/);
     assert.deepEqual((await screenEvent({ name: "back", ...ctx, state })).route, { pop: true });
+  } finally { register(); }
+});
+
+test("TV immersive: search sits at the start of the header, the top-end corner (Kino's Close) stays free", async () => {
+  register(mod(plainView));
+  try {
+    const ctx = layouts[2][1];
+    for (const state of [{ tab: "a", vm: { [tabKey("a")]: {} } }]) {
+      const t = await screen({ ...ctx, state, route: { name: "main", params: {} } });
+      const row = t.body.children[0];
+      assert.equal(row.type, "Row");
+      assert.equal(row.children[0].type, "IconButton");
+      assert.notEqual(row.children[row.children.length - 1].type, "IconButton");
+      walk(t, (n) => assert.ok(!(n.type === "IconButton" && n.positioned?.right != null)));
+    }
+    const d = await screen({ ...ctx, state: { vm: { [vmKey("deep", {})]: {} } }, route: { name: "deep", params: {} } });
+    const row = d.body.children[0];
+    assert.equal(row.children[0].icon, "search");
+    assert.notEqual(row.children[row.children.length - 1].type, "IconButton");
   } finally { register(); }
 });

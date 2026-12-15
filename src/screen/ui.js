@@ -126,7 +126,7 @@ export function hero(ctx, { image, title, subtitle, text: body, chips, buttons, 
   const btns = (buttons || []).slice(0, 2);
   if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
   const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["▶ Ver tráiler", "▶ Watch trailer"], play, { primary: true }) : null;
-  const all = [...(tog ? [tog] : []), ...btns].slice(0, 2);
+  const all = [...(tog ? [tog] : []), ...btns].slice(0, isTv(ctx) ? 3 : 2);
   if (!isTv(ctx)) {
     const card = { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(all.length ? { buttons: all } : {}) };
     return video ? { type: "Column", gap: 8, children: [card, VIDEO(video)] } : card;
@@ -166,7 +166,7 @@ export function entryList(entries, { key } = {}) {
 // Section links as a 2-column grid of pill buttons (4 on a TV): entries = [{title:[es,en], onTap}].
 export function linkGrid(entries, { key } = {}) {
   return {
-    type: "Row", wrap: true, gap: 8, children: (entries || []).slice(0, 12).map((e, i) => ({
+    type: "Row", wrap: true, gap: 8, children: (entries || []).slice(0, 16).map((e, i) => ({
       type: "Button", variant: "secondary", key: `${key ?? "links"}-${i}`, ...loc("labelText", e.title), onPressed: e.onTap,
       fill: true, borderRadius: "full", span: { compact: 6, expanded: 3 },
     })),
@@ -223,7 +223,7 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId, s
     const nav = ts.slice(0, 5);
     return {
       type: "Scaffold", immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [search ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ ...text(name, { style: "h2" }), flex: 1 }, searchBtn] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [search ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [searchBtn, { ...text(name, { style: "h2" }), flex: 1 }] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...(nav.length >= 2 ? {
         bottomNavigationBar: navBar(nav, currentTab),
       } : {}),

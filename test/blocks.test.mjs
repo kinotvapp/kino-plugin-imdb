@@ -44,7 +44,7 @@ test("awardGroups: a section per event, Ganó/Nominada badges, tappable title", 
     { ev: "Oscar", y: 2000, cat: "Mejor montaje", win: false },
     { ev: "Globo", y: 1999, cat: "Mejor película", win: false },
   ];
-  const n = ok(B.awardGroups(items, { lang: "es", key: "z" }));
+  const n = ok(B.awardGroups(items, { key: "z" }));
   assert.equal(n.children.length, 2);
   assert.equal(n.children[0].children[0].text, "Oscar", "event with wins first");
   const badges = all(n, "Badge").map((b) => b.text);
@@ -88,4 +88,10 @@ test("ratingBars: ten bars 10 to 1, relative to the largest", () => {
   assert.deepEqual([bars[0].value, bars[1].value, bars[9].value], [1, 0.5, 0.25]);
   assert.match(bars[0].labelText, /^10 ★/);
   assert.match(bars[9].labelText, /^1 ★/);
+});
+
+test("moreNote: only when the list is cut", () => {
+  assert.equal(B.moreNote(5, 5), null);
+  assert.equal(ok(B.moreNote(5, 40)).text, "5 de 40");
+  assert.equal(B.moreNote(5, 40).textEn, "5 of 40");
 });
