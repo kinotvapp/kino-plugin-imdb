@@ -1,11 +1,11 @@
-# Plugin IMDb para Kino
+# Plugin KIMDb para Kino
 
 Plugin personal que lleva el catálogo de IMDb a Kino.
 
 ## Qué hace
 
 - **Superficies de Kino:** Inicio (filas de rankings y estrenos), exploración, fichas de película y serie (con nota IMDb en la ficha nativa), episodios, widget de inicio y resolución de tráileres.
-- **Pantalla completa "IMDb"** (menú y ajustes), con pestañas/páginas: rankings (Top 250, populares), estrenos y próximamente, noticias, cines, fichas de título, personas y galerías.
+- **Pantalla completa "KIMDb"** (menú y ajustes), con pestañas/páginas: rankings (Top 250, populares), estrenos y próximamente, noticias, cines, fichas de título, personas y galerías.
 - **Tráileres:** reproducción directa de los vídeos de IMDb (`video:<id>`).
 - **Dónde ver** y **Cines** (según código postal y país).
 

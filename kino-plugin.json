@@ -1,6 +1,6 @@
 {
   "id": "imdb",
-  "name": "IMDb",
+  "name": "KIMDb",
   "description": "Catálogo de IMDb para Kino: rankings, estrenos, cines, fichas, personas y tráileres.",
   "version": "1.0.6",
   "apiVersion": 39,
@@ -14,7 +14,7 @@
   "consumes": { "mine": { "author": "xuper-plugin", "door": "catalog", "calls": ["search"] } },
   "capabilities": ["home", "browse", "episodes", "resolve", "meta", "screen", "homeWidget", "storageLarge"],
   "theme": { "accent": "#F5C518", "onAccent": "#000000", "background": "#0F0F0F", "surface": "#1A1A1A" },
-  "screen": { "label": "IMDb", "labelEn": "IMDb", "icon": "movie", "menuOpens": "screen", "opensFrom": ["menu", "settings"] },
+  "screen": { "label": "KIMDb", "labelEn": "KIMDb", "icon": "movie", "menuOpens": "screen", "opensFrom": ["menu", "settings"] },
   "settings": [
     { "key": "postalCode", "type": "text", "label": "Código postal para Cines", "labelEn": "Postal code for Cinemas" },
     { "key": "country", "type": "select", "label": "País", "labelEn": "Country", "default": "US",

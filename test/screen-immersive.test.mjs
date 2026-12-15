@@ -88,7 +88,7 @@ test("home root on phone: merged AppBar with Close, search at the end, bottom Na
   const t = ok(ui.scaffold(imm, { body: home.view(hv, imm), tabs, currentTab: "t1" }));
   assert.equal(t.immersive, undefined);
   assert.equal(t.bottomNavigationBar.items.length, 5);
-  assert.equal(t.appBar.title, "IMDb");
+  assert.equal(t.appBar.title, "KIMDb");
   assert.deepEqual(t.appBar.leading.onPressed, { close: true });
   assert.deepEqual(t.appBar.actions.map((a) => a.icon), ["search"]);
   assert.equal(t.onBack, undefined, "system Back closes on Inicio");

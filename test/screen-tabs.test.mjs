@@ -64,7 +64,7 @@ test("grid: Ver más carga y pagina por cursor", async () => {
     const lv = s.match(/"type":"ListView"[^]*?"items"/)?.[0] || "";
     assert.match(lv, /"padding":\{"compact":16,"expanded":24\}/);
     assert.match(lv, /"gap":\{"compact":12,"expanded":16\}/);
-    assert.ok(!/"title":"IMDb"/.test(s) && /"title":"[^"]+"/.test(s), "row title as heading");
+    assert.ok(!/"title":"KIMDb"/.test(s) && /"title":"[^"]+"/.test(s), "row title as heading");
     const keys = [...s.matchAll(/"key":"([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(keys).size, keys.length);
   }
@@ -172,7 +172,7 @@ test("phone root tabs: Inicio has Close, the others show their name with Back th
     assert.equal(home.appBar.mergeWithKinoBar, true);
     assert.equal(home.appBar.divider, false);
     assert.equal(home.body.background, "surface");
-    assert.equal(home.appBar.title, "IMDb");
+    assert.equal(home.appBar.title, "KIMDb");
     assert.deepEqual(home.appBar.leading.onPressed, { close: true });
     assert.equal(home.onBack, undefined);
     for (const [id, label] of Object.entries(labels)) {

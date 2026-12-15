@@ -215,7 +215,7 @@ const navBar = (nav, currentTab) => ({
 export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId, search = true } = {}) {
   const ts = tabs || [];
   const searchBtn = { type: "IconButton", icon: "search", ...lbl("Buscar", "Search"), onPressed: navTap("search") };
-  const name = title || "IMDb";
+  const name = title || "KIMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
     const nav = ts.slice(0, 5);
     return {

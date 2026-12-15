@@ -318,7 +318,7 @@ async function categories() {
 async function widget() {
   const { items: its } = await fetchRow("popular");
   return {
-    title: "IMDb",
+    title: "KIMDb",
     items: its.slice(0, 6).map((i) => ({
       title: i.title,
       subtitle: i.year ? String(i.year) : void 0,
@@ -729,16 +729,16 @@ var navBar = (nav, currentTab) => ({
   onChanged: "tab",
   items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) }))
 });
-function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, search = true } = {}) {
+function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, search: search2 = true } = {}) {
   const ts = tabs10 || [];
   const searchBtn = { type: "IconButton", icon: "search", ...lbl("Buscar", "Search"), onPressed: navTap("search") };
-  const name = title || "IMDb";
+  const name = title || "KIMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
     const nav = ts.slice(0, 5);
     return {
       type: "Scaffold",
       immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [search ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [searchBtn, { ...text(name, { style: "h2" }), flex: 1 }] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [search2 ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [searchBtn, { ...text(name, { style: "h2" }), flex: 1 }] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...nav.length >= 2 ? {
         bottomNavigationBar: navBar(nav, currentTab)
       } : {}
@@ -762,7 +762,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, 
       divider: false,
       ...loc("title", cur ? cur.label : name),
       leading: back ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" } : cur ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: toHome } : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
-      ...search ? { actions: [searchBtn] } : {},
+      ...search2 ? { actions: [searchBtn] } : {},
       // The TV keeps the TabBar here; phones navigate with the bottom NavigationBar.
       ...ts.length >= 2 && !back && tv ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
     },
@@ -1284,6 +1284,53 @@ __export(title_exports, {
   tabs: () => tabs6
 });
 
+// src/sources.js
+var WAIT_MS = 5e3;
+var ARTICLES = /* @__PURE__ */ new Set(["the", "el", "la", "los", "las"]);
+var norm = (s3) => String(s3 ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w && !ARTICLES.has(w)).join(" ");
+var yearOf = (v) => {
+  const n = parseInt(v, 10);
+  return n > 1800 ? n : 0;
+};
+var kindOk = (want, got) => !want || !got || want === "series" === (got === "series" || got === "tv" || got === "anime");
+function matches(it, { title, originalTitle, year, kind }) {
+  if (!it || typeof it !== "object") return false;
+  const t2 = norm(it.title);
+  if (!t2 || t2 !== norm(title) && t2 !== norm(originalTitle)) return false;
+  const a = yearOf(it.year), b = yearOf(year);
+  if (a && b && Math.abs(a - b) > 1) return false;
+  return kindOk(kind, it.kind);
+}
+async function search(q, kind) {
+  const all = await kino.plugins.callAll("mine", "search", { q, ...kind ? { type: kind } : {} });
+  return Array.isArray(all) ? all.filter((r) => r && r.ok && Array.isArray(r.value)) : [];
+}
+var pick = (rows, want) => rows.map((r) => {
+  const it = r.value.find((x) => matches(x, want));
+  return it && r.repo && it.ref != null ? { repo: String(r.repo), id: String(it.id ?? it.ref), name: String(r.name || r.repo.split("/")[1] || r.repo).slice(0, 40), item: {
+    id: String(it.id ?? it.ref),
+    ref: String(it.ref),
+    title: String(it.title).slice(0, 120),
+    kind: it.kind === "series" ? "series" : "movie",
+    ...it.year ? { year: it.year } : {}
+  } } : null;
+}).filter(Boolean);
+async function run2(want) {
+  const q = want.originalTitle || want.title;
+  let rows = await search(q, want.kind);
+  if (!rows.some((r) => r.value.length) && want.originalTitle && want.title && norm(want.title) !== norm(want.originalTitle)) rows = await search(want.title, want.kind);
+  return pick(rows, want);
+}
+async function findInMyPlugins(want) {
+  try {
+    if (typeof kino === "undefined" || typeof kino.plugins !== "object" || typeof kino.plugins?.callAll !== "function" || !(want.originalTitle || want.title)) return [];
+    const out = await Promise.race([run2(want), kino.sleep(WAIT_MS).then(() => [])]);
+    return out.slice(0, 32);
+  } catch {
+    return [];
+  }
+}
+
 // src/screen/blocks.js
 var AMAZON2 = "https://m.media-amazon.com/images/M/";
 var str2 = (v) => v == null ? "" : String(v);
@@ -1451,14 +1498,12 @@ var PEOPLE = `query($id: ID!) { title(id: $id) {
 }}`;
 var slimTitle = (it) => ({ ...slim(it), ...it.rating != null ? { rating: it.rating } : {} });
 async function loadTitle({ id }) {
-  const [core, people] = await Promise.all([
-    gql(CORE, { id }),
-    gql(PEOPLE, { id }).catch(() => ({}))
-    // cast and similar are optional
-  ]);
+  const peopleP = gql(PEOPLE, { id }).catch(() => ({}));
+  const core = await gql(CORE, { id });
   const n = core.title;
   if (!n) throw kino.error("not_found", "title not found", { userMessage: "No encontramos ese t\xEDtulo en IMDb." });
   const base = titleItem(n) || { id, title: id, kind: "movie" };
+  const [people, mine] = await Promise.all([peopleP, findInMyPlugins({ title: base.title, originalTitle: n.originalTitleText?.text, year: base.year, kind: base.kind })]);
   const p = people.title || {};
   const cast = (p.cast?.[0]?.credits || []).map((c) => personItem(c.name)).filter(Boolean).map(({ id: i, name, image }) => ({ id: i, name, image }));
   const castIds = new Set(cast.map((c) => c.id));
@@ -1486,9 +1531,27 @@ async function loadTitle({ id }) {
     trailer: n.latestTrailer?.id,
     directors: crew.map((c) => c.name.nameText?.text).filter(Boolean),
     cast,
-    similar: edges(p.moreLikeThisTitles).map(titleItem).filter(Boolean).map(slimTitle)
+    similar: edges(p.moreLikeThisTitles).map(titleItem).filter(Boolean).map(slimTitle),
+    ...mine.length ? { mine } : {}
   };
 }
+var iconUrl = (repo) => `https://raw.githubusercontent.com/${repo}/HEAD/icon.png`;
+var mineSection = (mine) => ({
+  type: "Column",
+  gap: 8,
+  children: [
+    { type: "Text", text: "Disponible en tus plugins", textEn: "Available in your plugins", style: "h3" },
+    hscroll2(mine.map((m, i) => ({
+      type: "Column",
+      gap: 4,
+      key: "mine" + i,
+      children: [
+        { type: "titleCard", size: "small", item: { ...m.item, poster: iconUrl(m.repo), origin: m.repo } },
+        { type: "Text", text: m.name, style: "caption", maxLines: 1 }
+      ]
+    })))
+  ]
+});
 function viewTitle(vm, ctx) {
   const id = vm.id;
   const sub2 = [vm.orig, vm.year && (vm.endYear ? `${vm.year}\u2013${vm.endYear}` : vm.year), vm.cert, vm.runtime, (vm.genres || []).join(", ")].filter(Boolean).join(" \xB7 ");
@@ -1521,6 +1584,7 @@ function viewTitle(vm, ctx) {
     { title: ["Banda sonora", "Soundtrack"], onTap: to("titleSoundtracks") }
   ].filter(Boolean);
   const actions = [
+    { ...button(["Ver en mis plugins", "Find in my plugins"], { go: { titleByIds: { imdb: id, kind: vm.kind === "series" ? "series" : "movie", title: vm.title, ...vm.year ? { year: vm.year } : {} } } }), icon: "search" },
     button(["Videos", "Videos"], navTap("videos", { kind: "title", id })),
     button(["Galer\xEDa", "Gallery"], navTap("gallery", { kind: "title", id })),
     ...vm.kind === "series" ? [] : [button(["Horarios en cines", "Showtimes"], navTap("showtimes", { titleId: id }))]
@@ -1536,6 +1600,7 @@ function viewTitle(vm, ctx) {
         buttons,
         ...vm.trailer ? vm.playing ? { video: trailerRef(vm.trailer), stop: tap("titleStop", { id }) } : { play: tap("titlePlay", { id }) } : {}
       }),
+      vm.mine?.length ? mineSection(vm.mine) : null,
       hscroll2(chips),
       hscroll2(actions),
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),

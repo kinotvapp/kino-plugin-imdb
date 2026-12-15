@@ -142,7 +142,7 @@ export async function categories() {
 export async function widget() {
   const { items: its } = await fetchRow("popular");
   return {
-    title: "IMDb",
+    title: "KIMDb",
     items: its.slice(0, 6).map((i) => ({
       title: i.title, subtitle: i.year ? String(i.year) : undefined, image: i.poster, ref: i.ref, kind: i.kind, id: i.id,
     })),
