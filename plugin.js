@@ -86,6 +86,13 @@ function imageUrl(url, width) {
   if (typeof url !== "string" || !/^https?:\/\/m\.media-amazon\.com\/images\/M\//.test(url)) return url;
   return url.replace(/\._V1_.*?(\.\w+)$/, `._V1_QL75_UX${width}_$1`);
 }
+function fmtRuntime(seconds) {
+  const m = Math.round(seconds / 60);
+  if (!(m > 0)) return "";
+  const h = Math.floor(m / 60);
+  if (!h) return `${m}m`;
+  return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+}
 function titleItem(node) {
   const id = node && node.id;
   const title = (node?.ignoreUseGetUserPreferredTitleTxt || node?.titleText)?.text;
@@ -384,6 +391,7 @@ var HLS = "application/x-mpegURL";
 var isHls = (p) => /m3u8|mpegurl/i.test(p.videoMimeType || p.mimeType || p.url || "");
 var isMp4 = (p) => /mp4/i.test(p.videoMimeType || p.mimeType || "");
 var height = (p) => Number((/(\d+)p/.exec(p.videoDefinition || "") || [])[1]) || 0;
+var trailerRef = (videoId) => "video:" + videoId;
 function pickStream(playbackUrls) {
   const mp4s = (playbackUrls || []).filter((p) => isMp4(p) && height(p) <= 1080).sort((a, b) => height(b) - height(a));
   if (mp4s[0]) return { url: mp4s[0].url, mime: "video/mp4" };
@@ -494,9 +502,6 @@ __export(media_exports, {
   routes: () => routes8,
   tabs: () => tabs8
 });
-var tabs8 = [];
-var routes8 = {};
-var events8 = {};
 
 // src/screen/ui.js
 var str = (v) => v == null ? "" : String(v);
@@ -507,9 +512,16 @@ var loc = (field, v) => {
 var lbl = (es, en) => ({ labelText: es, labelTextEn: en });
 var isTv = (ctx) => ctx?.device === "tv";
 var text = (label, extra) => ({ type: "Text", ...loc("text", label), ...extra });
+var tap = (event, arg) => arg === void 0 ? { event } : { event, arg: JSON.stringify(arg) };
+var navTap = (route, params) => tap("nav", { route, params: params || {} });
 function button(label, onPressed, { primary = false } = {}) {
   return primary ? { type: "ElevatedButton", ...loc("labelText", label), onPressed } : { type: "Button", variant: "secondary", ...loc("labelText", label), onPressed };
 }
+var textBlock = (title, body) => ({
+  type: "Column",
+  gap: 8,
+  children: [...title ? [text(title, { style: "h4" })] : [], { type: "Text", text: str(body) }]
+});
 var skeleton = () => ({
   type: "Column",
   gap: 12,
@@ -564,6 +576,97 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
     body: scroll(body, 16)
   };
 }
+
+// src/screen/media.js
+var tabs8 = [];
+var PAGE2 = 24;
+var isName = (p) => p.kind === "name";
+var SORT = { by: "DATE", order: "DESC" };
+var pageImages = async (p, after) => {
+  const d = isName(p) ? (await op("NameImagesQuery", { id: p.id, limit: PAGE2, ...after ? { after } : {} })).name : (await op("TitleImagesQuery", { ...examples_default.TitleImagesQuery, tConst: p.id, limit: PAGE2, ...after ? { after } : {} })).title;
+  const c = d?.images;
+  return {
+    images: edges(c).filter((n) => n.url).map((n) => ({ u: imageUrl(n.url, 800), c: n.caption?.plainText || "" })),
+    after: c?.pageInfo?.hasNextPage ? c.pageInfo.endCursor : null
+  };
+};
+var galleryRoute = {
+  load: (p) => pageImages(p),
+  // Next batch replaces the current one (PageView is capped at 24 pages).
+  more: async (vm, p) => vm.after ? { ...vm, ...await pageImages(p, vm.after), n: (vm.n || 0) + 1 } : vm,
+  view: (vm, ctx) => {
+    if (!vm.images.length) return empty(["Sin im\xE1genes", "No images"]);
+    const initialPage = Math.min(Math.max(Number(ctx.route?.params?.index) || 0, 0), vm.images.length - 1);
+    const pages = vm.images.map((im, i) => ({
+      type: "Column",
+      key: "g" + i,
+      gap: 8,
+      children: [
+        { type: "Image", url: im.u, aspect: "16:9", fit: "contain" },
+        ...im.c ? [{ type: "Text", text: im.c, style: "caption", maxLines: 3 }] : []
+      ]
+    }));
+    return {
+      type: "Column",
+      gap: 12,
+      children: [
+        { type: "PageView", key: "gallery", ...vm.n ? {} : { initialPage }, children: pages },
+        ...vm.after ? [button(["M\xE1s im\xE1genes", "More images"], tap("more", { route: "gallery", params: ctx.route?.params }))] : []
+      ]
+    };
+  }
+};
+var mapVideo = (n) => ({
+  id: n.id,
+  t: n.name?.value || n.primaryTitle?.titleText?.text || "",
+  s: [n.primaryTitle?.ignoreUseGetUserPreferredTitleTxt?.text || n.primaryTitle?.titleText?.text, fmtRuntime(n.runtime?.value)].filter(Boolean).join(" \xB7 "),
+  th: n.thumbnail?.url ? imageUrl(n.thumbnail.url, 240) : ""
+});
+var videosRoute = {
+  load: async (p) => {
+    const d = isName(p) ? (await op("NameVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).name?.videos : (await op("TitleVideosQuery", { id: p.id, first: PAGE2, sort: SORT })).title?.videoStrip;
+    return { items: edges(d).map(mapVideo).filter((v) => v.id) };
+  },
+  view: (vm) => {
+    if (!vm.items.length) return empty(["Sin videos", "No videos"]);
+    return {
+      type: "Column",
+      children: vm.items.map((v) => ({
+        type: "ListTile",
+        key: v.id,
+        title: v.t,
+        ...v.s ? { subtitle: v.s } : {},
+        ...v.th ? { leading: { type: "Image", url: v.th, w: 96, h: 64, fit: "cover" } } : {},
+        onTap: navTap("trailer", { videoId: v.id })
+      }))
+    };
+  }
+};
+var trailerRoute = {
+  load: async ({ videoId }) => {
+    const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: videoId, includeCaptions: false });
+    const t2 = video?.primaryTitle;
+    return {
+      videoId,
+      t: video?.name?.value || "",
+      d: fmtRuntime(video?.runtime?.value),
+      titleId: t2?.id || "",
+      titleName: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
+    };
+  },
+  view: (vm) => ({
+    type: "Column",
+    gap: 12,
+    children: [
+      { type: "video", key: "trailer", source: { ref: trailerRef(vm.videoId) }, aspect: "16:9" },
+      ...vm.t ? [textBlock(null, vm.t)] : [],
+      ...vm.d ? [{ type: "Text", text: vm.d, style: "caption" }] : [],
+      ...vm.titleId ? [button(vm.titleName || ["Ver ficha", "View title"], navTap("title", { id: vm.titleId }))] : []
+    ]
+  })
+};
+var routes8 = { gallery: galleryRoute, videos: videosRoute, trailer: trailerRoute };
+var events8 = {};
 
 // src/screen/index.js
 var MODS = [home_exports, rankings_exports, search_exports, news_exports, cinemas_exports, title_exports, person_exports, media_exports];
