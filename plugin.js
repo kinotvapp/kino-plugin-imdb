@@ -208,7 +208,7 @@ function dynamicRow(rowId) {
           genre: { allGenreIds: [arg] },
           titleType: { anyTitleTypeIds: ["movie", "tvSeries"] }
         })).advancedTitleSearch;
-        return { items: items(edges(conn).map((n) => n.title)), ...nextOf(conn) };
+        return { items: await hydrate(edges(conn).map((n) => n.title?.id).filter(Boolean)), ...nextOf(conn) };
       }
     };
   }

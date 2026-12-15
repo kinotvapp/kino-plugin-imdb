@@ -5,6 +5,8 @@ import { setupKino } from "./helpers.mjs";
 await setupKino({ fixture: "catalog" });
 const C = await import("../src/catalog.js");
 
+const allTitled = (list) => { assert.ok(list.length > 0); for (const i of list) assert.ok(typeof i.title === "string" && i.title.trim(), `sin título: ${i.id}`); };
+
 const rejectsCode = (p, code) => assert.rejects(p, (e) => e.code === code);
 
 test("home: 4 filas en orden, ítems con open a la pantalla de título", async () => {
@@ -13,6 +15,7 @@ test("home: 4 filas en orden, ítems con open a la pantalla de título", async (
   for (const r of rows) {
     assert.equal(r.ref, `row:${r.id}`);
     assert.ok(r.items.length >= 1, r.id);
+    allTitled(r.items);
     for (const it of r.items) {
       assert.match(it.ids.imdb, /^tt\d+$/);
       assert.equal(it.open.screen.args.route, "title");
@@ -24,6 +27,7 @@ test("home: 4 filas en orden, ítems con open a la pantalla de título", async (
 test("browse top250movies: 50+ ítems y el primero >= 8.5", async () => {
   const p = await C.browse("row:top250movies");
   assert.ok(p.items.length >= 50);
+  allTitled(p.items);
   assert.ok(p.items[0].rating >= 8.5);
   assert.ok(p.next);
 });
@@ -31,21 +35,23 @@ test("browse top250movies: 50+ ítems y el primero >= 8.5", async () => {
 test("browse top250tv", async () => {
   const p = await C.browse("row:top250tv");
   assert.ok(p.items.length >= 50);
+  allTitled(p.items);
   assert.equal(p.items[0].kind, "series");
 });
 
 test("browse genre:Horror pagina con cursor", async () => {
   const a = await C.browse("row:genre:Horror");
   assert.ok(a.next && a.items.length);
+  allTitled(a.items);
   const b = await C.browse("row:genre:Horror", a.next);
-  assert.ok(b.items.length);
+  allTitled(b.items);
   const ids = new Set(a.items.map((i) => i.id));
   assert.ok(b.items.every((i) => !ids.has(i.id)));
 });
 
 test("browse de filas con ids hidratados: fanfavorites", async () => {
   const p = await C.browse("row:fanfavorites");
-  assert.ok(p.items.length >= 1 && p.items.every((i) => i.title));
+  allTitled(p.items);
 });
 
 test("browse de una fila inexistente: not_found", async () => {
@@ -61,7 +67,8 @@ test("categories: 20 géneros", async () => {
 test("widget: 6 ítems", async () => {
   const w = await C.widget();
   assert.equal(w.items.length, 6);
-  assert.ok(w.items.every((i) => i.ref.startsWith("title:") && i.title));
+  allTitled(w.items);
+  assert.ok(w.items.every((i) => i.ref.startsWith("title:")));
 });
 
 test("seasonsOf de Juego de Tronos", async () => {
