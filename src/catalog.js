@@ -90,7 +90,8 @@ function dynamicRow(rowId) {
           sort: { sortBy: "POPULARITY", sortOrder: "ASC" },
           genre: { allGenreIds: [arg] }, titleType: { anyTitleTypeIds: ["movie", "tvSeries"] },
         })).advancedTitleSearch;
-        return { items: items(edges(conn).map((n) => n.title)), ...nextOf(conn) };
+        // the search only returns ids: hydrate them.
+        return { items: await hydrate(edges(conn).map((n) => n.title?.id).filter(Boolean)), ...nextOf(conn) };
       },
     };
   }
