@@ -80,13 +80,13 @@ export async function screen(ctx) {
     const r = routes[route.name];
     const vm = state.vm?.[vmKey(route.name, route.params)];
     const body = !r ? ui.empty(["Pantalla no disponible", "Screen not available"]) : vm == null ? ui.errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm, ctx);
-    return ui.scaffold(ctx, { body, back: true, scrollId: vmKey(route.name, route.params) });
+    return ui.scaffold(ctx, { title: vm != null && r?.title ? r.title(vm, ctx) : undefined, body, back: true, scrollId: vmKey(route.name, route.params), search: route.name !== "search" });
   }
   const tb = tabById(state.tab);
   const tabList = tabs.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
   const body = !tb ? ui.empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? ui.errorView(["No se pudo cargar", "Could not load"]) : ui.skeleton();
-  return ui.scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main" });
+  return ui.scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main", search: tb?.id !== "search" });
 }
 
 // Core event args ({route, params} / {tab}) arrive as JSON strings (Kino args are strings); objects pass through.

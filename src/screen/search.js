@@ -1,7 +1,7 @@
 // Buscar tab: suggest() (fast, by prefix) + MainSearchQuery (rich); results are titles and people only.
 import { op, suggest } from "../net.js";
 import { edges, titleItem, personItem, imageUrl } from "../parse.js";
-import { saveVm, tabKey } from "./state.js";
+import { saveVm, tabKey, vmKey } from "./state.js";
 import { titleGridView, personRow, empty } from "./ui.js";
 import { slim, fat, slimPerson, fatPerson } from "./home.js";
 
@@ -32,22 +32,25 @@ async function run(q) {
   return { q, titles: uniq([...titles, ...s.titles]).slice(0, 40).map(slim), people: uniq([...people, ...s.people]).slice(0, 20).map(slimPerson) };
 }
 
-const field = { type: "TextField", key: "q", labelText: "Buscar películas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit" };
+const field = { type: "TextField", key: "q", labelText: "Buscar películas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit", autofocus: true };
 
 function view(vm) {
   const out = [vm.q ? { ...field, value: vm.q } : field];
   if (vm.q && !vm.titles.length && !vm.people.length) out.push(empty(["Sin resultados", "No results"]));
   if (vm.people.length) out.push(personRow(["Personas", "People"], vm.people.map(fatPerson)));
-  if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat)));
+  if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat), { padded: false }));
   return { type: "Column", gap: 16, children: out };
 }
 
 export const tabs = [{ id: "search", label: ["Buscar", "Search"], order: 5, icon: "search", load: async () => ({ q: "", titles: [], people: [] }), view }];
-export const routes = {};
+// Pushed from the header search button on any screen; the tab and the route share the same view and event.
+export const routes = { search: { load: async () => ({ q: "", titles: [], people: [] }), view } };
 export const events = {
   async searchSubmit(ev) {
     const q = String(ev.value ?? ev.state?.inputs?.q ?? "").trim();
     if (q.length < 2) return null;
-    return { state: saveVm(ev.state, tabKey("search"), await run(q)) };
+    const r = ev.route;
+    const key = r?.name === "search" ? vmKey("search", {}) : tabKey("search");
+    return { state: saveVm(ev.state, key, await run(q), [key]) };
   },
 };

@@ -37,6 +37,7 @@ const card = (it, size, prefix) => {
   return { type: "titleCard", key: prefix + "-c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
 };
 
+export { card as titleCardNode };
 const cards = (items, max, size, prefix) => (items || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size, prefix));
 
 export function button(label, onPressed, { primary = false } = {}) {
@@ -64,9 +65,10 @@ export function titleRow(title, items, { more, key } = {}) {
 }
 
 // ListView with columns: lazy, so it may hold more than 60 cards and supports onEndReached.
-export function titleGridView(items, { onEndReached, done, loadingMore, key = "grid" } = {}) {
+// Root grids get their own outer padding (the scaffold adds none to a ListView body); nested ones (padded:false) sit inside a padded Column.
+export function titleGridView(items, { onEndReached, done, loadingMore, key = "grid", padded = true } = {}) {
   return {
-    type: "ListView", key, columns: { compact: 3, medium: 4, expanded: 6 }, items: cards(items, MAX_LIST, "small", key),
+    type: "ListView", key, gap: { compact: 12, expanded: 16 }, ...(padded ? { padding: { compact: 16, expanded: 24 } } : {}), columns: { compact: 3, medium: 4, expanded: 6 }, items: cards(items, MAX_LIST, "small", key),
     ...(onEndReached ? { onEndReached } : {}), ...(done ? { done: true } : {}), ...(loadingMore ? { loadingMore: true } : {}),
     empty: empty(["Sin resultados", "No results"]),
   };
@@ -124,7 +126,7 @@ export function hero(ctx, { image, title, subtitle, text: body, chips, buttons, 
   const btns = (buttons || []).slice(0, 2);
   if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
   const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["▶ Ver tráiler", "▶ Watch trailer"], play, { primary: true }) : null;
-  const all = [...(tog ? [tog] : []), ...btns].slice(0, 3);
+  const all = [...(tog ? [tog] : []), ...btns].slice(0, 2);
   if (!isTv(ctx)) {
     const card = { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(all.length ? { buttons: all } : {}) };
     return video ? { type: "Column", gap: 8, children: [card, VIDEO(video)] } : card;
@@ -212,14 +214,16 @@ const navBar = (nav, currentTab) => ({
 });
 
 // tabs: [{id, label:[es,en], icon?}]. back: true on pushed routes (leading pops), else leading closes the screen.
-export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId } = {}) {
+// search: false on the search screen itself. The button opens the pushed "search" route from any screen of the plugin.
+export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId, search = true } = {}) {
   const ts = tabs || [];
+  const searchBtn = { type: "IconButton", icon: "search", ...lbl("Buscar", "Search"), onPressed: navTap("search") };
   const name = title || "IMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
     const nav = ts.slice(0, 5);
     return {
       type: "Scaffold", immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [search ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ ...text(name, { style: "h2" }), flex: 1 }, searchBtn] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...(nav.length >= 2 ? {
         bottomNavigationBar: navBar(nav, currentTab),
       } : {}),
@@ -233,10 +237,12 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId } 
     let hero;
     if (first.type === "Column") { // playing: spacer under the status bar, Back before the close-video control
       const [bar, ...rest] = first.children;
-      hero = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar, children: [...(back ? [backBtn] : []), ...bar.children] }, ...rest] };
+      hero = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar, children: [...(back ? [backBtn] : []), ...(search ? [searchBtn] : []), ...bar.children] }, ...rest] };
     } else {
       const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
-      hero = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...(back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : [])] };
+      hero = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...(back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : []),
+        // Kino's Close owns the top end: search goes at the top start, next to Back (alone on the root).
+        ...(search ? [{ ...searchBtn, positioned: { top: inset, left: back ? 56 : 8 } }] : [])] };
     }
     const nav = back ? [] : ts.slice(0, 5);
     return {
@@ -252,6 +258,7 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId } 
       leading: back
         ? { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" }
         : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
+      ...(search ? { actions: [searchBtn] } : {}),
       ...(ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}),
     },
     body: scroll(body, 16, scrollId),

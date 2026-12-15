@@ -566,10 +566,12 @@ var hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizo
 function titleRow(title, items2, { more, key } = {}) {
   return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small", key ?? slug(title)))] };
 }
-function titleGridView(items2, { onEndReached, done, loadingMore, key = "grid" } = {}) {
+function titleGridView(items2, { onEndReached, done, loadingMore, key = "grid", padded = true } = {}) {
   return {
     type: "ListView",
     key,
+    gap: { compact: 12, expanded: 16 },
+    ...padded ? { padding: { compact: 16, expanded: 24 } } : {},
     columns: { compact: 3, medium: 4, expanded: 6 },
     items: cards(items2, MAX_LIST, "small", key),
     ...onEndReached ? { onEndReached } : {},
@@ -633,7 +635,7 @@ function hero(ctx, { image, title, subtitle, text: body, chips, buttons, play, s
   const btns = (buttons || []).slice(0, 2);
   if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
   const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["\u25B6 Ver tr\xE1iler", "\u25B6 Watch trailer"], play, { primary: true }) : null;
-  const all = [...tog ? [tog] : [], ...btns].slice(0, 3);
+  const all = [...tog ? [tog] : [], ...btns].slice(0, 2);
   if (!isTv(ctx)) {
     const card2 = { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...all.length ? { buttons: all } : {} };
     return video ? { type: "Column", gap: 8, children: [card2, VIDEO(video)] } : card2;
@@ -732,15 +734,16 @@ var navBar = (nav, currentTab) => ({
   onChanged: "tab",
   items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) }))
 });
-function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId } = {}) {
+function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId, search = true } = {}) {
   const ts = tabs10 || [];
+  const searchBtn = { type: "IconButton", icon: "search", ...lbl("Buscar", "Search"), onPressed: navTap("search") };
   const name = title || "IMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
     const nav = ts.slice(0, 5);
     return {
       type: "Scaffold",
       immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [search ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ ...text(name, { style: "h2" }), flex: 1 }, searchBtn] } : { ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...nav.length >= 2 ? {
         bottomNavigationBar: navBar(nav, currentTab)
       } : {}
@@ -753,10 +756,17 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId }
     let hero2;
     if (first.type === "Column") {
       const [bar2, ...rest] = first.children;
-      hero2 = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar2, children: [...back ? [backBtn] : [], ...bar2.children] }, ...rest] };
+      hero2 = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar2, children: [...back ? [backBtn] : [], ...search ? [searchBtn] : [], ...bar2.children] }, ...rest] };
     } else {
       const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
-      hero2 = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : []] };
+      hero2 = { ...first, children: [
+        first.children[0],
+        topBar,
+        ...first.children.slice(1),
+        ...back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : [],
+        // Kino's Close owns the top end: search goes at the top start, next to Back (alone on the root).
+        ...search ? [{ ...searchBtn, positioned: { top: inset, left: back ? 56 : 8 } }] : []
+      ] };
     }
     const nav = back ? [] : ts.slice(0, 5);
     return {
@@ -774,6 +784,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId }
       dense: true,
       ...loc("title", name),
       leading: back ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" } : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
+      ...search ? { actions: [searchBtn] } : {},
       ...ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
     },
     body: scroll(body, 16, scrollId)
@@ -885,6 +896,8 @@ var routes = {
       const r = await fetchRow(rowId);
       return { rowId, title: r.title, items: r.items.map(slim), ...r.next ? { next: r.next } : {} };
     },
+    // The row's name is the screen heading (a root ListView has no header slot; a heading item would take a grid cell).
+    title: (vm) => vm.title,
     view(vm) {
       if (!vm.items.length) return empty(["Sin resultados", "No results"]);
       return titleGridView(vm.items.map(fat), { onEndReached: vm.next ? tap("more", { route: "grid", params: { rowId: vm.rowId } }) : void 0, done: !vm.next });
@@ -978,21 +991,23 @@ async function run(q) {
   const people = ents.filter((e) => e.__typename === "Name").map(personItem).filter(Boolean);
   return { q, titles: uniq([...titles, ...s3.titles]).slice(0, 40).map(slim), people: uniq([...people, ...s3.people]).slice(0, 20).map(slimPerson) };
 }
-var field = { type: "TextField", key: "q", labelText: "Buscar pel\xEDculas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit" };
+var field = { type: "TextField", key: "q", labelText: "Buscar pel\xEDculas, series o personas", labelTextEn: "Search movies, series or people", onSubmitted: "searchSubmit", autofocus: true };
 function view3(vm) {
   const out = [vm.q ? { ...field, value: vm.q } : field];
   if (vm.q && !vm.titles.length && !vm.people.length) out.push(empty(["Sin resultados", "No results"]));
   if (vm.people.length) out.push(personRow(["Personas", "People"], vm.people.map(fatPerson)));
-  if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat)));
+  if (vm.titles.length) out.push(titleGridView(vm.titles.map(fat), { padded: false }));
   return { type: "Column", gap: 16, children: out };
 }
 var tabs3 = [{ id: "search", label: ["Buscar", "Search"], order: 5, icon: "search", load: async () => ({ q: "", titles: [], people: [] }), view: view3 }];
-var routes3 = {};
+var routes3 = { search: { load: async () => ({ q: "", titles: [], people: [] }), view: view3 } };
 var events3 = {
   async searchSubmit(ev) {
     const q = String(ev.value ?? ev.state?.inputs?.q ?? "").trim();
     if (q.length < 2) return null;
-    return { state: saveVm(ev.state, tabKey("search"), await run(q)) };
+    const r = ev.route;
+    const key = r?.name === "search" ? vmKey("search", {}) : tabKey("search");
+    return { state: saveVm(ev.state, key, await run(q), [key]) };
   }
 };
 
@@ -1145,9 +1160,9 @@ var km = (m) => m ? (m / 1e3).toFixed(1) + " km" : "";
 async function loadTheaters() {
   const p = place();
   if (!p.postalCode) return { need: true, theaters: [] };
-  const loc2 = location(p);
+  const loc3 = location(p);
   const theaters = await cached(`imdb.cin.${p.country}.${p.postalCode}`, 36e5, async () => {
-    const d = await op("NearbyTheatersQuery", { filter: { location: loc2 }, location: loc2, limit: 20 });
+    const d = await op("NearbyTheatersQuery", { filter: { location: loc3 }, location: loc3, limit: 20 });
     return edges(d?.nearbyCinemas).filter((c) => c.id).map((c) => ({
       id: c.id,
       name: s2(c.name?.text).slice(0, 100),
@@ -1284,7 +1299,155 @@ __export(title_exports, {
   routes: () => routes6,
   tabs: () => tabs6
 });
-var cut = (s3, n) => {
+
+// src/screen/blocks.js
+var AMAZON2 = "https://m.media-amazon.com/images/M/";
+var str2 = (v) => v == null ? "" : String(v);
+var cut = (s3, n) => str2(s3).length > n ? str2(s3).slice(0, n - 1) + "\u2026" : str2(s3);
+var loc2 = (field2, v) => Array.isArray(v) ? { [field2]: str2(v[0]), [field2 + "En"]: str2(v[1] ?? v[0]) } : { [field2]: str2(v) };
+var T = (label, extra) => ({ type: "Text", ...loc2("text", label), ...extra });
+var lg = (lang2) => lang2 === "en" ? "en" : "es";
+var shortImg = (u) => str2(u).startsWith(AMAZON2) ? str2(u).slice(AMAZON2.length) : u;
+var fullImg = (u) => u && !str2(u).startsWith("https://") ? AMAZON2 + u : u;
+function paragraphs(s3, max = 1500) {
+  const out = [];
+  for (const p of str2(s3).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)) {
+    let rest = p;
+    while (rest.length > max) {
+      const at = Math.max(rest.lastIndexOf(". ", max), rest.lastIndexOf(" ", max));
+      const i = at > max / 2 ? at + 1 : max;
+      out.push(rest.slice(0, i).trim());
+      rest = rest.slice(i).trim();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+var sectionTitle = (label, extra) => T(label, { style: "h3", ...extra });
+function dataTable(rows, { head: head2, key, flex = [2, 3] } = {}) {
+  const row = (cells, i) => ({ type: "TableRow", children: cells.map((c) => ({ type: "TableCell", ...loc2("text", c) })), key: `${key || "t"}-r${i}` });
+  const all = head2 ? [head2, ...rows] : rows;
+  return { type: "DataTable", ...key ? { key } : {}, ...head2 ? { header: true } : {}, zebra: true, wrap: true, columns: flex.map((f) => ({ flex: f })), children: all.map(row) };
+}
+var kvRows = (facts, opts) => dataTable((facts || []).filter((f) => f && str2(f.v)).map((f) => [f.k, cut(f.v, 300)]), opts);
+var factCard = (text2, key) => ({ type: "Card", variant: "outlined", key, children: [{ type: "Text", text: cut(text2, 1900) }] });
+var quoteCard = (lines, key) => ({
+  type: "Card",
+  variant: "outlined",
+  key,
+  gap: 8,
+  children: (lines || []).slice(0, 6).flatMap((l) => [
+    ...l.c ? [{ type: "Text", text: cut(l.c, 80), style: "label", color: "primary" }] : [],
+    { type: "Text", text: cut(l.t, 500) }
+  ])
+});
+var fmt = (d, lang2) => d ? fmtDate(String(d).slice(0, 10), lg(lang2)) : "";
+function awardGroups(items2, { lang: lang2, key = "aw" } = {}) {
+  const groups = [];
+  for (const a of items2 || []) {
+    let g = groups.find((x) => x.ev === a.ev);
+    if (!g) groups.push(g = { ev: a.ev, rows: [], wins: 0 });
+    g.rows.push(a);
+    if (a.win) g.wins++;
+  }
+  groups.sort((x, y) => y.wins - x.wins || y.rows.length - x.rows.length);
+  return {
+    type: "Column",
+    gap: 16,
+    children: groups.map((g, gi) => ({
+      type: "Column",
+      gap: 8,
+      key: `${key}-g${gi}`,
+      children: [
+        sectionTitle(g.ev || ["Premios", "Awards"], { maxLines: 2 }),
+        ...g.rows.map((a, i) => ({
+          type: "Card",
+          variant: "outlined",
+          key: `${key}-g${gi}-${i}`,
+          gap: 4,
+          ...a.tid ? { onTap: navTap("title", { id: a.tid }) } : {},
+          children: [
+            { type: "Row", gap: 8, children: [
+              a.win ? { type: "Badge", text: "Gan\xF3", textEn: "Won", color: "primary" } : { type: "Badge", text: "Nominada", textEn: "Nominated", color: "muted" },
+              ...a.y ? [{ type: "Text", text: String(a.y), style: "caption" }] : []
+            ] },
+            ...a.cat ? [{ type: "Text", text: cut(a.cat, 120), style: "h5", maxLines: 2 }] : [],
+            ...a.t ? [{ type: "Text", text: cut(a.t, 100), style: "caption", color: "muted", maxLines: 1 }] : []
+          ]
+        }))
+      ]
+    }))
+  };
+}
+var reviewCard = (r, lang2, key) => ({
+  type: "Card",
+  variant: "outlined",
+  key,
+  gap: 8,
+  children: [
+    { type: "Row", gap: 8, children: [
+      ...r.rating != null ? [{ type: "Badge", text: `\u2605 ${r.rating}`, color: "primary" }] : [],
+      ...r.head ? [{ ...T(cut(r.head, 120), { style: "h5", maxLines: 2 }), flex: 1 }] : []
+    ] },
+    ...r.body ? [{ type: "Text", text: cut(r.body, 700), maxLines: 8 }] : [],
+    { type: "Text", text: [r.by, fmt(r.date, lang2)].filter(Boolean).join(" \xB7 "), style: "caption", color: "muted" }
+  ]
+});
+var newsCard = (n, lang2, key) => ({
+  type: "Card",
+  variant: "outlined",
+  flush: true,
+  key,
+  onTap: navTap("article", { id: n.id }),
+  children: [
+    ...n.img ? [{ type: "Image", url: fullImg(n.img), aspect: "16:9", fit: "cover", alt: cut(n.t, 80) }] : [],
+    { type: "Column", padding: 12, gap: 4, children: [
+      { type: "Text", text: cut(n.t, 160), style: "h5", maxLines: 3 },
+      { type: "Text", text: [n.s, fmt(n.d, lang2)].filter(Boolean).join(" \xB7 "), style: "caption", color: "muted", maxLines: 1 }
+    ] }
+  ]
+});
+var SEV = { noneVotes: [0.05, "Ninguna", "None", "muted"], mildVotes: [0.33, "Leve", "Mild", "secondary"], moderateVotes: [0.66, "Moderada", "Moderate", "warning"], severeVotes: [1, "Alta", "Severe", "error"] };
+var SEVERITIES = Object.keys(SEV);
+function severityRow(c, key) {
+  const [level, es, en, color] = SEV[c.sev] || [0, c.st || "\u2014", c.st || "\u2014", "muted"];
+  return {
+    type: "Column",
+    gap: 8,
+    key,
+    children: [
+      { type: "Row", gap: 8, children: [{ ...T(c.cat, { style: "h4" }), flex: 1 }, { type: "Badge", text: SEV[c.sev] ? es : c.st || "\u2014", textEn: SEV[c.sev] ? en : c.st || "\u2014", color }] },
+      { type: "LinearProgressIndicator", value: level, ...c.n ? { labelText: `${c.n} votos`, labelTextEn: `${c.n} votes` } : {} },
+      ...c.items?.length ? [{
+        type: "ExpansionTile",
+        key: key + "-x",
+        items: [{
+          key: "d",
+          title: `Detalles (${c.items.length})`,
+          titleEn: `Details (${c.items.length})`,
+          children: c.items.map((t2) => ({ type: "Text", text: cut(t2, 400) }))
+        }]
+      }] : []
+    ]
+  };
+}
+function ratingBars(counts, { key = "bars" } = {}) {
+  const max = Math.max(1, ...counts);
+  return {
+    type: "Column",
+    gap: 4,
+    key,
+    children: counts.map((n, i) => ({
+      type: "LinearProgressIndicator",
+      key: `${key}-${10 - i}`,
+      value: n / max,
+      labelText: `${10 - i} \u2605 \xB7 ${fmtVotes(n)}`
+    }))
+  };
+}
+
+// src/screen/title.js
+var cut2 = (s3, n) => {
   s3 = String(s3 || "");
   return s3.length > n ? s3.slice(0, n - 1) + "\u2026" : s3;
 };
@@ -1292,7 +1455,6 @@ var txt = (text2, style, extra) => ({ type: "Text", text: String(text2), ...styl
 var hscroll2 = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 8, children }] });
 var badge = (es, en) => ({ type: "Badge", text: es, textEn: en });
 var langOf = (ctx) => ctx?.lang === "en" ? "en" : "es";
-var kv = (title, subtitle) => ({ title, subtitle: Array.isArray(subtitle) ? subtitle : String(subtitle) });
 var CORE = `query($id: ID!) { title(id: $id) {
  id ignoreUseGetUserPreferredTitleTxt: titleText{text} originalTitleText{text} releaseYear{startYear: year endYear}
  titleType{id canHaveEpisodes} primaryImage{url} runtime{seconds} certificate{rating}
@@ -1372,7 +1534,10 @@ function viewTitle(vm, ctx) {
     { title: ["Gu\xEDa para padres", "Parents guide"], onTap: to("titleParents") },
     { title: ["Taquilla y ficha t\xE9cnica", "Box office and tech specs"], onTap: to("titleSpecs") },
     { title: ["Noticias", "News"], onTap: to("titleNews") },
-    { title: ["Listas", "Lists"], onTap: to("titleLists") }
+    { title: ["Listas", "Lists"], onTap: to("titleLists") },
+    { title: ["Frases", "Quotes"], onTap: to("titleQuotes") },
+    { title: ["Errores", "Goofs"], onTap: to("titleGoofs") },
+    { title: ["Banda sonora", "Soundtrack"], onTap: to("titleSoundtracks") }
   ].filter(Boolean);
   const actions = [
     button(["Videos", "Videos"], navTap("videos", { kind: "title", id })),
@@ -1407,68 +1572,86 @@ var titled = (es, en, vm, children) => ({
   gap: 12,
   children: [{ type: "Text", text: `${es} \xB7 ${vm.name}`, textEn: `${en} \xB7 ${vm.name}`, style: "h2" }, ...children.filter(Boolean)]
 });
+var wrapRow = (children, span = { compact: 12, expanded: 4 }) => ({ type: "Row", wrap: true, gap: 12, children: children.map((c) => ({ ...c, span })) });
 var trivia = {
   async load({ id }) {
     const { title: n } = await gql(head(`trivia(first:40, after:""){total edges{node{isSpoiler text{plainText}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.trivia).filter((t2) => !t2.isSpoiler).map((t2) => cut(t2.text?.plainText, 360)).slice(0, 15) };
+    return { name: nameOf(n), items: edges(n.trivia).filter((t2) => !t2.isSpoiler).map((t2) => cut2(t2.text?.plainText, 400)).slice(0, 18) };
   },
-  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? vm.items.map((t2) => txt(t2)) : [empty(["Sin curiosidades", "No trivia"])])
+  view: (vm) => titled("Curiosidades", "Trivia", vm, vm.items.length ? vm.items.map((t2, i) => factCard(t2, "tt" + i)) : [empty(["Sin curiosidades", "No trivia"])])
 };
 var awards = {
   async load({ id }) {
     const { title: n } = await gql(head(`awardNominations(first:60){total edges{node{isWinner award{text event{text} category{text} year}}}}`), { id });
-    const rows = edges(n.awardNominations).map((a) => ({ win: !!a.isWinner, event: a.award?.event?.text, name: a.award?.text, cat: a.award?.category?.text, year: a.award?.year })).sort((a, b) => b.win - a.win).slice(0, 40);
-    return { name: nameOf(n), rows };
+    const items2 = edges(n.awardNominations).map((a) => ({ ev: cut2(a.award?.event?.text || a.award?.text, 60), y: a.award?.year || 0, cat: cut2(a.award?.category?.text, 100), win: !!a.isWinner })).sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
+    return { name: nameOf(n), items: items2 };
   },
-  view: (vm) => titled("Premios", "Awards", vm, vm.rows.length ? [entryList(vm.rows.map((r) => ({
-    title: `${r.win ? "\u2605 " : ""}${r.name || r.event || ""}${r.cat ? ` \xB7 ${r.cat}` : ""}`,
-    subtitle: [0, 1].map((en) => [r.event, r.year].filter(Boolean).join(" \xB7 ") + (r.win ? [" \xB7 Gan\xF3", " \xB7 Won"] : [" \xB7 Nominada", " \xB7 Nominated"])[en])
-  })))] : [empty(["Sin premios", "No awards"])])
+  view: (vm, ctx) => titled("Premios", "Awards", vm, vm.items.length ? [awardGroups(vm.items, { lang: langOf(ctx), key: "ta" })] : [empty(["Sin premios", "No awards"])])
 };
-var REVIEWS = `reviews(first:8, sort:{by:HELPFULNESS_SCORE, order:DESC}, after:""){total edges{node{author{username{text}} authorRating summary{originalText} text{originalText{plainText}} submissionDate spoiler}}}`;
-var CRITICS = `metacritic{metascore{score reviewCount} reviews(first:5){edges{node{quote{value} reviewer site score}}}}`;
+var REVIEWS = `ratingsSummary{aggregateRating voteCount} aggregateRatingsBreakdown{histogram{histogramValues{rating voteCount}}}
+ reviews(first:8, sort:{by:HELPFULNESS_SCORE, order:DESC}, after:""){total edges{node{author{username{text}} authorRating summary{originalText} text{originalText{plainText}} submissionDate spoiler}}}`;
+var CRITICS = `metacritic{metascore{score reviewCount} reviews(first:4){edges{node{quote{value} reviewer site score}}}}`;
 var reviews = {
   async load({ id }) {
     const { title: n } = await gql(head(REVIEWS + CRITICS), { id });
+    const hist = Object.fromEntries((n.aggregateRatingsBreakdown?.histogram?.histogramValues || []).map((h) => [h.rating, h.voteCount || 0]));
+    const bars = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((r) => hist[r] || 0);
     return {
       name: nameOf(n),
       total: n.reviews?.total || 0,
+      rating: n.ratingsSummary?.aggregateRating,
+      votes: fmtVotes(n.ratingsSummary?.voteCount),
+      ...bars.some(Boolean) ? { bars } : {},
       meta: n.metacritic?.metascore?.score,
       metaCount: n.metacritic?.metascore?.reviewCount,
-      users: edges(n.reviews).filter((r) => !r.spoiler).map((r) => ({
+      users: edges(n.reviews).filter((r) => !r.spoiler).slice(0, 6).map((r) => ({
         by: r.author?.username?.text,
         rating: r.authorRating,
-        head: cut(r.summary?.originalText, 120),
-        body: cut(r.text?.originalText?.plainText, 420),
+        head: cut2(r.summary?.originalText, 100),
+        body: cut2(r.text?.originalText?.plainText, 380),
         date: r.submissionDate
       })),
-      critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut(r.quote?.value, 240) }))
+      critics: edges(n.metacritic?.reviews).map((r) => ({ site: r.site || r.reviewer, score: r.score, quote: cut2(r.quote?.value, 200) })).filter((c) => c.quote)
     };
   },
   view: (vm, ctx) => titled("Rese\xF1as", "Reviews", vm, [
-    vm.meta != null ? txt(`Metascore ${vm.meta}${vm.metaCount ? ` \xB7 ${vm.metaCount}` : ""}`, "h3") : null,
-    ...vm.critics.map((c) => ({ type: "Column", gap: 4, children: [txt(`${c.site || ""}${c.score != null ? ` \xB7 ${c.score}` : ""}`, "h4"), txt(c.quote)] })),
-    txt(`Rese\xF1as de usuarios (${vm.total})`, "h3", { textEn: `User reviews (${vm.total})` }),
-    ...vm.users.map((u) => ({ type: "Column", gap: 4, children: [
-      txt(`${u.rating != null ? `\u2605 ${u.rating} \xB7 ` : ""}${u.head}`, "h4"),
-      txt(`${u.by || ""}${u.date ? ` \xB7 ${fmtDate(u.date, langOf(ctx))}` : ""}`, "caption"),
-      txt(u.body)
-    ] }))
+    vm.rating != null ? { type: "Row", gap: 12, crossAxisAlignment: "center", children: [
+      txt(`\u2605 ${vm.rating}`, "h1"),
+      ...vm.votes ? [txt(`${vm.votes}`, "caption", { textEn: `${vm.votes} votes`, text: `${vm.votes} votos` })] : [],
+      ...vm.meta != null ? [{ type: "Badge", text: `Metascore ${vm.meta}${vm.metaCount ? ` \xB7 ${vm.metaCount}` : ""}`, color: "secondary" }] : []
+    ] } : null,
+    vm.bars ? ratingBars(vm.bars, { key: "rb" }) : null,
+    vm.critics.length ? sectionTitle(["Cr\xEDtica", "Critics"]) : null,
+    ...vm.critics.map((c, i) => ({ type: "Card", variant: "outlined", key: "cr" + i, gap: 8, children: [
+      { type: "Row", gap: 8, children: [...c.score != null ? [{ type: "Badge", text: String(c.score), color: "secondary" }] : [], txt(c.site || "", "h5", { flex: 1 })] },
+      txt(c.quote)
+    ] })),
+    vm.users.length ? sectionTitle([`Rese\xF1as de usuarios (${vm.total})`, `User reviews (${vm.total})`]) : null,
+    ...vm.users.map((u, i) => reviewCard(u, langOf(ctx), "ur" + i))
   ])
 };
+var PARENTS = `certificate{rating ratingReason}
+ parentsGuide{categories{category{id text} severity{id text} totalSeverityVotes} guideItems(first:80){edges{node{isSpoiler category{id} text{plainText}}}}}`;
 var parents = {
   async load({ id }) {
-    const { title: n } = await gql(head(`certificate{rating ratingReason} parentsGuide{categories{category{text} severity{text} totalSeverityVotes}}`), { id });
+    var _a;
+    const { title: n } = await gql(head(PARENTS), { id });
+    const pg = n.parentsGuide || {};
+    const items2 = {};
+    for (const g of edges(pg.guideItems)) {
+      if (g.isSpoiler || !g.text?.plainText) continue;
+      (items2[_a = g.category?.id] || (items2[_a] = [])).length < 3 && items2[g.category?.id].push(cut2(g.text.plainText, 220));
+    }
     return {
       name: nameOf(n),
       cert: n.certificate?.rating,
       reason: n.certificate?.ratingReason,
-      cats: (n.parentsGuide?.categories || []).map((c) => ({ cat: c.category?.text, sev: c.severity?.text, votes: c.totalSeverityVotes })).filter((c) => c.cat)
+      cats: (pg.categories || []).filter((c) => c.category?.text).map((c) => ({ cat: c.category.text, sev: c.severity?.id, st: c.severity?.text, n: c.totalSeverityVotes || 0, items: items2[c.category.id] || [] }))
     };
   },
   view: (vm) => titled("Gu\xEDa para padres", "Parents guide", vm, [
-    vm.cert ? txt(`${vm.cert}${vm.reason ? ` \u2014 ${vm.reason}` : ""}`) : null,
-    vm.cats.length ? entryList(vm.cats.map((c) => kv(c.cat, `${c.sev || "\u2014"}${c.votes ? ` \xB7 ${c.votes}` : ""}`))) : empty(["Sin gu\xEDa para padres", "No parents guide"])
+    vm.cert ? { type: "Row", gap: 8, crossAxisAlignment: "center", children: [{ type: "Badge", text: vm.cert, color: "primary" }, ...vm.reason ? [txt(cut2(vm.reason, 200), void 0, { flex: 1 })] : []] } : null,
+    ...vm.cats.length ? vm.cats.map((c, i) => severityRow(c, "pg" + i)) : [empty(["Sin gu\xEDa para padres", "No parents guide"])]
   ])
 };
 var SPECS = `budget: productionBudget{budget{amount currency}}
@@ -1483,52 +1666,104 @@ var specs = {
     const { title: n } = await gql(head(SPECS), { id });
     const ts = n.technicalSpecifications || {};
     const list2 = (k) => (ts[k]?.items || []).map((i) => i.displayableProperty?.value?.plainText).filter(Boolean).slice(0, 4).join(", ");
+    const row = ([es, en, v]) => v && { k: [es, en], v: cut2(v, 120) };
     const box = [
       ["Presupuesto", "Budget", fmtMoney(n.budget?.budget || {})],
       ["Fin de semana de estreno (EE. UU.)", "Opening weekend (US)", fmtMoney(edges(n.openingWeekendGrosses)[0]?.gross?.total || {})],
       ["Recaudaci\xF3n en EE. UU.", "Domestic gross", fmtMoney(n.domesticGross?.total || {})],
-      ["Recaudaci\xF3n mundial", "Worldwide gross", fmtMoney(n.worldwideGross?.total || {})],
+      ["Recaudaci\xF3n mundial", "Worldwide gross", fmtMoney(n.worldwideGross?.total || {})]
+    ].map(row).filter(Boolean);
+    const tech = [
       ["Relaci\xF3n de aspecto", "Aspect ratio", list2("aspectRatios")],
       ["Sonido", "Sound mix", list2("soundMixes")],
       ["Color", "Color", list2("colorations")],
       ["C\xE1maras", "Cameras", list2("cameras")],
       ["Idiomas", "Languages", (n.spokenLanguages?.spokenLanguages || []).map((l) => l.text).join(", ")],
       ["Pa\xEDs de origen", "Country of origin", (n.countriesOfOrigin?.countries || []).map((l) => l.text).join(", ")]
-    ].filter((r) => r[2]).map(([es, en, v]) => ({ es, en, v: cut(v, 120) }));
-    return { name: nameOf(n), box, kw: edges(n.keywords).map((k) => k.keyword?.text?.text).filter(Boolean).slice(0, 12) };
+    ].map(row).filter(Boolean);
+    return { name: nameOf(n), box, tech, kw: edges(n.keywords).map((k) => k.keyword?.text?.text).filter(Boolean).slice(0, 12) };
   },
   view: (vm) => titled("Ficha t\xE9cnica", "Specs", vm, [
-    vm.box.length ? entryList(vm.box.map((r) => kv([r.es, r.en], r.v))) : empty(["Sin datos", "No data"]),
-    vm.kw.length ? txt("Palabras clave", "h3", { textEn: "Keywords" }) : null,
+    vm.box.length ? sectionTitle(["Taquilla", "Box office"]) : null,
+    vm.box.length ? kvRows(vm.box, { key: "box" }) : null,
+    vm.tech.length ? sectionTitle(["Ficha t\xE9cnica", "Technical specs"]) : null,
+    vm.tech.length ? kvRows(vm.tech, { key: "tech" }) : null,
+    !vm.box.length && !vm.tech.length ? empty(["Sin datos", "No data"]) : null,
+    vm.kw.length ? sectionTitle(["Palabras clave", "Keywords"]) : null,
     vm.kw.length ? hscroll2(vm.kw.map((k) => ({ type: "Badge", text: k }))) : null
   ])
 };
 var news = {
   async load({ id }) {
-    const { title: n } = await gql(head(`news(first:15, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}}}}}`), { id });
-    return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, title: cut(a.articleTitle?.plainText, 140), src: a.source?.homepage?.label, date: a.date?.slice(0, 10) })).filter((a) => a.id && a.title) };
+    const { title: n } = await gql(head(`news(first:12, after:""){edges{node{id articleTitle{plainText} date source{homepage{label}} image{url}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.news).map((a) => ({ id: a.id, t: cut2(a.articleTitle?.plainText, 140), s: a.source?.homepage?.label, d: a.date?.slice(0, 10), ...a.image?.url ? { img: shortImg(imageUrl(a.image.url, 480)) } : {} })).filter((a) => a.id && a.t) };
   },
-  view: (vm, ctx) => titled("Noticias", "News", vm, vm.items.length ? [entryList(vm.items.map((a) => ({ title: a.title, subtitle: [a.src, a.date && fmtDate(a.date, langOf(ctx))].filter(Boolean).join(" \xB7 "), onTap: navTap("article", { id: a.id }) })))] : [empty(["Sin noticias", "No news"])])
+  view: (vm, ctx) => titled("Noticias", "News", vm, vm.items.length ? [wrapRow(vm.items.map((a, i) => newsCard(a, langOf(ctx), "tn" + i)))] : [empty(["Sin noticias", "No news"])])
 };
 var lists = {
   async load({ id }) {
     const [{ title: n }, d] = await Promise.all([
       gql(head(), { id }),
-      gql(`query($id: String!) { topListsForItem(itemId: $id, first: 20, topListType: ALL) { edges { node { id listType{id} name{originalText} author{username{text}} items(first:0){total} } } } }`, { id })
+      gql(`query($id: String!) { topListsForItem(itemId: $id, first: 12, topListType: ALL) { edges { node { id listType{id} name{originalText} author{username{text}} items(first:3){total edges{node{listItem{__typename ... on Title{primaryImage{url}}}}}}} } } }`, { id })
     ]);
     return {
       name: nameOf(n),
-      items: edges(d.topListsForItem).filter((l) => l.listType?.id === "TITLES" && l.name?.originalText).map((l) => ({ id: l.id, name: cut(l.name.originalText, 100), by: l.author?.username?.text, total: l.items?.total }))
+      items: edges(d.topListsForItem).filter((l) => l.listType?.id === "TITLES" && l.name?.originalText).map((l) => ({ id: l.id, name: cut2(l.name.originalText, 100), by: l.author?.username?.text, total: l.items?.total, imgs: edges(l.items).map((e) => e.listItem?.primaryImage?.url).filter(Boolean).map((u) => shortImg(imageUrl(u, 300))).slice(0, 3) }))
     };
   },
-  view: (vm) => titled("Listas", "Lists", vm, vm.items.length ? [entryList(vm.items.map((l) => ({ title: l.name, subtitle: [l.by, l.total != null && `${l.total}`].filter(Boolean).join(" \xB7 "), onTap: navTap("list", { id: l.id }) })))] : [empty(["Sin listas", "No lists"])])
+  view: (vm) => titled("Listas", "Lists", vm, vm.items.length ? [wrapRow(vm.items.map((l, i) => ({
+    type: "Card",
+    variant: "outlined",
+    key: "tl" + i,
+    gap: 8,
+    onTap: navTap("list", { id: l.id }),
+    children: [
+      ...l.imgs?.length ? [{ type: "Row", gap: 4, children: l.imgs.map((u) => ({ type: "Image", url: fullImg(u), aspect: "2:3", fit: "cover", flex: 1, alt: l.name })) }] : [],
+      txt(l.name, "h5", { maxLines: 2 }),
+      txt([l.by, l.total != null && `${l.total}`].filter(Boolean).join(" \xB7 "), "caption", { color: "muted" })
+    ]
+  })))] : [empty(["Sin listas", "No lists"])])
 };
-var slimEp = (e) => ({ n: e.number, title: cut(e.title, 80), rating: e.rating, air: e.airDate, min: e.runtimeMinutes, plot: cut(e.overview, 140) });
+var quotes = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`quotes(first:16){total edges{node{isSpoiler lines{characters{character} text}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.quotes).filter((q) => !q.isSpoiler).slice(0, 8).map((q) => (q.lines || []).slice(0, 4).map((l) => ({ c: cut2(l.characters?.[0]?.character, 40), t: cut2(l.text, 280) })).filter((l) => l.t)).filter((q) => q.length) };
+  },
+  view: (vm) => titled("Frases", "Quotes", vm, vm.items.length ? vm.items.map((q, i) => quoteCard(q, "tq" + i)) : [empty(["Sin frases", "No quotes"])])
+};
+var goofs = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`goofs(first:20){total edges{node{isSpoiler category{text} text{plainText}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.goofs).filter((g) => !g.isSpoiler && g.text?.plainText).slice(0, 12).map((g) => ({ cat: cut2(g.category?.text, 60), t: cut2(g.text.plainText, 320) })) };
+  },
+  view: (vm) => titled("Errores", "Goofs", vm, vm.items.length ? vm.items.map((g, i) => ({
+    type: "Card",
+    variant: "outlined",
+    key: "tg" + i,
+    gap: 8,
+    children: [...g.cat ? [{ type: "Badge", text: g.cat }] : [], { type: "Text", text: g.t }]
+  })) : [empty(["Sin errores", "No goofs"])])
+};
+var soundtracks = {
+  async load({ id }) {
+    const { title: n } = await gql(head(`soundtrack(first:24){edges{node{text comments{plainText}}}}`), { id });
+    return { name: nameOf(n), items: edges(n.soundtrack).filter((s3) => s3.text).slice(0, 20).map((s3) => ({ t: cut2(s3.text, 100), by: cut2((s3.comments || []).map((c) => c.plainText).filter(Boolean).join(" \xB7 "), 220) })) };
+  },
+  view: (vm) => titled("Banda sonora", "Soundtrack", vm, vm.items.length ? vm.items.map((s3, i) => ({
+    type: "Card",
+    variant: "outlined",
+    key: "ts" + i,
+    gap: 4,
+    children: [{ type: "Text", text: s3.t, style: "h5", maxLines: 2 }, ...s3.by ? [{ type: "Text", text: s3.by, style: "caption", color: "muted" }] : []]
+  })) : [empty(["Sin banda sonora", "No soundtrack"])])
+};
+var EP_MAX = 26;
+var slimEp = (e) => ({ n: e.number, title: cut2(e.title, 70), rating: e.rating, air: e.airDate, min: e.runtimeMinutes, plot: cut2(e.overview, 100), still: e.still && shortImg(e.still) });
 async function loadEpisodes({ id, season }) {
   const seasons = await seasonsOf(id);
   const cur = season && seasons.includes(String(season)) ? String(season) : seasons[0];
   const eps = cur ? await seasonEpisodes(id, cur) : [];
-  return { id, seasons, season: cur, eps: eps.slice(0, 60).map(slimEp) };
+  return { id, seasons, season: cur, total: eps.length, eps: eps.slice(0, EP_MAX).map(slimEp) };
 }
 var episodes2 = {
   load: loadEpisodes,
@@ -1537,7 +1772,24 @@ var episodes2 = {
     gap: 12,
     children: [
       vm.seasons.length > 1 ? chipsBar(vm.seasons.map((s3) => ({ id: s3, label: [`T${s3}`, `S${s3}`] })), vm.season, "titleSeason") : null,
-      vm.eps.length ? entryList(vm.eps.map((e) => kv(`${e.n}. ${e.title || ""}`, [e.rating != null && `\u2605 ${e.rating}`, e.air && fmtDate(e.air, langOf(ctx)), e.min && `${e.min}m`, e.plot].filter(Boolean).join(" \xB7 ")))) : empty(["Sin episodios", "No episodes"])
+      vm.eps.length ? wrapRow(vm.eps.map((e) => ({
+        type: "Card",
+        variant: "outlined",
+        flush: true,
+        key: "ep" + e.n,
+        children: [
+          ...e.still ? [{ type: "Image", url: fullImg(e.still), aspect: "16:9", fit: "cover", alt: e.title || `${e.n}` }] : [],
+          { type: "Column", padding: 12, gap: 4, children: [
+            { type: "Row", gap: 8, crossAxisAlignment: "center", children: [
+              txt(`${e.n}. ${e.title || ""}`, "h5", { flex: 1, maxLines: 2 }),
+              ...e.rating != null ? [{ type: "Badge", text: `\u2605 ${e.rating}`, color: "primary" }] : []
+            ] },
+            ...e.air || e.min ? [txt([e.air && fmtDate(e.air, langOf(ctx)), e.min && `${e.min}m`].filter(Boolean).join(" \xB7 "), "caption", { color: "muted" })] : [],
+            ...e.plot ? [txt(e.plot, void 0, { maxLines: 3 })] : []
+          ] }
+        ]
+      })), { compact: 12, medium: 6, expanded: 4 }) : empty(["Sin episodios", "No episodes"]),
+      ...vm.total > vm.eps.length ? [txt(`${vm.eps.length} de ${vm.total}`, "caption", { textEn: `${vm.eps.length} of ${vm.total}`, color: "muted" })] : []
     ].filter(Boolean)
   })
 };
@@ -1577,6 +1829,9 @@ var routes6 = {
   titleEpisodes: episodes2,
   titleNews: news,
   titleLists: lists,
+  titleQuotes: quotes,
+  titleGoofs: goofs,
+  titleSoundtracks: soundtracks,
   list
 };
 var setPlaying = (ev, playing) => {
@@ -1606,12 +1861,10 @@ __export(person_exports, {
 });
 var tabs7 = [];
 var events7 = {};
-var str2 = (v) => v == null ? "" : String(v);
-var cut2 = (s3, n) => str2(s3).length > n ? str2(s3).slice(0, n - 1) + "\u2026" : str2(s3);
+var str3 = (v) => v == null ? "" : String(v);
+var cut3 = (s3, n) => str3(s3).length > n ? str3(s3).slice(0, n - 1) + "\u2026" : str3(s3);
 var lang = (ctx) => ctx?.lang === "en" ? "en" : "es";
 var col = (children) => ({ type: "Column", gap: 16, children });
-var CREDITS = `query($id:ID!,$n:Int!){ name(id:$id){ credits(first:$n, filter:{excludeCategories:["self","thanks","archive_footage"]}){
-  edges{ node{ category{id text} title{ id ignoreUseGetUserPreferredTitleTxt: titleText{text} releaseYear{startYear: year} titleType{id canHaveEpisodes} ratingsSummary{aggregateRating} } } } } } }`;
 async function load4(id) {
   const [ov, aw] = await Promise.all([
     op("NameOverviewQuery", { nConst: id, limit: 3, professionsLimit: 5, knownForLimit: 8, isRedux: true }),
@@ -1654,88 +1907,135 @@ function view6(vm, ctx) {
     ])
   ]);
 }
-async function loadFilmography({ id }) {
-  const d = await gql(CREDITS, { id, n: 100 });
-  const groups = [];
+var GROUPS = `query($id:ID!){name(id:$id){creditGroupings(first:12){edges{node{grouping{groupingId text}}}}}}`;
+var CREDITS_BY = `query($id:ID!,$g:ID!,$n:Int!){name(id:$id){creditsV2(first:$n, filter:{creditLevelFilter:{groupings:[$g]}}){total edges{node{
+  title{id ignoreUseGetUserPreferredTitleTxt:titleText{text} releaseYear{startYear: year} releaseDate{year month day} primaryImage{url} titleType{id canHaveEpisodes}}
+  creditedRoles(first:1){edges{node{characters(first:1){edges{node{name}}}}}} }}}}}`;
+var PER_ROLE = 45;
+async function roleCredits(id, g) {
+  const d = await gql(CREDITS_BY, { id, g, n: PER_ROLE });
+  const c = d?.name?.creditsV2;
+  const now = /* @__PURE__ */ new Date();
+  const today = now.getUTCFullYear() * 1e4 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
   const seen = /* @__PURE__ */ new Set();
-  for (const c of edges(d?.name?.credits)) {
-    const t2 = c.title;
-    const title = t2?.ignoreUseGetUserPreferredTitleTxt?.text;
-    const k = c.category?.id + t2?.id;
-    if (!t2?.id || !title || seen.has(k)) continue;
-    seen.add(k);
-    let g = groups.find((x) => x.id === c.category?.id);
-    if (!g) groups.push(g = { id: c.category?.id, role: c.category?.text || "", items: [] });
-    g.items.push({ id: t2.id, t: title, y: t2.releaseYear?.startYear || 0, r: t2.ratingsSummary?.aggregateRating || 0 });
+  const items2 = [];
+  for (const e of edges(c)) {
+    const it = titleItem(e.title);
+    if (!it || seen.has(it.id)) continue;
+    seen.add(it.id);
+    const r = e.title.releaseDate;
+    const when = r?.year ? r.year * 1e4 + (r.month || 12) * 100 + (r.day || 31) : 0;
+    const ch = edges(edges(e.creditedRoles)[0]?.characters)[0]?.name;
+    items2.push({ ...slim(it), ...ch ? { c: cut3(ch, 40) } : {}, ...when > today ? { up: 1 } : {} });
   }
-  return { id, groups };
+  return { total: c?.total || items2.length, items: items2 };
 }
-function viewFilmography(vm) {
+async function loadFilmography({ id }) {
+  const d = await gql(GROUPS, { id });
+  const groups = edges(d?.name?.creditGroupings).map((n) => ({ id: n.grouping?.groupingId, text: n.grouping?.text })).filter((g) => g.id && g.text);
+  const sel = groups[0]?.id;
+  return { id, groups, sel, ...sel ? await roleCredits(id, sel) : { total: 0, items: [] } };
+}
+function viewFilmography(vm, ctx) {
   if (!vm.groups.length) return empty(["Sin cr\xE9ditos", "No credits"]);
-  return col(vm.groups.map((g) => textBlockList(g)));
+  const cell = (it) => ({
+    type: "Column",
+    key: "fc-" + it.id,
+    gap: 4,
+    span: { compact: 4, medium: 3, expanded: 2 },
+    children: [
+      card(fat(it), "small", "fl"),
+      ...it.up ? [{ type: "Badge", text: "Pr\xF3ximo", textEn: "Upcoming", color: "warning" }] : [],
+      ...it.c ? [{ type: "Text", text: it.c, style: "caption", color: "muted", maxLines: 2 }] : []
+    ]
+  });
+  return col([
+    chipsBar(vm.groups.map((g) => ({ id: g.id, label: g.text })), vm.sel, "personRole"),
+    vm.items.length ? { type: "Row", wrap: true, gap: 12, children: vm.items.map(cell) } : empty(["Sin cr\xE9ditos", "No credits"]),
+    ...vm.total > vm.items.length ? [{ type: "Text", text: `${vm.items.length} de ${vm.total}`, textEn: `${vm.items.length} of ${vm.total}`, style: "caption", color: "muted" }] : []
+  ]);
 }
-var textBlockList = (g) => ({
-  type: "Column",
-  gap: 8,
-  children: [
-    { type: "Text", text: g.role + " (" + g.items.length + ")", style: "h4" },
-    ...g.items.map((i, n) => ({
-      type: "ListTile",
-      key: g.id + n,
-      title: i.t,
-      subtitle: [i.y ? String(i.y) : "", i.r ? "\u2605 " + i.r : ""].filter(Boolean).join(" \xB7 "),
-      onTap: navTap("title", { id: i.id })
-    }))
-  ]
-});
-var overview = (id) => op("NameOverviewQuery", { nConst: id, limit: 1, professionsLimit: 1, knownForLimit: 1 });
+var BIO = `query($id:ID!){name(id:$id){nameText{text} primaryImage{url} bio{text{plainText}} birthName{text} height{displayableProperty{value{plainText}}} nickNames{text}
+  birthDate{date} birthLocation{text} deathDate{date} deathLocation{text}
+  spouses{spouse{asMarkdown{plainText}} current timeRange{displayableProperty{value{plainText}}}}
+  children: relations(first:8, filter:{relationshipTypes:[CHILDREN]}){edges{node{relationName{name{nameText{text}}}}}}
+  trademarks(first:6){edges{node{text{plainText}}}} quotes(first:4){edges{node{text{plainText}}}}}}`;
 async function loadBio({ id }) {
-  const n = (await overview(id))?.name || {};
-  const h = n.height?.displayableProperty?.value?.plainText;
-  return { id, bio: cut2(n.bio?.text?.plainText, 4e3), birthName: n.birthName?.text || "", height: h || "", akas: (n.akas?.edges || []).map((e) => e?.node?.text).filter(Boolean) };
+  const n = (await gql(BIO, { id }))?.name;
+  if (!n) throw kino.error("not_found", "name " + id, { userMessage: "No se encontr\xF3 a esta persona." });
+  return {
+    id,
+    name: n.nameText?.text,
+    image: n.primaryImage?.url ? shortImg(imageUrl(n.primaryImage.url, 300)) : void 0,
+    bio: cut3(n.bio?.text?.plainText, 4e3),
+    birthName: n.birthName?.text || "",
+    height: n.height?.displayableProperty?.value?.plainText || "",
+    akas: (n.nickNames || []).map((a) => a?.text).filter(Boolean).slice(0, 5),
+    born: n.birthDate?.date ? { d: n.birthDate.date, p: n.birthLocation?.text || "" } : void 0,
+    died: n.deathDate?.date ? { d: n.deathDate.date, p: n.deathLocation?.text || "" } : void 0,
+    spouses: (n.spouses || []).map((s3) => {
+      const y = s3.timeRange?.displayableProperty?.value?.plainText;
+      const nm = s3.spouse?.asMarkdown?.plainText;
+      return y ? `${nm} (${y})` : nm;
+    }).filter(Boolean).slice(0, 5),
+    kids: edges(n.children).map((e) => e.relationName?.name?.nameText?.text).filter(Boolean).slice(0, 8),
+    marks: edges(n.trademarks).map((t2) => cut3(t2.text?.plainText, 200)).filter(Boolean),
+    quotes: edges(n.quotes).map((t2) => cut3(t2.text?.plainText, 450)).filter(Boolean)
+  };
 }
-var viewBio = (vm) => {
-  const rows = [];
-  if (vm.birthName) rows.push(textBlock(["Nombre de nacimiento", "Birth name"], vm.birthName));
-  if (vm.height) rows.push(textBlock(["Estatura", "Height"], vm.height));
-  if (vm.bio) rows.push(textBlock(["Biograf\xEDa", "Biography"], vm.bio));
-  return rows.length ? col(rows) : empty(["Sin biograf\xEDa", "No biography"]);
-};
+function viewBio(vm, ctx) {
+  const l = lang(ctx);
+  const place2 = (x) => fmtDate(x.d, l) + (x.p ? " \xB7 " + x.p : "");
+  const facts = [
+    vm.born && { k: ["Nacimiento", "Born"], v: place2(vm.born) },
+    vm.died && { k: ["Fallecimiento", "Died"], v: place2(vm.died) },
+    { k: ["Nombre de nacimiento", "Birth name"], v: vm.birthName },
+    { k: ["Estatura", "Height"], v: vm.height },
+    { k: ["Apodos", "Nicknames"], v: vm.akas.join(", ") },
+    { k: ["Pareja", "Spouses"], v: vm.spouses.join("\n") },
+    { k: ["Hijos", "Children"], v: vm.kids.join(", ") }
+  ].filter((f) => f && f.v);
+  const paras = paragraphs(vm.bio);
+  if (!facts.length && !paras.length && !vm.marks.length && !vm.quotes.length) return empty(["Sin biograf\xEDa", "No biography"]);
+  return col([
+    { type: "Row", gap: 16, crossAxisAlignment: "center", children: [
+      { type: "CircleAvatar", radius: 40, ...vm.image ? { image: fullImg(vm.image) } : {}, text: str3(vm.name).slice(0, 2).toUpperCase(), labelText: str3(vm.name) },
+      { type: "Text", text: str3(vm.name), style: "h2", flex: 1 }
+    ] },
+    ...facts.length ? [kvRows(facts, { key: "bio-facts" })] : [],
+    ...paras.length ? [sectionTitle(["Biograf\xEDa", "Biography"]), ...paras.map((p) => ({ type: "Text", text: p }))] : [],
+    ...vm.marks.length ? [sectionTitle(["Rasgos distintivos", "Trademarks"]), ...vm.marks.map((m, i) => factCard(m, "bio-m" + i))] : [],
+    ...vm.quotes.length ? [sectionTitle(["Frases", "Quotes"]), ...vm.quotes.map((q, i) => factCard(q, "bio-q" + i))] : []
+  ]);
+}
 async function loadAwards({ id }) {
   const d = await op("NameAwardsQuery", { nConst: id, limit: 60, after: "" });
   const items2 = edges(d?.name?.awardNominations).map((n) => {
     const ent = n.awardedEntities || {};
     const t2 = (ent.awardTitles || ent.secondaryAwardTitles || [])[0]?.title;
     return {
-      ev: n.award?.eventEdition?.event?.text || n.award?.awardName || "",
+      ev: cut3(n.award?.eventEdition?.event?.text || n.award?.awardName, 60),
       y: n.award?.eventEdition?.year || 0,
-      cat: n.category?.text || "",
+      cat: cut3(n.category?.text, 100),
       win: !!n.isWinner,
       tid: t2?.id,
-      t: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
+      t: cut3(t2?.ignoreUseGetUserPreferredTitleTxt?.text, 80)
     };
-  });
+  }).sort((a, b) => b.win - a.win || b.y - a.y).slice(0, 40);
   return { id, items: items2 };
 }
-var viewAwards = (vm, ctx) => !vm.items.length ? empty(["Sin premios", "No awards"]) : entryList(vm.items.map((a) => ({
-  title: `${a.ev} ${a.y || ""}`.trim() + (a.cat ? " \xB7 " + a.cat : ""),
-  subtitle: [a.win ? lang(ctx) === "en" ? "Winner" : "Ganador" : lang(ctx) === "en" ? "Nominee" : "Nominado", a.t].filter(Boolean).join(" \xB7 "),
-  onTap: a.tid ? navTap("title", { id: a.tid }) : void 0
-})));
+var viewAwards = (vm, ctx) => !vm.items.length ? empty(["Sin premios", "No awards"]) : awardGroups(vm.items, { lang: lang(ctx), key: "pa" });
 async function loadTrivia({ id }) {
   const d = await op("NameTriviaQuery", { id, limit: 30, after: "" });
-  return { id, items: edges(d?.name?.trivia).map((n) => cut2(n.text?.plainText, 500)).filter(Boolean) };
+  return { id, items: edges(d?.name?.trivia).map((n) => cut3(n.text?.plainText, 450)).filter(Boolean).slice(0, 20) };
 }
-var viewTrivia = (vm) => vm.items.length ? col(vm.items.map((t2) => ({ type: "Text", text: t2 }))) : empty(["Sin curiosidades", "No trivia"]);
+var viewTrivia = (vm) => vm.items.length ? col(vm.items.map((t2, i) => factCard(t2, "pt" + i))) : empty(["Sin curiosidades", "No trivia"]);
+var NEWS = `query($id:ID!){name(id:$id){news(first:12){edges{node{id articleTitle{plainText} date byline source{homepage{label}} image{url}}}}}}`;
 async function loadNews({ id }) {
-  const d = await op("NameRelatedNewsQuery", { nconst: id, limit: 15, after: "" });
-  return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut2(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str2(n.date).slice(0, 10) })).filter((n) => n.id && n.t) };
+  const d = await gql(NEWS, { id });
+  return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut3(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str3(n.date).slice(0, 10), ...n.image?.url ? { img: shortImg(imageUrl(n.image.url, 480)) } : {} })).filter((n) => n.id && n.t) };
 }
-var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : entryList(vm.items.map((n) => ({
-  title: n.t,
-  subtitle: [n.s, n.d && fmtDate(n.d, lang(ctx))].filter(Boolean).join(" \xB7 "),
-  onTap: navTap("article", { id: n.id })
-})));
+var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : { type: "Row", wrap: true, gap: 12, children: vm.items.map((n, i) => ({ ...newsCard(n, lang(ctx), "pn" + i), span: { compact: 12, expanded: 4 } })) };
 var routes7 = {
   person: { load: ({ id }) => load4(id), view: view6 },
   personBio: { load: loadBio, view: viewBio },
@@ -1744,6 +2044,17 @@ var routes7 = {
   personTrivia: { load: loadTrivia, view: viewTrivia },
   personNews: { load: loadNews, view: viewNews }
 };
+Object.assign(events7, {
+  // Role chip: load that role's credits into the current route's own vm.
+  async personRole(ev) {
+    const r = ev.route;
+    const key = vmKey(r.name, r.params);
+    const vm = ev.state?.vm?.[key];
+    const g = String(ev.arg ?? ev.value ?? "");
+    if (!vm || !vm.groups.some((x) => x.id === g)) return null;
+    return { state: saveVm(ev.state, key, { ...vm, sel: g, ...await roleCredits(r.params.id, g) }, [key]) };
+  }
+});
 
 // src/screen/media.js
 var media_exports = {};
@@ -1910,13 +2221,13 @@ async function screen(ctx) {
     const r = routes9[route.name];
     const vm2 = state.vm?.[vmKey(route.name, route.params)];
     const body2 = !r ? empty(["Pantalla no disponible", "Screen not available"]) : vm2 == null ? errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm2, ctx);
-    return scaffold(ctx, { body: body2, back: true, scrollId: vmKey(route.name, route.params) });
+    return scaffold(ctx, { title: vm2 != null && r?.title ? r.title(vm2, ctx) : void 0, body: body2, back: true, scrollId: vmKey(route.name, route.params), search: route.name !== "search" });
   }
   const tb = tabById(state.tab);
   const tabList = tabs9.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
   const body = !tb ? empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? errorView(["No se pudo cargar", "Could not load"]) : skeleton();
-  return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main" });
+  return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main", search: tb?.id !== "search" });
 }
 var parseArg = (a) => {
   if (typeof a === "string" && /^[{[]/.test(a)) {

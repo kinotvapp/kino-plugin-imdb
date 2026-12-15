@@ -62,7 +62,7 @@ test("home root in immersive phone keeps all 5 tabs", () => {
   const t = ok(ui.scaffold(imm, { body: home.view(hv, imm), tabs, currentTab: "t1" }));
   assert.equal(t.immersive, true);
   assert.equal(t.bottomNavigationBar.items.length, 5);
-  assert.equal(find(t, (n) => n.type === "IconButton").length, 0, "root has no Back");
+  assert.deepEqual(find(t, (n) => n.type === "IconButton").map((x) => x.n.icon), ["search"], "root has no Back, only search");
 });
 
 test("body scroll key is per route: same route same key, different routes differ", () => {
