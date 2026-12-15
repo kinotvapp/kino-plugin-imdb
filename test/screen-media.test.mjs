@@ -4,7 +4,8 @@ import { checkScreenTree } from "../sdk/screen.mjs";
 import { setupKino } from "./helpers.mjs";
 
 await setupKino({ fixture: "screen-media" });
-const { screen, screenEvent, vmKey } = await import("../src/screen/index.js");
+const { screen, screenEvent } = await import("../src/screen/index.js");
+const { vmKey } = await import("../src/screen/state.js");
 
 const walk = (n, f) => { if (n && typeof n === "object") { f(n); for (const v of Object.values(n)) walk(v, f); } };
 const all = (tree, type) => { const out = []; walk(tree, (n) => n.type === type && out.push(n)); return out; };

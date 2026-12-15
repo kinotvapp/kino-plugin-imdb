@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { checkScreenTree } from "../sdk/screen.mjs";
 
 globalThis.kino = { lang: "es" };
-const { screen, screenEvent, register, vmKey, pruneState, saveVm, tabKey } = await import("../src/screen/index.js");
+const { screen, screenEvent, register } = await import("../src/screen/index.js");
+const { vmKey, pruneState, saveVm, tabKey } = await import("../src/screen/state.js");
 const ui = await import("../src/screen/ui.js");
 
 const ok = (node, device = "phone") => {

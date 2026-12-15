@@ -12,7 +12,8 @@ globalThis.Date = class extends RealDate {
 };
 
 await setupKino({ fixture: "screen-title" });
-const { screen, screenEvent, vmKey } = await import("../src/screen/index.js");
+const { screen, screenEvent } = await import("../src/screen/index.js");
+const { vmKey } = await import("../src/screen/state.js");
 const T = (await import("../src/screen/title.js")).routes;
 const C = await import("../src/catalog.js");
 

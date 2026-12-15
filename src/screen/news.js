@@ -1,7 +1,7 @@
 // Noticias tab (paged by category) + article route.
 import { op } from "../net.js";
 import { imageUrl, fmtDate } from "../parse.js";
-import { saveVm, tabKey } from "./index.js";
+import { saveVm, tabKey } from "./state.js";
 import { tap, navTap, button, chipsBar, entryList, empty } from "./ui.js";
 
 const PAGE = 20;

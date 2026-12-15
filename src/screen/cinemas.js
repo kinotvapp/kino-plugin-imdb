@@ -1,7 +1,7 @@
 // Cines tab (nearby theaters from the postalCode/country settings) + theater and showtimes routes.
 import { op, cached } from "../net.js";
 import { edges } from "../parse.js";
-import { saveVm, tabKey, vmKey } from "./index.js";
+import { saveVm, tabKey, vmKey } from "./state.js";
 import { navTap, entryList, empty, textBlock } from "./ui.js";
 
 const RADIUS = 20000;

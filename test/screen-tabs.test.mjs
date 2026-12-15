@@ -7,7 +7,8 @@ import { checkScreenTree } from "../sdk/screen.mjs";
 const NOW = Date.parse("2026-12-15T12:00:00Z");
 Date.now = () => NOW;
 await setupKino({ fixture: "screen-tabs" });
-const { screen, screenEvent, tabKey, vmKey } = await import("../src/screen/index.js");
+const { screen, screenEvent } = await import("../src/screen/index.js");
+const { tabKey, vmKey } = await import("../src/screen/state.js");
 const { splitSuggest } = await import("../src/screen/search.js");
 
 const ok = (node) => {

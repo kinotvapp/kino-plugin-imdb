@@ -2,7 +2,7 @@
 import { gql } from "../net.js";
 import { titleItem, personItem, imageUrl, fmtRuntime, fmtVotes, fmtMoney, fmtDate, edges } from "../parse.js";
 import { seasonsOf, seasonEpisodes } from "../catalog.js";
-import { saveVm, vmKey } from "./index.js";
+import { saveVm, vmKey } from "./state.js";
 import { navTap, tap, button, watchButton, titleRow, titleGridView, personRow, hero, chipsBar, entryList, textBlock, empty } from "./ui.js";
 
 const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
