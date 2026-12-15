@@ -85,10 +85,49 @@ export function personRow(title, people, { key } = {}) {
   return { type: "Column", gap: 8, children: [header(title), hscroll(tiles)] };
 }
 
-export function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
+const SIZES = [16, 24, 32, 40, 48]; // height scale, to clear insets.bottom
+const EDGE = "hero-edge";
+const edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
+const bar = (h, o) => ({ type: "Column", height: h, opacity: o, background: "surface", positioned: { left: 0, right: 0, bottom: 0 }, children: [] });
+
+const VIDEO = (ref) => ({ type: "video", key: "hero-video", source: { ref }, aspect: "16:9" });
+const info = ({ title, subtitle, text: body, chips, buttons }) => [
+  { type: "Text", text: str(title), style: "h1" },
+  ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : []),
+  ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
+  ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
+  ...(buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []),
+];
+const playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tráiler", "Watch trailer"), onPressed: play });
+const stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
+
+// Full-bleed phone hero (heroCard has no edge-to-edge option): picture + stepped dark scrims (no gradient node) + content at the bottom.
+// Playing: a Column (key EDGE) with a bar for Back/close, the inline video and the info below it; scaffold() adds the top spacer and Back.
+function edgeHero({ image, play, stop, video, ...o }) {
+  if (video) {
+    return { type: "Column", key: EDGE, gap: 8, children: [
+      { type: "Row", key: "hero-bar", gap: 8, children: [stopBtn(stop)] }, VIDEO(video), { type: "Column", gap: 8, padding: 16, children: info(o) },
+    ] };
+  }
+  return {
+    type: "Stack", key: EDGE, children: [
+      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(o.title) },
+      { ...bar(240, 0.4) }, { ...bar(120, 0.4) },
+      ...(play ? [{ type: "Column", crossAxisAlignment: "center", mainAxisAlignment: "center", positioned: { left: 0, right: 0, top: 0, bottom: 0 }, children: [playBtn(play)] }] : []),
+      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: info(o) },
+    ],
+  };
+}
+
+// play: action that starts the inline trailer; video: the trailer's ref while playing (swaps the picture); stop: action to go back.
+export function hero(ctx, { image, title, subtitle, text: body, chips, buttons, play, stop, video } = {}) {
   const btns = (buttons || []).slice(0, 2);
+  if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
+  const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["▶ Ver tráiler", "▶ Watch trailer"], play, { primary: true }) : null;
+  const all = [...(tog ? [tog] : []), ...btns].slice(0, 3);
   if (!isTv(ctx)) {
-    return { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(btns.length ? { buttons: btns } : {}) };
+    const card = { type: "heroCard", title: str(title), ...(image ? { image } : {}), ...(body || subtitle ? { text: str(body || subtitle) } : {}), ...(all.length ? { buttons: all } : {}) };
+    return video ? { type: "Column", gap: 8, children: [card, VIDEO(video)] } : card;
   }
   // TV: header driven by focus when Kino supports it (caps), else fixed. The first button carries the initial focusData.
   const slots = ctx.caps?.includes("focusDetails");
@@ -96,12 +135,12 @@ export function hero(ctx, { image, title, subtitle, text: body, chips, buttons }
   const fd = { title: str(title), ...(subtitle ? { subtitle: str(subtitle) } : {}), ...(str(image).startsWith("https://") ? { backdrop: image } : {}) };
   return {
     type: "Column", gap: 12, children: [
-      ...(image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s("backdrop") }] : []),
+      ...(video ? [VIDEO(video)] : image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s("backdrop") }] : []),
       { type: "Text", text: str(title), style: "h1", ...s("title") },
       ...(subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s("subtitle") }] : []),
       ...(chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : []),
       ...(body ? [{ type: "Text", text: str(body), maxLines: 4 }] : []),
-      ...(btns.length ? [{ type: "Row", gap: 8, children: slots ? btns.map((b, i) => (i === 0 ? { ...b, focusData: fd } : b)) : btns }] : []),
+      ...(all.length ? [{ type: "Row", gap: 8, children: slots ? all.map((b, i) => (i === 0 ? { ...b, focusData: fd } : b)) : all }] : []),
     ],
   };
 }
@@ -118,6 +157,16 @@ export function entryList(entries, { key } = {}) {
   return {
     type: "Column", children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
       type: "ListTile", key: `${key ?? "list"}-${i}`, ...loc("title", e.title), ...(e.subtitle ? loc("subtitle", e.subtitle) : {}), onTap: e.onTap,
+    })),
+  };
+}
+
+// Section links as a 2-column grid of pill buttons (4 on a TV): entries = [{title:[es,en], onTap}].
+export function linkGrid(entries, { key } = {}) {
+  return {
+    type: "Row", wrap: true, gap: 8, children: (entries || []).slice(0, 12).map((e, i) => ({
+      type: "Button", variant: "secondary", key: `${key ?? "links"}-${i}`, ...loc("labelText", e.title), onPressed: e.onTap,
+      fill: true, borderRadius: "full", span: { compact: 6, expanded: 3 },
     })),
   };
 }
@@ -145,25 +194,55 @@ export const errorView = (msg) => ({
 
 const TAB_ICONS = ["home", "star", "search", "list", "tv"];
 // A ListView/scroll body scrolls itself (keeps lazy loading); anything else goes in one vertical scroll.
-const scroll = (body, pad) => (body.type === "ListView" || body.type === "SingleChildScrollView"
-  ? { ...body, flex: 1 }
-  : { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] });
+// Kino keeps a scroll's offset per key, so each route/tab gets its own (a Kino key is [A-Za-z0-9._~-]{1,128}).
+export const scrollKey = (k) => {
+  const c = str(k).replace(/[^A-Za-z0-9._~-]/g, "_");
+  if (c.length <= 128) return c || "body";
+  let h = 5381;
+  for (let i = 0; i < c.length; i++) h = ((h * 33) ^ c.charCodeAt(i)) >>> 0;
+  return c.slice(0, 118) + "~" + h.toString(36).slice(0, 9);
+};
+const scroll = (body, pad, sk) => (body.type === "ListView" || body.type === "SingleChildScrollView"
+  ? { ...body, flex: 1, ...(sk ? { key: scrollKey(sk) } : {}) }
+  : { type: "SingleChildScrollView", flex: 1, ...(sk ? { key: scrollKey(sk) } : {}), children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] });
+
+const navBar = (nav, currentTab) => ({
+  type: "NavigationBar", value: currentTab || nav[0].id, onChanged: "tab",
+  items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) })),
+});
 
 // tabs: [{id, label:[es,en], icon?}]. back: true on pushed routes (leading pops), else leading closes the screen.
-export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
+export function scaffold(ctx, { title, body, tabs, currentTab, back, scrollId } = {}) {
   const ts = tabs || [];
   const name = title || "IMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
     const nav = ts.slice(0, 5);
     return {
       type: "Scaffold", immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...(nav.length >= 2 ? {
-        bottomNavigationBar: {
-          type: "NavigationBar", value: currentTab || nav[0].id, onChanged: "tab",
-          items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) })),
-        },
+        bottomNavigationBar: navBar(nav, currentTab),
       } : {}),
+    };
+  }
+  const first = body.type === "Column" && body.children?.[0];
+  if (edgeOk(ctx) && first?.key === EDGE) {
+    // Phone edge to edge: the hero has no side padding, the rest keeps 16. Back floats top-start over the picture, below the status bar.
+    const inset = ctx.insets?.top || 0;
+    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atrás", "Back"), onPressed: "back" };
+    let hero;
+    if (first.type === "Column") { // playing: spacer under the status bar, Back before the close-video control
+      const [bar, ...rest] = first.children;
+      hero = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar, children: [...(back ? [backBtn] : []), ...bar.children] }, ...rest] };
+    } else {
+      const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
+      hero = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...(back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : [])] };
+    }
+    const nav = back ? [] : ts.slice(0, 5);
+    return {
+      type: "Scaffold", immersive: true,
+      body: { type: "SingleChildScrollView", flex: 1, ...(scrollId ? { key: scrollKey(scrollId) } : {}), children: [{ type: "Column", gap: 16, children: [hero, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
+      ...(nav.length >= 2 ? { bottomNavigationBar: navBar(nav, currentTab) } : {}),
     };
   }
   return {
@@ -175,6 +254,6 @@ export function scaffold(ctx, { title, body, tabs, currentTab, back } = {}) {
         : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...(ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}),
     },
-    body: scroll(body, 16),
+    body: scroll(body, 16, scrollId),
   };
 }

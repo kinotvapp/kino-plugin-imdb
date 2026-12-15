@@ -595,10 +595,48 @@ function personRow(title, people, { key } = {}) {
   }));
   return { type: "Column", gap: 8, children: [header(title), hscroll(tiles)] };
 }
-function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
+var SIZES = [16, 24, 32, 40, 48];
+var EDGE = "hero-edge";
+var edgeOk = (ctx) => !isTv(ctx) && !!ctx?.caps?.includes("immersive");
+var bar = (h, o) => ({ type: "Column", height: h, opacity: o, background: "surface", positioned: { left: 0, right: 0, bottom: 0 }, children: [] });
+var VIDEO = (ref) => ({ type: "video", key: "hero-video", source: { ref }, aspect: "16:9" });
+var info = ({ title, subtitle, text: body, chips, buttons }) => [
+  { type: "Text", text: str(title), style: "h1" },
+  ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption" }] : [],
+  ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
+  ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
+  ...buttons.length ? [{ type: "Row", gap: 8, children: buttons }] : []
+];
+var playBtn = (play) => ({ type: "IconButton", icon: "play", size: "large", ...lbl("Ver tr\xE1iler", "Watch trailer"), onPressed: play });
+var stopBtn = (stop) => ({ type: "IconButton", icon: "close", ...lbl("Cerrar video", "Close video"), onPressed: stop });
+function edgeHero({ image, play, stop, video, ...o }) {
+  if (video) {
+    return { type: "Column", key: EDGE, gap: 8, children: [
+      { type: "Row", key: "hero-bar", gap: 8, children: [stopBtn(stop)] },
+      VIDEO(video),
+      { type: "Column", gap: 8, padding: 16, children: info(o) }
+    ] };
+  }
+  return {
+    type: "Stack",
+    key: EDGE,
+    children: [
+      { type: "Image", url: image, aspect: "4:5", fit: "cover", focus: "top", alt: str(o.title) },
+      { ...bar(240, 0.4) },
+      { ...bar(120, 0.4) },
+      ...play ? [{ type: "Column", crossAxisAlignment: "center", mainAxisAlignment: "center", positioned: { left: 0, right: 0, top: 0, bottom: 0 }, children: [playBtn(play)] }] : [],
+      { type: "Column", gap: 8, padding: 16, positioned: { left: 0, right: 0, bottom: 0 }, children: info(o) }
+    ]
+  };
+}
+function hero(ctx, { image, title, subtitle, text: body, chips, buttons, play, stop, video } = {}) {
   const btns = (buttons || []).slice(0, 2);
+  if (edgeOk(ctx) && str(image).startsWith("https://")) return edgeHero({ image, title, subtitle, text: body, chips, buttons: btns, play, stop, video });
+  const tog = video ? button(["Cerrar video", "Close video"], stop) : play ? button(["\u25B6 Ver tr\xE1iler", "\u25B6 Watch trailer"], play, { primary: true }) : null;
+  const all = [...tog ? [tog] : [], ...btns].slice(0, 3);
   if (!isTv(ctx)) {
-    return { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...btns.length ? { buttons: btns } : {} };
+    const card2 = { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...all.length ? { buttons: all } : {} };
+    return video ? { type: "Column", gap: 8, children: [card2, VIDEO(video)] } : card2;
   }
   const slots = ctx.caps?.includes("focusDetails");
   const s3 = (name) => slots ? { focusSlot: name } : {};
@@ -607,12 +645,12 @@ function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) 
     type: "Column",
     gap: 12,
     children: [
-      ...image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s3("backdrop") }] : [],
+      ...video ? [VIDEO(video)] : image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s3("backdrop") }] : [],
       { type: "Text", text: str(title), style: "h1", ...s3("title") },
       ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s3("subtitle") }] : [],
       ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
       ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
-      ...btns.length ? [{ type: "Row", gap: 8, children: slots ? btns.map((b, i) => i === 0 ? { ...b, focusData: fd } : b) : btns }] : []
+      ...all.length ? [{ type: "Row", gap: 8, children: slots ? all.map((b, i) => i === 0 ? { ...b, focusData: fd } : b) : all }] : []
     ]
   };
 }
@@ -634,6 +672,23 @@ function entryList(entries, { key } = {}) {
       ...loc("title", e.title),
       ...e.subtitle ? loc("subtitle", e.subtitle) : {},
       onTap: e.onTap
+    }))
+  };
+}
+function linkGrid(entries, { key } = {}) {
+  return {
+    type: "Row",
+    wrap: true,
+    gap: 8,
+    children: (entries || []).slice(0, 12).map((e, i) => ({
+      type: "Button",
+      variant: "secondary",
+      key: `${key ?? "links"}-${i}`,
+      ...loc("labelText", e.title),
+      onPressed: e.onTap,
+      fill: true,
+      borderRadius: "full",
+      span: { compact: 6, expanded: 3 }
     }))
   };
 }
@@ -663,8 +718,21 @@ var errorView = (msg) => ({
   ]
 });
 var TAB_ICONS = ["home", "star", "search", "list", "tv"];
-var scroll = (body, pad) => body.type === "ListView" || body.type === "SingleChildScrollView" ? { ...body, flex: 1 } : { type: "SingleChildScrollView", flex: 1, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] };
-function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
+var scrollKey = (k) => {
+  const c = str(k).replace(/[^A-Za-z0-9._~-]/g, "_");
+  if (c.length <= 128) return c || "body";
+  let h = 5381;
+  for (let i = 0; i < c.length; i++) h = (h * 33 ^ c.charCodeAt(i)) >>> 0;
+  return c.slice(0, 118) + "~" + h.toString(36).slice(0, 9);
+};
+var scroll = (body, pad, sk) => body.type === "ListView" || body.type === "SingleChildScrollView" ? { ...body, flex: 1, ...sk ? { key: scrollKey(sk) } : {} } : { type: "SingleChildScrollView", flex: 1, ...sk ? { key: scrollKey(sk) } : {}, children: [{ type: "Column", padding: pad, gap: 16, children: [body] }] };
+var navBar = (nav, currentTab) => ({
+  type: "NavigationBar",
+  value: currentTab || nav[0].id,
+  onChanged: "tab",
+  items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) }))
+});
+function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back, scrollId } = {}) {
   const ts = tabs10 || [];
   const name = title || "IMDb";
   if (isTv(ctx) && ctx.caps?.includes("immersive")) {
@@ -672,15 +740,30 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
     return {
       type: "Scaffold",
       immersive: true,
-      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0)] },
+      body: { type: "Column", padding: 24, gap: 8, children: [{ ...text(name, { style: "h2" }) }, scroll(body, 0, scrollId)] },
       ...nav.length >= 2 ? {
-        bottomNavigationBar: {
-          type: "NavigationBar",
-          value: currentTab || nav[0].id,
-          onChanged: "tab",
-          items: nav.map((tb, i) => ({ key: tb.id, icon: tb.icon || TAB_ICONS[i % TAB_ICONS.length], ...loc("label", tb.label) }))
-        }
+        bottomNavigationBar: navBar(nav, currentTab)
       } : {}
+    };
+  }
+  const first = body.type === "Column" && body.children?.[0];
+  if (edgeOk(ctx) && first?.key === EDGE) {
+    const inset = ctx.insets?.top || 0;
+    const backBtn = { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" };
+    let hero2;
+    if (first.type === "Column") {
+      const [bar2, ...rest] = first.children;
+      hero2 = { ...first, children: [{ type: "SizedBox", height: SIZES.find((x) => x >= inset) ?? 48 }, { ...bar2, children: [...back ? [backBtn] : [], ...bar2.children] }, ...rest] };
+    } else {
+      const topBar = { type: "Column", height: 120, opacity: 0.4, background: "surface", positioned: { left: 0, right: 0, top: 0 }, children: [] };
+      hero2 = { ...first, children: [first.children[0], topBar, ...first.children.slice(1), ...back ? [{ ...backBtn, positioned: { top: inset, left: 8 } }] : []] };
+    }
+    const nav = back ? [] : ts.slice(0, 5);
+    return {
+      type: "Scaffold",
+      immersive: true,
+      body: { type: "SingleChildScrollView", flex: 1, ...scrollId ? { key: scrollKey(scrollId) } : {}, children: [{ type: "Column", gap: 16, children: [hero2, { type: "Column", padding: 16, gap: 16, children: body.children.slice(1) }, { type: "SizedBox", height: SIZES.find((x) => x >= (ctx.insets?.bottom || 0)) ?? 48 }] }] },
+      ...nav.length >= 2 ? { bottomNavigationBar: navBar(nav, currentTab) } : {}
     };
   }
   return {
@@ -693,7 +776,7 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
       leading: back ? { type: "IconButton", icon: "arrow_back", ...lbl("Atr\xE1s", "Back"), onPressed: "back" } : { type: "IconButton", icon: "close", ...lbl("Cerrar", "Close"), onPressed: { close: true } },
       ...ts.length >= 2 && !back ? { bottom: { type: "TabBar", key: "tabs", value: currentTab || ts[0].id, onChanged: "tab", tabs: ts.map((tb) => ({ value: tb.id, ...loc("label", tb.label) })) } } : {}
     },
-    body: scroll(body, 16)
+    body: scroll(body, 16, scrollId)
   };
 }
 
@@ -1267,7 +1350,6 @@ function viewTitle(vm, ctx) {
   const id = vm.id;
   const sub2 = [vm.orig, vm.year && (vm.endYear ? `${vm.year}\u2013${vm.endYear}` : vm.year), vm.cert, vm.runtime, (vm.genres || []).join(", ")].filter(Boolean).join(" \xB7 ");
   const buttons = [
-    ...vm.trailer ? [button(["Ver tr\xE1iler", "Watch trailer"], navTap("trailer", { videoId: vm.trailer }))] : [],
     watchButton(id, vm.kind)
   ];
   const rate = vm.rating != null && `\u2605 ${vm.rating}${vm.votes ? ` (${vm.votes})` : ""}`;
@@ -1301,13 +1383,19 @@ function viewTitle(vm, ctx) {
     type: "Column",
     gap: 16,
     children: [
-      hero(ctx, { image: vm.image, title: vm.title, subtitle: sub2, buttons }),
+      hero(ctx, {
+        image: vm.image,
+        title: vm.title,
+        subtitle: sub2,
+        buttons,
+        ...vm.trailer ? vm.playing ? { video: trailerRef(vm.trailer), stop: tap("titleStop", { id }) } : { play: tap("titlePlay", { id }) } : {}
+      }),
       hscroll2(chips),
       hscroll2(actions),
       vm.plot && textBlock(["Sinopsis", "Plot"], vm.plot),
       vm.directors?.length ? textBlock(vm.kind === "series" ? ["Creaci\xF3n", "Created by"] : ["Direcci\xF3n", "Directed by"], vm.directors.join(", ")) : null,
       vm.cast?.length ? personRow(["Reparto", "Cast"], vm.cast.slice(0, 15)) : null,
-      entryList(entries),
+      linkGrid(entries),
       vm.similar?.length ? titleRow(["M\xE1s como esta", "More like this"], vm.similar.map(fat)) : null
     ].filter(Boolean)
   };
@@ -1491,7 +1579,15 @@ var routes6 = {
   titleLists: lists,
   list
 };
+var setPlaying = (ev, playing) => {
+  const key = vmKey(ev.route.name, ev.route.params);
+  const vm = ev.state?.vm?.[key];
+  return vm ? { state: saveVm(ev.state, key, { ...vm, playing }, [key]) } : null;
+};
 var events6 = {
+  // Inline trailer: flag the current route's vm; view() swaps the picture for the video (or back).
+  titlePlay: (ev) => setPlaying(ev, true),
+  titleStop: (ev) => setPlaying(ev, false),
   // Season chip: reload the chosen season into the current route's own vm.
   titleSeason: async (ev) => {
     const r = ev.route;
@@ -1549,7 +1645,7 @@ function view6(vm, ctx) {
   return col([
     hero(ctx, { image: vm.image, title: vm.name, subtitle: vm.profs.join(", "), text: facts.join("\n"), chips: vm.profs.slice(0, 3), buttons: [gallery, videos] }),
     ...vm.known.length ? [titleRow(["Conocido por", "Known for"], vm.known)] : [],
-    entryList([
+    linkGrid([
       sub("Biograf\xEDa", "Biography", "personBio", vm.id),
       sub("Filmograf\xEDa", "Filmography", "personFilmography", vm.id),
       sub("Premios", "Awards", "personAwards", vm.id),
@@ -1801,8 +1897,10 @@ async function openRoute(ev, name, params, { push = true, force = false, started
   const state = ev.state || {};
   const key = vmKey(name, params);
   let patch;
-  if (!force && state.vm && state.vm[key] != null) patch = put(state, key, state.vm[key], [keyOfRoute(ev.route, state)]);
-  else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
+  if (!force && state.vm && state.vm[key] != null) {
+    const cached2 = state.vm[key];
+    patch = put(state, key, cached2.playing ? { ...cached2, playing: false } : cached2, [keyOfRoute(ev.route, state)]);
+  } else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
   return { state: { ...patch, err: null }, ...push ? { route: { push: name, params: params || {} } } : {} };
 }
 async function screen(ctx) {
@@ -1812,13 +1910,13 @@ async function screen(ctx) {
     const r = routes9[route.name];
     const vm2 = state.vm?.[vmKey(route.name, route.params)];
     const body2 = !r ? empty(["Pantalla no disponible", "Screen not available"]) : vm2 == null ? errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm2, ctx);
-    return scaffold(ctx, { body: body2, back: true });
+    return scaffold(ctx, { body: body2, back: true, scrollId: vmKey(route.name, route.params) });
   }
   const tb = tabById(state.tab);
   const tabList = tabs9.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
   const body = !tb ? empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? errorView(["No se pudo cargar", "Could not load"]) : skeleton();
-  return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id });
+  return scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main" });
 }
 var parseArg = (a) => {
   if (typeof a === "string" && /^[{[]/.test(a)) {

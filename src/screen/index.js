@@ -65,7 +65,10 @@ async function openRoute(ev, name, params, { push = true, force = false, started
   const state = ev.state || {};
   const key = vmKey(name, params);
   let patch;
-  if (!force && state.vm && state.vm[key] != null) patch = put(state, key, state.vm[key], [keyOfRoute(ev.route, state)]);
+  if (!force && state.vm && state.vm[key] != null) {
+    const cached = state.vm[key]; // reopening a route never resumes an inline trailer (false, not deleted: patches may deep-merge)
+    patch = put(state, key, cached.playing ? { ...cached, playing: false } : cached, [keyOfRoute(ev.route, state)]);
+  }
   else patch = put(state, key, await (started || r.load(params || {}, ctxOf(ev, { name, params: params || {} }))), [keyOfRoute(ev.route, state)]);
   return { state: { ...patch, err: null }, ...(push ? { route: { push: name, params: params || {} } } : {}) };
 }
@@ -77,13 +80,13 @@ export async function screen(ctx) {
     const r = routes[route.name];
     const vm = state.vm?.[vmKey(route.name, route.params)];
     const body = !r ? ui.empty(["Pantalla no disponible", "Screen not available"]) : vm == null ? ui.errorView(["Toca para recargar", "Tap to reload"]) : r.view(vm, ctx);
-    return ui.scaffold(ctx, { body, back: true });
+    return ui.scaffold(ctx, { body, back: true, scrollId: vmKey(route.name, route.params) });
   }
   const tb = tabById(state.tab);
   const tabList = tabs.map((x) => ({ id: x.id, label: x.label, icon: x.icon }));
   const vm = tb ? state.vm?.[tabKey(tb.id)] : null;
   const body = !tb ? ui.empty(["Sin contenido", "No content"]) : vm != null ? tb.view(vm, ctx) : state.err || state.loaded ? ui.errorView(["No se pudo cargar", "Could not load"]) : ui.skeleton();
-  return ui.scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id });
+  return ui.scaffold(ctx, { body, tabs: tabList, currentTab: tb?.id, scrollId: tb ? tabKey(tb.id) : "main" });
 }
 
 // Core event args ({route, params} / {tab}) arrive as JSON strings (Kino args are strings); objects pass through.
