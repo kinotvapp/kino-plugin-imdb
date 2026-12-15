@@ -524,15 +524,16 @@ var kinoItem = (it) => {
   if (!o.kind) o.kind = "movie";
   return o;
 };
-var card = (it, size) => {
+var slug = (title) => str(Array.isArray(title) ? title[1] ?? title[0] : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "row";
+var card = (it, size, prefix) => {
   const item = kinoItem(it);
   const fd = { title: str(item.title), ref: item.ref, kind: item.kind, id: str(item.id) };
   const bg = str(item.backdrop || item.poster);
   if (bg.startsWith("https://")) fd.backdrop = bg;
   if (item.year != null) fd.subtitle = str(item.year);
-  return { type: "titleCard", key: "c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
+  return { type: "titleCard", key: prefix + "-c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
 };
-var cards = (items2, max, size) => (items2 || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size));
+var cards = (items2, max, size, prefix) => (items2 || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size, prefix));
 function button(label, onPressed, { primary = false } = {}) {
   return primary ? { type: "ElevatedButton", ...loc("labelText", label), onPressed } : { type: "Button", variant: "secondary", ...loc("labelText", label), onPressed };
 }
@@ -545,8 +546,8 @@ var header = (title, more) => ({
   ]
 });
 var hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 12, children }] });
-function titleRow(title, items2, { more } = {}) {
-  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small"))] };
+function titleRow(title, items2, { more, key } = {}) {
+  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small", key ?? slug(title)))] };
 }
 function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
   const btns = (buttons || []).slice(0, 2);
@@ -569,12 +570,12 @@ function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) 
     ]
   };
 }
-function entryList(entries) {
+function entryList(entries, { key } = {}) {
   return {
     type: "Column",
     children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
       type: "ListTile",
-      key: "e" + i,
+      key: `${key ?? "list"}-${i}`,
       ...loc("title", e.title),
       ...e.subtitle ? loc("subtitle", e.subtitle) : {},
       onTap: e.onTap
