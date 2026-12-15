@@ -93,6 +93,17 @@ function fmtRuntime(seconds) {
   if (!h) return `${m}m`;
   return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
 }
+var MONTHS = {
+  es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+};
+function fmtDate(iso, lang2) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  if (!m) return String(iso || "");
+  const es = lang2 !== "en";
+  const mon = MONTHS[es ? "es" : "en"][Number(m[2]) - 1];
+  return es ? `${Number(m[3])} ${mon} ${m[1]}` : `${mon} ${Number(m[3])}, ${m[1]}`;
+}
 function titleItem(node) {
   const id = node && node.id;
   const title = (node?.ignoreUseGetUserPreferredTitleTxt || node?.titleText)?.text;
@@ -130,8 +141,8 @@ var hash = (s) => {
   return h.toString(36) + s.length;
 };
 var dayIso = (plus = 0) => new Date(Date.now() + plus * 864e5).toISOString().slice(0, 10);
-var paged = (key, load) => async (cursor) => {
-  const all = await cached(`imdb.list.${key}`, TTL, load);
+var paged = (key, load2) => async (cursor) => {
+  const all = await cached(`imdb.list.${key}`, TTL, load2);
   const from = Number(cursor) || 0;
   const next = from + PAGE < all.length ? String(from + PAGE) : void 0;
   return { items: all.slice(from, from + PAGE), next };
@@ -221,7 +232,7 @@ function dynamicRow(rowId) {
           genre: { allGenreIds: [arg] },
           titleType: { anyTitleTypeIds: ["movie", "tvSeries"] }
         })).advancedTitleSearch;
-        return { items: items(edges(conn).map((n) => n.title)), ...nextOf(conn) };
+        return { items: await hydrate(edges(conn).map((n) => n.title?.id).filter(Boolean)), ...nextOf(conn) };
       }
     };
   }
@@ -491,19 +502,11 @@ __export(person_exports, {
   routes: () => routes7,
   tabs: () => tabs7
 });
-var tabs7 = [];
-var routes7 = {};
-var events7 = {};
-
-// src/screen/media.js
-var media_exports = {};
-__export(media_exports, {
-  events: () => events8,
-  routes: () => routes8,
-  tabs: () => tabs8
-});
 
 // src/screen/ui.js
+var MAX_ROW = 60;
+var MAX_LIST = 500;
+var KINO_ITEM = ["id", "ref", "title", "kind", "poster", "backdrop", "year", "rating", "badges", "progress", "adult"];
 var str = (v) => v == null ? "" : String(v);
 var loc = (field, v) => {
   if (Array.isArray(v)) return { [field]: str(v[0]), [field + "En"]: str(v[1] ?? v[0]) };
@@ -514,8 +517,69 @@ var isTv = (ctx) => ctx?.device === "tv";
 var text = (label, extra) => ({ type: "Text", ...loc("text", label), ...extra });
 var tap = (event, arg) => arg === void 0 ? { event } : { event, arg: JSON.stringify(arg) };
 var navTap = (route, params) => tap("nav", { route, params: params || {} });
+var kinoItem = (it) => {
+  const o = {};
+  for (const k of KINO_ITEM) if (it[k] != null) o[k] = it[k];
+  if (!o.ref) o.ref = "title:" + o.id;
+  if (!o.kind) o.kind = "movie";
+  return o;
+};
+var card = (it, size) => {
+  const item = kinoItem(it);
+  const fd = { title: str(item.title), ref: item.ref, kind: item.kind, id: str(item.id) };
+  const bg = str(item.backdrop || item.poster);
+  if (bg.startsWith("https://")) fd.backdrop = bg;
+  if (item.year != null) fd.subtitle = str(item.year);
+  return { type: "titleCard", key: "c" + str(item.id), item, size, onTap: navTap("title", { id: str(item.id) }), focusData: fd };
+};
+var cards = (items2, max, size) => (items2 || []).filter((it) => it && it.id != null).slice(0, max).map((it) => card(it, size));
 function button(label, onPressed, { primary = false } = {}) {
   return primary ? { type: "ElevatedButton", ...loc("labelText", label), onPressed } : { type: "Button", variant: "secondary", ...loc("labelText", label), onPressed };
+}
+var header = (title, more) => ({
+  type: "Row",
+  gap: 8,
+  children: [
+    { ...text(title, { style: "h3" }), flex: 1 },
+    ...more ? [{ type: "TextButton", ...lbl("Ver m\xE1s", "More"), onPressed: more }] : []
+  ]
+});
+var hscroll = (children) => ({ type: "SingleChildScrollView", direction: "horizontal", children: [{ type: "Row", gap: 12, children }] });
+function titleRow(title, items2, { more } = {}) {
+  return { type: "Column", gap: 8, children: [header(title, more), hscroll(cards(items2, MAX_ROW, "small"))] };
+}
+function hero(ctx, { image, title, subtitle, text: body, chips, buttons } = {}) {
+  const btns = (buttons || []).slice(0, 2);
+  if (!isTv(ctx)) {
+    return { type: "heroCard", title: str(title), ...image ? { image } : {}, ...body || subtitle ? { text: str(body || subtitle) } : {}, ...btns.length ? { buttons: btns } : {} };
+  }
+  const slots = ctx.caps?.includes("focusDetails");
+  const s = (name) => slots ? { focusSlot: name } : {};
+  const fd = { title: str(title), ...subtitle ? { subtitle: str(subtitle) } : {}, ...str(image).startsWith("https://") ? { backdrop: image } : {} };
+  return {
+    type: "Column",
+    gap: 12,
+    children: [
+      ...image ? [{ type: "Image", url: image, fit: "cover", h: 240, ...s("backdrop") }] : [],
+      { type: "Text", text: str(title), style: "h1", ...s("title") },
+      ...subtitle ? [{ type: "Text", text: str(subtitle), style: "caption", ...s("subtitle") }] : [],
+      ...chips && chips.length ? [{ type: "Row", gap: 8, children: chips.map((c) => ({ type: "Badge", text: str(c) })) }] : [],
+      ...body ? [{ type: "Text", text: str(body), maxLines: 4 }] : [],
+      ...btns.length ? [{ type: "Row", gap: 8, children: slots ? btns.map((b, i) => i === 0 ? { ...b, focusData: fd } : b) : btns }] : []
+    ]
+  };
+}
+function entryList(entries) {
+  return {
+    type: "Column",
+    children: (entries || []).slice(0, MAX_LIST).map((e, i) => ({
+      type: "ListTile",
+      key: "e" + i,
+      ...loc("title", e.title),
+      ...e.subtitle ? loc("subtitle", e.subtitle) : {},
+      onTap: e.onTap
+    }))
+  };
 }
 var textBlock = (title, body) => ({
   type: "Column",
@@ -577,7 +641,155 @@ function scaffold(ctx, { title, body, tabs: tabs10, currentTab, back } = {}) {
   };
 }
 
+// src/screen/person.js
+var tabs7 = [];
+var events7 = {};
+var str2 = (v) => v == null ? "" : String(v);
+var cut = (s, n) => str2(s).length > n ? str2(s).slice(0, n - 1) + "\u2026" : str2(s);
+var lang = (ctx) => ctx?.lang === "en" ? "en" : "es";
+var col = (children) => ({ type: "Column", gap: 16, children });
+var CREDITS = `query($id:ID!,$n:Int!){ name(id:$id){ credits(first:$n, filter:{excludeCategories:["self","thanks","archive_footage"]}){
+  edges{ node{ category{id text} title{ id ignoreUseGetUserPreferredTitleTxt: titleText{text} releaseYear{startYear: year} titleType{id canHaveEpisodes} ratingsSummary{aggregateRating} } } } } } }`;
+async function load(id) {
+  const [ov, aw] = await Promise.all([
+    op("NameOverviewQuery", { nConst: id, limit: 3, professionsLimit: 5, knownForLimit: 8, isRedux: true }),
+    op("NameAwardsSummaryQuery", { nconst: id }).catch(() => null)
+  ]);
+  const n = ov?.name;
+  if (!n) throw kino.error("not_found", "name " + id, { userMessage: "No se encontr\xF3 a esta persona." });
+  const img = n.primaryImage?.url;
+  const known = edges(n.knownFor).map((e) => titleItem(e.title)).filter(Boolean);
+  return {
+    id,
+    name: n.nameText?.text,
+    image: img && imageUrl(img, 600),
+    profs: (n.professions || []).map((p) => p?.profession?.text).filter(Boolean),
+    born: n.birthDate?.date ? { date: n.birthDate.date, place: n.birthLocation?.text || "" } : null,
+    died: n.deathDate?.date ? { date: n.deathDate.date, place: n.deathLocation?.text || "" } : null,
+    wins: aw?.name?.totalWins?.total || 0,
+    noms: aw?.name?.totalNominations?.total || 0,
+    known
+  };
+}
+var sub = (es, en, route, id) => ({ title: [es, en], onTap: navTap(route, { id }) });
+function view(vm, ctx) {
+  const l = lang(ctx);
+  const facts = [];
+  if (vm.born) facts.push((l === "en" ? "Born " : "Naci\xF3 ") + fmtDate(vm.born.date, l) + (vm.born.place ? " \xB7 " + vm.born.place : ""));
+  if (vm.died) facts.push((l === "en" ? "Died " : "Muri\xF3 ") + fmtDate(vm.died.date, l) + (vm.died.place ? " \xB7 " + vm.died.place : ""));
+  if (vm.wins || vm.noms) facts.push(l === "en" ? `${vm.wins} wins \xB7 ${vm.noms} nominations` : `${vm.wins} premios \xB7 ${vm.noms} nominaciones`);
+  const gallery = button(["Galer\xEDa", "Gallery"], navTap("gallery", { kind: "name", id: vm.id }), { primary: true });
+  const videos = button(["Videos", "Videos"], navTap("videos", { kind: "name", id: vm.id }));
+  return col([
+    hero(ctx, { image: vm.image, title: vm.name, subtitle: vm.profs.join(", "), text: facts.join("\n"), chips: vm.profs.slice(0, 3), buttons: [gallery, videos] }),
+    ...vm.known.length ? [titleRow(["Conocido por", "Known for"], vm.known)] : [],
+    entryList([
+      sub("Biograf\xEDa", "Biography", "personBio", vm.id),
+      sub("Filmograf\xEDa", "Filmography", "personFilmography", vm.id),
+      sub("Premios", "Awards", "personAwards", vm.id),
+      sub("Curiosidades", "Trivia", "personTrivia", vm.id),
+      sub("Noticias", "News", "personNews", vm.id)
+    ])
+  ]);
+}
+async function loadFilmography({ id }) {
+  const d = await gql(CREDITS, { id, n: 100 });
+  const groups = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const c of edges(d?.name?.credits)) {
+    const t2 = c.title;
+    const title = t2?.ignoreUseGetUserPreferredTitleTxt?.text;
+    const k = c.category?.id + t2?.id;
+    if (!t2?.id || !title || seen.has(k)) continue;
+    seen.add(k);
+    let g = groups.find((x) => x.id === c.category?.id);
+    if (!g) groups.push(g = { id: c.category?.id, role: c.category?.text || "", items: [] });
+    g.items.push({ id: t2.id, t: title, y: t2.releaseYear?.startYear || 0, r: t2.ratingsSummary?.aggregateRating || 0 });
+  }
+  return { id, groups };
+}
+function viewFilmography(vm) {
+  if (!vm.groups.length) return empty(["Sin cr\xE9ditos", "No credits"]);
+  return col(vm.groups.map((g) => textBlockList(g)));
+}
+var textBlockList = (g) => ({
+  type: "Column",
+  gap: 8,
+  children: [
+    { type: "Text", text: g.role + " (" + g.items.length + ")", style: "h4" },
+    ...g.items.map((i, n) => ({
+      type: "ListTile",
+      key: g.id + n,
+      title: i.t,
+      subtitle: [i.y ? String(i.y) : "", i.r ? "\u2605 " + i.r : ""].filter(Boolean).join(" \xB7 "),
+      onTap: navTap("title", { id: i.id })
+    }))
+  ]
+});
+var overview = (id) => op("NameOverviewQuery", { nConst: id, limit: 1, professionsLimit: 1, knownForLimit: 1 });
+async function loadBio({ id }) {
+  const n = (await overview(id))?.name || {};
+  const h = n.height?.displayableProperty?.value?.plainText;
+  return { id, bio: cut(n.bio?.text?.plainText, 4e3), birthName: n.birthName?.text || "", height: h || "", akas: (n.akas?.edges || []).map((e) => e?.node?.text).filter(Boolean) };
+}
+var viewBio = (vm) => {
+  const rows = [];
+  if (vm.birthName) rows.push(textBlock(["Nombre de nacimiento", "Birth name"], vm.birthName));
+  if (vm.height) rows.push(textBlock(["Estatura", "Height"], vm.height));
+  if (vm.bio) rows.push(textBlock(["Biograf\xEDa", "Biography"], vm.bio));
+  return rows.length ? col(rows) : empty(["Sin biograf\xEDa", "No biography"]);
+};
+async function loadAwards({ id }) {
+  const d = await op("NameAwardsQuery", { nConst: id, limit: 60, after: "" });
+  const items2 = edges(d?.name?.awardNominations).map((n) => {
+    const ent = n.awardedEntities || {};
+    const t2 = (ent.awardTitles || ent.secondaryAwardTitles || [])[0]?.title;
+    return {
+      ev: n.award?.eventEdition?.event?.text || n.award?.awardName || "",
+      y: n.award?.eventEdition?.year || 0,
+      cat: n.category?.text || "",
+      win: !!n.isWinner,
+      tid: t2?.id,
+      t: t2?.ignoreUseGetUserPreferredTitleTxt?.text || ""
+    };
+  });
+  return { id, items: items2 };
+}
+var viewAwards = (vm, ctx) => !vm.items.length ? empty(["Sin premios", "No awards"]) : entryList(vm.items.map((a) => ({
+  title: `${a.ev} ${a.y || ""}`.trim() + (a.cat ? " \xB7 " + a.cat : ""),
+  subtitle: [a.win ? lang(ctx) === "en" ? "Winner" : "Ganador" : lang(ctx) === "en" ? "Nominee" : "Nominado", a.t].filter(Boolean).join(" \xB7 "),
+  onTap: a.tid ? navTap("title", { id: a.tid }) : void 0
+})));
+async function loadTrivia({ id }) {
+  const d = await op("NameTriviaQuery", { id, limit: 30, after: "" });
+  return { id, items: edges(d?.name?.trivia).map((n) => cut(n.text?.plainText, 500)).filter(Boolean) };
+}
+var viewTrivia = (vm) => vm.items.length ? col(vm.items.map((t2) => ({ type: "Text", text: t2 }))) : empty(["Sin curiosidades", "No trivia"]);
+async function loadNews({ id }) {
+  const d = await op("NameRelatedNewsQuery", { nconst: id, limit: 15, after: "" });
+  return { id, items: edges(d?.name?.news).map((n) => ({ id: n.id, t: cut(n.articleTitle?.plainText, 160), s: n.source?.homepage?.label || n.byline || "", d: str2(n.date).slice(0, 10) })).filter((n) => n.id && n.t) };
+}
+var viewNews = (vm, ctx) => !vm.items.length ? empty(["Sin noticias", "No news"]) : entryList(vm.items.map((n) => ({
+  title: n.t,
+  subtitle: [n.s, n.d && fmtDate(n.d, lang(ctx))].filter(Boolean).join(" \xB7 "),
+  onTap: navTap("article", { id: n.id })
+})));
+var routes7 = {
+  person: { load: ({ id }) => load(id), view },
+  personBio: { load: loadBio, view: viewBio },
+  personFilmography: { load: loadFilmography, view: viewFilmography },
+  personAwards: { load: loadAwards, view: viewAwards },
+  personTrivia: { load: loadTrivia, view: viewTrivia },
+  personNews: { load: loadNews, view: viewNews }
+};
+
 // src/screen/media.js
+var media_exports = {};
+__export(media_exports, {
+  events: () => events8,
+  routes: () => routes8,
+  tabs: () => tabs8
+});
 var tabs8 = [];
 var PAGE2 = 24;
 var isName = (p) => p.kind === "name";
