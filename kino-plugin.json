@@ -7,7 +7,7 @@
   "entry": "plugin.js",
   "author": "kinotvapp",
   "homepage": "https://github.com/kinotvapp/kino-plugin-imdb",
-  "discoverable": false,
+  "discoverable": true,
   "color": "#F5C518",
   "icon": "icon.png",
   "hosts": ["caching.graphql.imdb.com", "v3.sg.media-imdb.com", "imdb-video.media-imdb.com", "m.media-amazon.com"],
