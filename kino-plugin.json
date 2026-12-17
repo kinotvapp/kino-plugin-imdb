@@ -2,7 +2,7 @@
   "id": "imdb",
   "name": "KIMDb",
   "description": "Catálogo de IMDb para Kino: rankings, estrenos, cines, fichas, personas y tráileres.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "apiVersion": 39,
   "entry": "plugin.js",
   "author": "kinotvapp",
