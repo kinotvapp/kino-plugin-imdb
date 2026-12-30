@@ -448,6 +448,12 @@ function pickStream(playbackUrls) {
   const h = (playbackUrls || []).find(isHls);
   return h ? { url: h.url, mime: HLS } : void 0;
 }
+function allSources(playbackUrls) {
+  const list2 = playbackUrls || [];
+  const mp4s = list2.filter((p) => isMp4(p) && height(p) > 0).sort((a, b) => height(b) - height(a)).map((p) => ({ url: p.url, mime: "video/mp4", height: height(p) }));
+  const h = list2.find(isHls);
+  return (h ? [...mp4s, { url: h.url, mime: HLS }] : mp4s).slice(0, 8);
+}
 function expiresIn(url, nowMs = Date.now()) {
   const m = /[?&]Expires=(\d+)/.exec(url || "");
   return m ? Math.floor(Number(m[1]) - nowMs / 1e3 - 60) : void 0;
@@ -459,7 +465,7 @@ async function resolve(ref, opts) {
   const { video } = await op("VideoPlaybackQuery", { ...examples_default.VideoPlaybackQuery, id: m[1], includeCaptions: true }, opts?.timeoutMs ? { timeoutMs: opts.timeoutMs } : void 0);
   const picked = video && pickStream(video.playbackURLs);
   if (!picked) throw notFound2();
-  const out = { ...picked };
+  const out = { ...picked, sources: allSources(video.playbackURLs) };
   const exp = expiresIn(picked.url);
   if (exp > 0) out.expiresInSeconds = exp;
   if (video.runtime?.value > 0) out.durationMs = video.runtime.value * 1e3;
@@ -3113,6 +3119,103 @@ async function screenEvent(ev) {
     return { ...failToast(e), ...ev.name === "open" || ev.name === "retry" || ev.name === "tab" ? { state: { err: true } } : {} };
   }
 }
+
+// src/door.js
+var HALF_DAY2 = 12 * 3600 * 1e3;
+var TIMEOUT = 4500;
+var TITLE = `query KinoDoorTitle($id: ID!) { title(id: $id) {
+  id titleText { text } originalTitleText { text } releaseYear { year }
+  titleType { id canHaveEpisodes } primaryImage { url } plot { plotText { plainText } }
+  runtime { seconds } titleGenres { genres(limit: 5) { genre { text } } }
+  ratingsSummary { aggregateRating } metacritic { metascore { score } }
+  latestTrailer { id name { value } thumbnail { url } }
+  cast: principalCreditsV2(filter: { mode: "TOP_CAST" }) { credits(limit: 20) { name { id nameText { text } primaryImage { url } } creditedRoles(first: 1) { edges { node { characters(first: 1) { edges { node { name } } } } } } } }
+  groups: principalCreditsV2 { credits(limit: 3) { name { id nameText { text } } } }
+} }`;
+var clean4 = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== "" && !(Array.isArray(v) && !v.length)));
+var isSeries2 = (typeId, canHaveEpisodes) => !!canHaveEpisodes || typeId === "tvSeries" || typeId === "tvMiniSeries";
+function assertId(id, re) {
+  if (typeof id !== "string" || !re.test(id)) throw kino.error("not_found", `bad id ${id}`, { userMessage: "Ese identificador de IMDb no es v\xE1lido." });
+}
+async function titleData(id) {
+  assertId(id, /^tt\d+$/);
+  return cached(`imdb.door.title2.${id}`, HALF_DAY2, async () => {
+    const data = await gql(TITLE, { id }, { timeoutMs: TIMEOUT });
+    const n = data && data.title;
+    if (!n) return null;
+    const t2 = n.latestTrailer;
+    return {
+      title: buildTitle(n),
+      cast: buildCast(n),
+      trailer: t2 && t2.id ? clean4({ id: t2.id, name: t2.name?.value, thumbnail: t2.thumbnail?.url && imageUrl(t2.thumbnail.url, 480) }) : null
+    };
+  });
+}
+function buildTitle(n) {
+  const title = n.titleText && n.titleText.text;
+  if (!n.id || !title) return null;
+  const secs = n.runtime && n.runtime.seconds;
+  const castIds = new Set((n.cast && n.cast[0] && n.cast[0].credits || []).map((c) => c.name && c.name.id));
+  const crew = (n.groups || []).map((g) => g.credits || []).find((cs) => cs.length && !castIds.has(cs[0].name?.id)) || [];
+  const img = n.primaryImage && n.primaryImage.url;
+  return clean4({
+    id: n.id,
+    title,
+    kind: isSeries2(n.titleType && n.titleType.id, n.titleType && n.titleType.canHaveEpisodes) ? "series" : "movie",
+    year: n.releaseYear && n.releaseYear.year,
+    overview: n.plot && n.plot.plotText && n.plot.plotText.plainText,
+    poster: imageUrl(img, 600),
+    backdrop: imageUrl(img, 1280),
+    genres: (n.titleGenres && n.titleGenres.genres || []).map((g) => g.genre && g.genre.text).filter(Boolean),
+    runtimeMinutes: secs ? Math.round(secs / 60) : void 0,
+    rating: n.ratingsSummary && n.ratingsSummary.aggregateRating,
+    metascore: n.metacritic && n.metacritic.metascore && n.metacritic.metascore.score,
+    directors: crew.map((c) => c.name.nameText && c.name.nameText.text).filter(Boolean),
+    trailerId: n.latestTrailer && n.latestTrailer.id
+  });
+}
+function buildCast(n) {
+  const credits = n.cast && n.cast[0] && n.cast[0].credits || [];
+  return credits.slice(0, 20).map((c) => {
+    const name = c.name && c.name.nameText && c.name.nameText.text;
+    if (!name || !c.name.id) return null;
+    const character = edges(c.creditedRoles).map((r) => edges(r.characters)[0]).find(Boolean)?.name;
+    return clean4({ id: c.name.id, name, image: imageUrl(c.name.primaryImage && c.name.primaryImage.url, 200), character });
+  }).filter(Boolean);
+}
+async function proto_imdb_trailer({ id }) {
+  const t2 = (await titleData(id))?.trailer;
+  if (!t2) return null;
+  let stream = {};
+  try {
+    stream = await resolve(trailerRef(t2.id), { timeoutMs: TIMEOUT });
+  } catch (e) {
+    kino.log("imdb trailer playback failed", String(e && e.message));
+  }
+  return clean4({
+    videoId: t2.id,
+    ref: trailerRef(t2.id),
+    origin: "kinotvapp/kino-plugin-imdb",
+    name: t2.name,
+    thumbnail: t2.thumbnail,
+    url: stream.url,
+    mime: stream.mime,
+    expiresInSeconds: stream.expiresInSeconds,
+    sources: stream.sources,
+    subtitles: stream.subtitles
+  });
+}
+var DAY30 = 30 * 24 * 3600 * 1e3;
+
+// src/trailer.js
+async function trailer(title) {
+  const id = typeof title === "string" ? (/^title:(tt\d+)(?::|$)/.exec(title) || [])[1] : title?.ids?.imdb;
+  if (!/^tt\d+$/.test(id || "")) return null;
+  const t2 = await proto_imdb_trailer({ id });
+  const sources = t2?.sources || t2?.url && [{ url: t2.url, mime: t2.mime }];
+  if (!sources) return null;
+  return { sources, subtitles: t2.subtitles, thumbnail: t2.thumbnail, expiresInSeconds: t2.expiresInSeconds, title: t2.name };
+}
 export {
   browse,
   categories,
@@ -3122,5 +3225,6 @@ export {
   resolve,
   screen,
   screenEvent,
+  trailer,
   widget
 };

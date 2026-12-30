@@ -2,7 +2,7 @@
   "id": "imdb",
   "name": "KIMDb",
   "description": "Catálogo de IMDb para Kino: rankings, estrenos, cines, fichas, personas y tráileres.",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "apiVersion": 39,
   "entry": "plugin.js",
   "author": "kinotvapp",
@@ -13,6 +13,8 @@
   "hosts": ["caching.graphql.imdb.com", "v3.sg.media-imdb.com", "imdb-video.media-imdb.com", "m.media-amazon.com"],
   "consumes": { "mine": { "author": "xuper-plugin", "door": "catalog", "calls": ["search"] } },
   "capabilities": ["home", "browse", "episodes", "resolve", "meta", "screen", "homeWidget", "storageLarge"],
+  "enhancements": { "40": { "capabilities": ["trailer"] } },
+  "trailerByIds": ["imdb"],
   "theme": { "accent": "#F5C518", "onAccent": "#000000", "background": "#0F0F0F", "surface": "#1A1A1A" },
   "screen": { "label": "KIMDb", "labelEn": "KIMDb", "icon": "movie", "menuOpens": "screen", "opensFrom": ["menu", "settings"] },
   "settings": [

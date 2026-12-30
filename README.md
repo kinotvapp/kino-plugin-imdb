@@ -9,18 +9,20 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 - **Explorar:** subgéneros, **Premios** (Óscar, Globos de Oro, BAFTA, Emmy, Cannes, SAG, Critics' Choice, Goya y Ariel, con un aviso en vivo durante las galas) y **Videos** (tráileres en tendencia, recientes y clips).
 - **Ficha de título:** **Dónde verlo** (según el país de los ajustes) y subpantallas: reparto y equipo completos (en series, «Episodios de <persona>»), fechas de estreno, títulos alternativos, lugares de rodaje, frases promocionales, sinopsis completa (con aviso de spoilers), conexiones, versiones alternativas, créditos curiosos y preguntas frecuentes.
 - **Ficha de persona:** citas, salarios, familia y otras obras.
-- **Tráileres:** reproducción directa de los vídeos de IMDb (`video:<id>`).
+- **Tráileres:** reproducción directa de los vídeos de IMDb (`video:<id>`). Además, Kino se los pide a KIMDb por su cuenta (exportación `trailer`), con todos sus tamaños y subtítulos:
+  - para la ficha nativa de un título de KIMDb (Kino 1.0.0 o superior);
+  - para el botón «Tráiler» del Inicio del teléfono, en títulos de otros plugins (Kino 1.2.0 o superior; `trailerByIds` en el manifiesto). Kino solo manda el tipo y el id de IMDb del título.
 - **Dónde ver** y **Cines** (según código postal y país).
 
 ## Requisitos
 
-- Kino 0.9.99 o superior (`apiVersion` 39).
+- Kino 0.9.99 o superior (`apiVersion` 39). Un Kino anterior a 1.0.0 ignora los tráileres para Kino; el resto funciona igual.
 - No necesita cuenta ni secretos: solo accede a los hosts públicos de IMDb declarados en el manifiesto.
 
 ## Instalación
 
-1. Genera el paquete: `npm install && npm run pack` → `dist/imdb-1.2.0.kinoplugin`.
-2. En Kino: Ajustes > Plugins > Agregar > **Importar plugin desde un archivo** y elige `dist/imdb-1.2.0.kinoplugin`.
+1. Genera el paquete: `npm install && npm run pack` → `dist/imdb-1.3.0.kinoplugin`.
+2. En Kino: Ajustes > Plugins > Agregar > **Importar plugin desde un archivo** y elige `dist/imdb-1.3.0.kinoplugin`.
 
 ## Ajustes
 
