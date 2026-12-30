@@ -31,6 +31,7 @@ const ANSWER = {
   thumbnail: "https://m.media-amazon.com/images/M/x._V1_QL75_UX480_.jpg",
   expiresInSeconds: 940,
   title: "Tráiler oficial",
+  from: "IMDb", // Kino says «Tráiler en IMDb»
 };
 const byImdb = (id, type = "movie") => ({ type, ids: { imdb: id } });
 

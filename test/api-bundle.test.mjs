@@ -5,7 +5,7 @@ import { setupKino } from "./helpers.mjs";
 import { API_OPS } from "../tools/trim-ops.mjs";
 import { parseProvides, validateOutput } from "../sdk/protocol.mjs";
 
-const freshKino = (fixture = "door") => setupKino({ fixture, manifestPath: "../api/kino-plugin.json" }); // its hosts and its 256 KB store
+const freshKino = (fixture = "door") => setupKino({ fixture, manifestPath: "../api/kino-plugin.json" }); // its hosts and its store
 const kino = await freshKino();
 const api = await import("../api/plugin.js");
 const own = await import("../src/plugin.js");
@@ -21,8 +21,8 @@ const CALLS = [
 ];
 const MATRIX = { type: "movie", ids: { imdb: "tt0133093" } };
 
-test("exporta la puerta y, para Kino, meta y trailer", () => {
-  assert.deepEqual(Object.keys(api).sort(), ["meta", ...NINE, "trailer"]);
+test("exporta la puerta y, para Kino, meta, metaMany y trailer", () => {
+  assert.deepEqual(Object.keys(api).sort(), ["meta", "metaMany", ...NINE, "trailer"]);
 });
 
 test("las nueve llamadas funcionan desde el bundle", async () => {
@@ -61,48 +61,28 @@ test("el manifiesto: escondido, sin subir apiVersion, y tráileres por id de IMD
   assert.equal(manifest.discoverable, false);
   assert.equal(manifest.apiVersion, 20);
   assert.equal(manifest.catalogOnly, true); // what lets `meta` go without `resolve`
-  assert.deepEqual(manifest.capabilities, ["meta"]);
+  assert.deepEqual(manifest.capabilities, ["meta", "storageLarge"]); // no Home rows, no search, no screen
   assert.deepEqual(manifest.enhancements, { 40: { capabilities: ["trailer"] } });
   assert.deepEqual(manifest.trailerByIds, ["imdb"]);
 });
 
-test("meta y trailer dan lo mismo que KIMDb, y el video sale de sus hosts", async (t) => {
+test("meta, metaMany y trailer dan lo mismo que KIMDb, y el video sale de sus hosts", async (t) => {
   t.after(() => { globalThis.kino = kino; });
   t.mock.method(Date, "now", () => 1_790_000_000_000);
-  const both = async (fixture, name) => {
+  const both = async (fixture, name, ask) => {
     await freshKino(fixture);
-    const out = await api[name](MATRIX);
+    const out = await api[name](ask);
     await freshKino(fixture);
-    assert.deepEqual(out, await own[name](MATRIX), name);
+    assert.deepEqual(out, await own[name](ask), name);
     return out;
   };
-  const info = await both("meta", "meta");
+  const info = await both("meta", "meta", MATRIX);
   assert.ok(info.overview && info.poster && info.cast.length && info.ratings.length);
-  const video = await both("door", "trailer");
+  const [row] = await both("meta", "metaMany", { titles: [MATRIX, { type: "movie", ids: { imdb: "tt0099785" } }], lang: "es" });
+  assert.equal(row.title, info.title);
+  const video = await both("door", "trailer", MATRIX);
   assert.ok(video.sources.length > 1);
   for (const s of video.sources) assert.ok(manifest.hosts.includes(new URL(s.url).host), s.url);
-});
-
-test("con KIMDb encendido, meta y trailer callan sin pedir nada; la puerta no", async (t) => {
-  t.after(() => { globalThis.kino = kino; });
-  const fresh = await freshKino();
-  const asked = [];
-  const withKimdb = (setupStatus) => {
-    globalThis.kino = { ...fresh, plugins: { setupStatus }, fetch: (...a) => { asked.push(a[0]); return fresh.fetch(...a); } };
-  };
-  const says = (code) => async (repo) => { throw Object.assign(new Error(code), { code: repo === "kinotvapp/kino-plugin-imdb" ? code : "not_installed" }); };
-  for (const on of [says("no_setup"), async () => ({ ready: true, running: false })]) {
-    withKimdb(on);
-    assert.equal(await api.trailer(MATRIX), null);
-    assert.equal(await api.meta(MATRIX), null);
-  }
-  assert.deepEqual(asked, []);
-  assert.ok((await api.proto_imdb_trailer({ id: "tt0133093" })).sources.length);
-  // Off or not installed, too many questions, or a Kino without setupStatus: nobody else answers, so it does.
-  for (const off of [says("not_installed"), says("rate_limited"), undefined]) {
-    withKimdb(off);
-    assert.ok((await api.trailer(MATRIX)).sources.length);
-  }
 });
 
 test("la caché guarda proyecciones pequeñas", () => {

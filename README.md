@@ -12,6 +12,7 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 - **Tráileres:** reproducción directa de los vídeos de IMDb (`video:<id>`). Además, Kino se los pide a KIMDb por su cuenta (exportación `trailer`), con todos sus tamaños y subtítulos:
   - para la ficha nativa de un título de KIMDb (Kino 1.0.0 o superior);
   - para el botón «Tráiler» del Inicio del teléfono, en títulos de otros plugins (Kino 1.2.0 o superior; `trailerByIds` en el manifiesto). Kino solo manda el tipo y el id de IMDb del título.
+- **Fichas de títulos de otros plugins** (exportaciones `meta` y, desde Kino 1.2.0, `metaMany` para las filas del Inicio): póster, fondo, descripción, año, géneros, duración, notas y reparto, en español de Latinoamérica o en inglés, o como se ven en el país que escogiste en los ajustes. Con API KIMDb encendida, de las fichas y los tráileres de otros plugins se encarga ella (Kino 1.2.0 o superior).
 - **Dónde ver** y **Cines** (según código postal y país).
 
 ## Requisitos
@@ -34,7 +35,7 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 
 Los datos de IMDb para otros plugins (fichas, tráileres, imágenes, actores) los entrega **API KIMDb**, un plugin aparte y sin interfaz (`api/`, repo `kinotvapp/kino-plugin-imdb-api`). KIMDb ya no abre la puerta `imdb`. Cómo usarla: `api/README.md`.
 
-Desde la 1.3.0 es además un plugin de catálogo (`catalogOnly`): completa la ficha de cualquier título y da su tráiler con el mismo `meta` y el mismo `trailer` de KIMDb (`src/api.js`), sin filas, búsqueda ni pantalla. Con KIMDb instalado y encendido calla y contesta KIMDb.
+Desde la 1.3.0 es además un plugin de catálogo (`catalogOnly`): completa la ficha de cualquier título y da su tráiler con el mismo `meta`, `metaMany` y `trailer` de KIMDb (`src/api.js`), sin filas, búsqueda ni pantalla. Si están las dos, contesta ella y KIMDb calla sobre los títulos de otros plugins (`src/plugin.js`).
 
 **API KIMDb se instala desde GitHub** (`kinotvapp/kino-plugin-imdb-api`): importado desde un archivo `.kinoplugin`, los demás plugins no lo encuentran (reciben `provider_missing`). El `.kinoplugin` de `dist/` es solo para desarrollo local.
 
