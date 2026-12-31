@@ -22,8 +22,10 @@ Plugin personal que lleva el catálogo de IMDb a Kino.
 
 ## Instalación
 
+Búscalo por su nombre en **Plugins ▸ Agregar plugins**. Para instalar una copia hecha por ti:
+
 1. Genera el paquete: `npm install && npm run pack` → `dist/imdb-1.3.0.kinoplugin`.
-2. En Kino: Ajustes > Plugins > Agregar > **Importar plugin desde un archivo** y elige `dist/imdb-1.3.0.kinoplugin`.
+2. En Kino: Plugins > Agregar plugins > + (en la TV, Ajustes > Plugins > +) > **Importar plugin desde un archivo** y elige `dist/imdb-1.3.0.kinoplugin`.
 
 ## Ajustes
 
@@ -46,7 +48,7 @@ Se regenera con `npm run build:api` y se empaqueta con `node tools/pack.mjs api`
 - `npm test` — pruebas con fixtures grabadas (sin red).
 - `npm run build` — empaqueta `src/` en `plugin.js`, solo con las consultas GraphQL que el código usa.
 - `node sdk/validate.mjs .` y `node sdk/run.mjs . <home|meta|resolve|screen> [args] [--device tv]` — validación y ejecución real contra IMDb.
-- **Regenerar datos:** `npm run sync` (lee desde `C:/Users/User/Downloads/imdb_client`).
+- **Regenerar datos:** `npm run sync -- <carpeta del cliente de IMDb>`.
 - **Regenerar fixtures:** `KINO_RECORD=1 node --test test/<archivo>.test.mjs`, archivo por archivo.
 
 ## Aviso
