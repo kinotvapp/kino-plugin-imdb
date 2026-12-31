@@ -393,7 +393,7 @@ async function episodes(ref) {
 
 // src/meta.js
 var FIELDS = `id titleText { text } releaseYear { year }
-  primaryImage { url width } plot { plotText { plainText } }
+  primaryImage { url width } plot { language { id } plotText { plainText } }
   titleGenres { genres(limit: 5) { genre { text } } }
   runtime { seconds }
   ratingsSummary { aggregateRating }
@@ -432,6 +432,7 @@ var castOf = (t2) => (t2.principalCreditsV2?.[0]?.credits || []).slice(0, 20).ma
 }).filter(Boolean);
 function build(t2, { language }, widths) {
   if (!t2?.titleText?.text) return null;
+  const lang3 = language.slice(0, 2);
   const ratings = [];
   const imdb = t2.ratingsSummary && t2.ratingsSummary.aggregateRating;
   if (imdb != null) ratings.push({ source: "imdb", value: imdb });
@@ -440,8 +441,9 @@ function build(t2, { language }, widths) {
   const secs = t2.runtime && t2.runtime.seconds;
   const out = {
     title: t2.titleText.text,
-    overview: t2.plot && t2.plot.plotText && t2.plot.plotText.plainText,
-    poster: imageUrl(posterOf(t2, language.slice(0, 2)), widths.poster),
+    // With none in that language IMDb gives the English one: Kino's next source may have it.
+    overview: t2.plot?.language?.id?.slice(0, 2) === lang3 ? t2.plot.plotText?.plainText : void 0,
+    poster: imageUrl(posterOf(t2, lang3), widths.poster),
     backdrop: imageUrl(backdropOf(t2), widths.backdrop),
     year: t2.releaseYear && t2.releaseYear.year != null ? String(t2.releaseYear.year) : void 0,
     genres: (t2.titleGenres && t2.titleGenres.genres || []).map((g) => g.genre && g.genre.text).filter(Boolean),
@@ -455,7 +457,7 @@ async function meta(query) {
   const id = imdbId(query);
   if (!id) return null;
   const locale = localeOf(query.lang);
-  return cached(`imdb.meta2.${locale.language}.${id}`, HALF_DAY, async () => {
+  return cached(`imdb.meta3.${locale.language}.${id}`, HALF_DAY, async () => {
     const { title } = await gql(ONE, { id, posters: 50, stills: 25 }, { timeoutMs: 5e3, ...locale });
     const out = build(title, locale, { poster: 600, backdrop: 1280 });
     return out && { ...out, cast: castOf(title) };
@@ -464,7 +466,7 @@ async function meta(query) {
 async function metaMany({ titles, lang: lang3 } = {}) {
   const locale = localeOf(lang3);
   const ids = (titles || []).map((t2, i) => i < MAX_TITLES ? imdbId(t2) : null);
-  const key = (id) => `imdb.many.${locale.language}.${locale.country}.${id}`;
+  const key = (id) => `imdb.many2.${locale.language}.${locale.country}.${id}`;
   const known = /* @__PURE__ */ new Map();
   for (const id of ids) if (id && !known.has(id)) known.set(id, stored(key(id)));
   const missing = [...known.keys()].filter((id) => known.get(id) === void 0);

@@ -10,7 +10,7 @@ const pic = (name, width, height, ...languages) => ({ url: `${M}${name}@._V1_.jp
 const list = (...nodes) => ({ edges: nodes.map((node) => ({ node })) });
 const title = (id, over = {}) => ({
   id, titleText: { text: "Mi pobre angelito" }, releaseYear: { year: 1990 }, primaryImage: pic("main", 987, 1433, "es"),
-  plot: { plotText: { plainText: "Un niño solo en casa." } }, titleGenres: { genres: [{ genre: { text: "Comedia" } }] },
+  plot: { language: { id: "es-MX" }, plotText: { plainText: "Un niño solo en casa." } }, titleGenres: { genres: [{ genre: { text: "Comedia" } }] },
   runtime: { seconds: 6180 }, ratingsSummary: { aggregateRating: 7.8 }, metacritic: { metascore: { score: 63 } },
   posters: list(), stills: list(pic("still", 1920, 1080)),
   principalCreditsV2: [{ credits: [{ name: { nameText: { text: "Macaulay Culkin" }, primaryImage: pic("face", 400, 600) }, creditedRoles: list({ characters: list({ name: "Kevin" }) }) }] }],
@@ -88,6 +88,20 @@ test("lo guardado en un idioma no contesta en otro", async (t) => {
   const asked = await fakeImdb(t, { tt1: title("tt1") });
   for (const lang of ["es", "en", "es", "en"]) { await meta(ask("tt1", lang)); await many(["tt1"], lang); }
   assert.deepEqual(asked.map((a) => a.lang), ["es-MX", "es-MX", "en-US", "en-US"]);
+});
+
+test("la sinopsis solo va si está en el idioma pedido; lo demás del título, igual", async (t) => {
+  const plot = (id) => ({ plot: { language: id && { id }, plotText: { plainText: "Texto" } } });
+  await fakeImdb(t, { tt1: title("tt1", plot("en-US")), tt2: title("tt2", plot("es-ES")), tt3: title("tt3", plot("es-MX")), tt4: title("tt4", plot(null)) });
+  for (const [lang, sent] of [["es", [undefined, "Texto", "Texto", undefined]], ["en", ["Texto", undefined, undefined, undefined]]]) {
+    const row = await many(["tt1", "tt2", "tt3", "tt4"], lang);
+    assert.deepEqual(row.map((m) => m.overview), sent, lang);
+    for (const [i, m] of row.entries()) {
+      const page = await meta(ask("tt" + (i + 1), lang));
+      assert.equal(page.overview, sent[i], lang);
+      for (const one of [m, page]) assert.ok(one.title && one.poster && one.backdrop && one.genres.length && one.ratings.length && (one.overview || !("overview" in one)));
+    }
+  }
 });
 
 test("un póster de menos de 500 px se cambia por otro en ese idioma, o no va", async (t) => {
